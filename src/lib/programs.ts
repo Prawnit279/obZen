@@ -12,6 +12,7 @@
  */
 
 import { PROGRAMS } from '@/data/programs'
+import { SHOW_UNSOURCED_PROGRAMS } from '@/config/features'
 import type { Program, ProgramFit } from '@/data/programs'
 import { INTAKE_QUESTIONS } from '@/data/intake-questions'
 import type { IntakeQuestion } from '@/data/intake-questions'
@@ -110,8 +111,32 @@ function matchFit(program: Program, answers: IntakeAnswers): ProgramMatch {
   }
 }
 
-export function recommendProgram(answers: IntakeAnswers): Recommendation {
-  const matches = PROGRAMS.map(p => matchFit(p, answers)).sort((a, b) => {
+interface RecommendOptions {
+  /**
+   * Whether programmes still awaiting their numbers are offered at all.
+   *
+   * Defaults to the flag. A parameter rather than only a constant because the
+   * ranking rule below — that an unfollowable programme never leads, however
+   * well it fits — is worth testing whether or not any such programme is
+   * currently on offer, and a module constant cannot be varied per case.
+   */
+  includeUnsourced?: boolean
+}
+
+export function recommendProgram(
+  answers: IntakeAnswers,
+  opts: RecommendOptions = {}
+): Recommendation {
+  // Programmes awaiting their numbers are hidden by default: they can only
+  // show as "not ready yet", which reads as a reminder of unfinished work
+  // rather than a choice. Filtered here rather than out of `PROGRAMS` itself,
+  // so a block already running on one still resolves and still explains
+  // itself.
+  const offered = (opts.includeUnsourced ?? SHOW_UNSOURCED_PROGRAMS)
+    ? PROGRAMS
+    : PROGRAMS.filter(p => p.status !== 'needs-source')
+
+  const matches = offered.map(p => matchFit(p, answers)).sort((a, b) => {
     // An incomplete programme can be a good fit and still must not lead —
     // it cannot be followed yet.
     const usable = (m: ProgramMatch) => (m.program.status === 'available' ? 1 : 0)

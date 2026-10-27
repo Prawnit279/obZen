@@ -83,11 +83,29 @@ describe('the programme list', () => {
 // ── Ranking ──────────────────────────────────────────────────────────────────
 
 describe('recommendProgram', () => {
+  it('offers nothing that cannot be followed yet', () => {
+    // Tactical Barbell and Bigger Leaner Stronger are declared but have no
+    // numbers, so they can only ever read "not ready yet". Hidden by default;
+    // the declarations and their tests stay.
+    const { matches } = recommendProgram(concurrentProfile)
+    expect(matches.map(m => m.program.status)).not.toContain('needs-source')
+    expect(matches.length).toBeGreaterThan(0)
+  })
+
+  it('still resolves one by id, so a block running on it keeps working', () => {
+    // Hidden from the recommendation, not removed from the app: a block
+    // already on one must not vanish from a phone mid-cycle.
+    expect(programById('tactical-barbell')).toBeDefined()
+    expect(programById('bigger-leaner-stronger')).toBeDefined()
+  })
+
   it('leads with a programme that can actually be followed', () => {
     // A beginner cutting on five days: the unencoded hypertrophy programme is
     // a perfect fit and every encoded one is a poor one. The recommendation
     // still has to be something that can be followed today.
-    const { matches } = recommendProgram(beginnerCut)
+    // Asked for explicitly: unsourced programmes are hidden by default now,
+    // and this rule is about where they rank when they are shown.
+    const { matches } = recommendProgram(beginnerCut, { includeUnsourced: true })
     const best = matches.find(m => m.program.status === 'needs-source')!
     expect(best.score).toBe(1)
     expect(matches[0].program.status).toBe('available')
@@ -95,7 +113,7 @@ describe('recommendProgram', () => {
   })
 
   it('still ranks an unfinished programme where it belongs', () => {
-    const { matches } = recommendProgram(concurrentProfile)
+    const { matches } = recommendProgram(concurrentProfile, { includeUnsourced: true })
     const tb = matches.find(m => m.program.id === 'tactical-barbell')!
     const bbb = matches.find(m => m.program.id === 'bbb')!
     expect(tb.score).toBeGreaterThan(bbb.score)
