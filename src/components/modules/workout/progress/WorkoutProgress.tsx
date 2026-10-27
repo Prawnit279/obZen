@@ -25,6 +25,7 @@ import type { BarMode } from '@/lib/barWeight'
 import { LiftTrendCard } from './LiftTrendCard'
 import { AmrapHistoryCard } from './AmrapHistoryCard'
 import { WeeklyVolumeCard } from './WeeklyVolumeCard'
+import { VolumeHistoryCard } from './VolumeHistoryCard'
 import { LineChart, BarChart, ChartEmpty, liftHue } from './Charts'
 import {
   liftSignals, prFeed, sessionLoads, acwr, deloadAdvice, adherence, liftBalance,
@@ -564,6 +565,15 @@ export function WorkoutProgress() {
       </Card>
 
       <WeeklyVolumeCard
+        sessions={mine}
+        bodyweightKg={bodyweightKg}
+        todayISO={todayISO()}
+      />
+
+      {/* Directly under it: one subject, two readings. The card above answers
+          what a chosen week held; this answers how the last several compare
+          without choosing each one in turn. */}
+      <VolumeHistoryCard
         sessions={mine}
         bodyweightKg={bodyweightKg}
         todayISO={todayISO()}
