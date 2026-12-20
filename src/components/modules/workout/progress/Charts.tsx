@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /**
  * SVG chart primitives for the Progress view.
@@ -482,8 +482,21 @@ interface BarChartProps {
   onSelect?: (index: number) => void
 }
 
+/** Narrowest a bar can get before its week label stops being readable. */
+const BAR_MIN_WIDTH = 26
+
 export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
   const [selected, setSelected] = useState<number | null>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+
+  // Open on the most recent week, not the oldest. The readout below already
+  // falls back to the latest period with data, so starting at the far left
+  // showed one week while naming another.
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [data.length])
+
   if (data.length === 0) return <ChartEmpty text="No volume logged yet." />
 
   const max = Math.max(...data.map(d => d.value), 1)
@@ -518,7 +531,23 @@ export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
         </span>
       </div>
 
-      <div className="flex items-end" style={{ gap: 7, height: 104, paddingTop: 26 }}>
+      {/* A long range scrolls rather than widening the page. Without this the
+          bars are flex-1 but still cannot shrink past their own label, since a
+          flex item's min-width defaults to auto — so a year of weeks pushed the
+          whole layout sideways instead of overflowing this one row. */}
+      <div
+        data-bar-scroller
+        ref={scroller}
+        style={{
+          overflowX: 'auto', overflowY: 'hidden',
+          WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
+        }}
+      >
+        <div
+          data-bar-row
+          className="flex items-end"
+          style={{ gap: 7, height: 104, paddingTop: 26, minWidth: '100%' }}
+        >
         {data.map((d, i) => {
           const on = i === lit && d.value > 0
           const pct = Math.max(3, Math.round((d.value / max) * 100))
@@ -549,10 +578,13 @@ export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
               }}
               aria-pressed={on}
               aria-label={`${d.label}: ${fmt(d.value)}${unit ? ` ${unit}` : ''}`}
-              className="flex-1 flex flex-col items-center justify-end"
+              className="flex flex-col items-center justify-end"
               style={{
                 gap: 8, height: '100%', border: 'none', background: 'transparent',
                 cursor: 'pointer', padding: 0,
+                // Grow to share a short range, never shrink below the width a
+                // week label needs to stay legible.
+                flex: `1 0 ${BAR_MIN_WIDTH}px`, minWidth: BAR_MIN_WIDTH,
               }}
             >
               <span
@@ -583,6 +615,7 @@ export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
             </button>
           )
         })}
+        </div>
       </div>
     </div>
   )

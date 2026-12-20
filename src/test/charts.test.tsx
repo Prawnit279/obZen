@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { LineChart, monotoneCubic, liftHue, niceTicks } from '@/components/modules/workout/progress/Charts'
+import { BarChart, LineChart, monotoneCubic, liftHue, niceTicks } from '@/components/modules/workout/progress/Charts'
 
 afterEach(cleanup)
 
@@ -364,5 +364,42 @@ describe('LineChart — reading values', () => {
     const { container } = render(<LineChart series={[squat, deadlift]} />)
     const dates = new Set([...squat.points, ...deadlift.points].map(p => p.date))
     expect(container.querySelectorAll('rect')).toHaveLength(dates.size)
+  })
+})
+
+// ── Bar chart overflow ───────────────────────────────────────────────────────
+
+/**
+ * A year of weeks used to push the whole page sideways. The bars were flex-1,
+ * but a flex item defaults to min-width:auto and so refuses to shrink below its
+ * own label — fifty-odd "W33"s therefore forced the row wider than the phone
+ * and took the rest of the layout with them.
+ */
+describe('BarChart with more weeks than fit', () => {
+  const manyWeeks = Array.from({ length: 52 }, (_, i) => ({
+    label: `W${i + 1}`,
+    value: 1000 + i * 10,
+  }))
+
+  it('scrolls the bars instead of widening the page', () => {
+    const { container } = render(<BarChart data={manyWeeks} unit="lb" />)
+    const scroller = container.querySelector('[data-bar-scroller]') as HTMLElement
+    expect(scroller).toBeTruthy()
+    expect(scroller.style.overflowX).toBe('auto')
+  })
+
+  it('keeps every bar wide enough to read its own label', () => {
+    const { container } = render(<BarChart data={manyWeeks} unit="lb" />)
+    const bars = container.querySelectorAll('button[aria-label^="W"]')
+    expect(bars).toHaveLength(52)
+    bars.forEach(bar => {
+      expect(parseFloat((bar as HTMLElement).style.minWidth)).toBeGreaterThan(0)
+    })
+  })
+
+  it('still fills the width when there are only a few weeks', () => {
+    const { container } = render(<BarChart data={manyWeeks.slice(0, 4)} unit="lb" />)
+    const row = container.querySelector('[data-bar-row]') as HTMLElement
+    expect(row.style.minWidth).toBe('100%')
   })
 })
