@@ -8,6 +8,8 @@ import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher'
 import { useThemeStore, THEMES } from '@/store/useThemeStore'
 import { StoragePanel } from '@/components/ui/StoragePanel'
 import { exportAllDataAsJSON, importAllDataFromJSON } from '@/lib/export'
+import { UsageCard } from '@/components/modules/settings/UsageCard'
+import { WEEK_COMPLETE_DAYS } from '@/lib/progressTrends'
 import { importWorkoutData } from '@/utils/importWorkoutData'
 import { previewStranded, adoptStrandedSessions } from '@/utils/adoptSessions'
 import type { AdoptPreview } from '@/utils/adoptSessions'
@@ -266,12 +268,13 @@ export default function Settings() {
                 options={TRAINING_DAY_CHOICES.map(n => ({ value: n, label: String(n) }))}
               />
               <p className="text-[length:var(--text-md)] leading-relaxed pt-2" style={{ color: 'var(--ink-dim)' }}>
-                Days a week the plan asks for. Train shows this many, and the
-                week counts against it.
+                How many day slots Train lays out. It no longer decides which
+                weekdays you train — you pick the day each session.
               </p>
               <p className="text-[length:var(--text-sm)] leading-relaxed pt-1.5" style={{ color: 'var(--ink-dim)' }}>
-                Train more than you planned and the week simply grows — lowering
-                this never hides a session you already logged.
+                A week counts once it holds {WEEK_COMPLETE_DAYS} training days,
+                whichever days those are. Changing this never hides a session
+                you already logged.
               </p>
             </div>
           </div>
@@ -298,6 +301,8 @@ export default function Settings() {
         <CollapsibleCard label="Appearance" summary={themeSummary}>
           <ThemeSwitcher />
         </CollapsibleCard>
+
+        <UsageCard />
 
         <Card>
           <CardHeader label="Data" />
