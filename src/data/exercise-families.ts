@@ -96,6 +96,7 @@ const MEMBERS: Record<FamilyId, string[]> = {
   squat: [
     'barbell-squat', 'barbell-back-squat', 'front-squat', 'zercher-squat',
     'goblet-squat', 'hack-squat', 'smith-machine-squat', 'leg-press',
+    'pendulum-squat',
   ],
   lunge: [
     'bulgarian-split-squat', 'front-foot-elevated-split-squat', 'walking-lunge',
@@ -132,13 +133,13 @@ const MEMBERS: Record<FamilyId, string[]> = {
     'shoulder-press-bar', 'db-shoulder-press', 'dumbbell-shoulder-press',
     'machine-shoulder-press', 'arnold-press', 'landmine-press', 'barbell-push-press',
   ],
-  'lateral-raise': ['db-lateral-raises', 'dumbbell-lateral-raises'],
+  'lateral-raise': ['db-lateral-raises', 'dumbbell-lateral-raises', 'cable-lateral-raises'],
   'front-raise': ['barbell-front-raises', 'dumbbell-front-raise'],
   'rear-delt': [
     'rear-delt-fly', 'rear-delt-raises', 'rear-delt-fly-machine', 'face-pull',
     'band-pull-apart', 'barbell-rear-delt-row', 'dumbbell-rear-delt-row',
   ],
-  shrug: ['barbell-shrug', 'dumbbell-shrug', 'ez-bar-upright-row'],
+  shrug: ['barbell-shrug', 'dumbbell-shrug', 'ez-bar-upright-row', 'trap-raises'],
 
   curl: [
     'barbell-curls', 'ez-bar-curl', 'ez-bar-preacher-curl', 'ez-bar-reverse-curl',
@@ -153,6 +154,7 @@ const MEMBERS: Record<FamilyId, string[]> = {
   'bench-press': [
     'bench-press', 'incline-bench-press', 'incline-dumbbell-press',
     'chest-press-machine', 'incline-chest-press-machine',
+    'close-grip-bench-press', 'dumbbell-bench-press',
   ],
   dip: ['bar-dips', 'assisted-dip', 'bench-dip'],
   'push-up': ['push-up', 'weighted-push-ups'],

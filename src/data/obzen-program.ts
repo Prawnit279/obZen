@@ -227,6 +227,17 @@ const TRACKING_MODES: Record<string, TrackingMode> = {
   'Suitcase Carry': 'timed',
   'Dead Bug': 'timed',
   'Push-Up': 'bodyweight-reps',
+  'Ab Wheel': 'bodyweight-reps',
+  'Ab Wheel from Knees': 'bodyweight-reps',
+  'Bird Dog': 'bodyweight-reps',
+  'Glute Bridge': 'bodyweight-reps',
+  'Frog Pump': 'bodyweight-reps',
+  'Hanging Knee Raise': 'bodyweight-reps',
+  'Leg Lowers': 'bodyweight-reps',
+  'Reverse Crunch': 'bodyweight-reps',
+  'Inverted Row': 'bodyweight-reps',
+  'Bench Dip': 'bodyweight-reps',
+  'Nordic Negative': 'bodyweight-reps',
 }
 
 /** The three powerlifting competition lifts (Pronit's SBD total). */
@@ -322,6 +333,22 @@ function buildLibrary(programs: Record<string, ProgramDay>[]): LibraryExercise[]
   // Bench Press completes the SBD total, the rest are common alternatives.
   for (const extra of EXTRA_LIBRARY) {
     if (!byName.has(extra.name)) byName.set(extra.name, withTracking(extra))
+  }
+  // The pass above folds in the swaps named by the program days, but an entry
+  // added since — anything in EXTRA_LIBRARY — can name a swap of its own, and
+  // those were never folded in at all. A swap target with no entry is not an
+  // inert name: picking it logs real sets against an id that resolves to
+  // nothing, and the movement loses its name, muscle and tracking mode. Close
+  // the set over everything the catalog now holds, by the same rule and with
+  // the same default prescription the first pass uses.
+  for (const parent of [...byName.values()]) {
+    for (const swapName of parent.swaps) {
+      if (byName.has(swapName)) continue
+      byName.set(swapName, withTracking({
+        name: swapName, muscle: parent.muscle, sets: 3, reps: '10',
+        rest: '60s', isCore: parent.isCore, swaps: [],
+      }))
+    }
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -428,8 +455,6 @@ const EXTRA_LIBRARY: Omit<LibraryExercise, 'trackingMode' | 'isCompetitionLift'>
     swaps: ['Standing Calf Raises'] },
   { name: 'Incline Chest Press Machine', muscle: 'chest', sets: 3, reps: '8–12', rest: '90s',
     swaps: ['Chest Press Machine', 'Incline Dumbbell Press', 'Incline Bench Press'] },
-  // The only adductor movement in the catalog; the swaps are the two lifts that
-  // load them hardest rather than true alternatives.
 ]
 
 /** Combined catalog — every movement from both programs is pickable. */

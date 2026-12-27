@@ -217,3 +217,22 @@ describe('Drum Books', () => {
     }
   })
 })
+
+describe('every swap target is a movement the catalog defines', () => {
+  // A swap list naming something with no catalog entry is not a harmless
+  // typo. Picking it logs real sets against an id that resolves to nothing,
+  // and the movement loses its name, muscle and tracking mode for good —
+  // 26 of the sessions in the real log were stranded exactly that way.
+  const names = new Set(EXERCISE_LIBRARY.map(e => e.name))
+
+  it('leaves no swap pointing at an undefined movement', () => {
+    const dangling = EXERCISE_LIBRARY
+      .flatMap(e => e.swaps.map(s => ({ from: e.name, to: s })))
+      .filter(x => !names.has(x.to))
+    expect(dangling).toEqual([])
+  })
+
+  it('never offers a movement as its own alternative', () => {
+    expect(EXERCISE_LIBRARY.filter(e => e.swaps.includes(e.name))).toEqual([])
+  })
+})

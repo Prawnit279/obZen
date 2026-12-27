@@ -50,6 +50,15 @@ const HINGED: Frame = {
 }
 
 export const EXTRA_MOTIONS: Record<string, ExerciseMotion> = {
+  // ── Machine squat ──────────────────────────────────────────────────────────
+  'pendulum-squat': {
+    equipment: 'none', durationSec: 3, caption: 'Back on the pad, the platform swings through its arc',
+    poses: [
+      pose({ hand: [112, 82], elbow: [108, 72] }),
+      pose({ head: [92, 52], neck: [93, 64], hip: [96, 98], knee: [86, 114], hand: [108, 94] }),
+      pose({ head: [88, 64], neck: [89, 76], hip: [94, 110], knee: [80, 120], hand: [106, 106] }),
+    ],
+  },
   // ── EZ bar ─────────────────────────────────────────────────────────────────
   'ez-bar-curl': {
     equipment: 'bar', durationSec: 2.6, caption: 'Angled grip, elbows pinned to the ribs',
