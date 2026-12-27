@@ -432,6 +432,30 @@
     color-scheme: dark;
   }
 
+  /* ── Theme: Ember ───────────────────────────────────────────────────────
+     The one warm theme, and the only one of the five that was registered in
+     the switcher without ever being given a block here: picking it set
+     `data-theme="ember"`, nothing matched, and the app stayed Amethyst.
+
+     Built the way Lagoon is, and for the same reason. Orange 500 is the
+     colour the theme is recognised by, but white on it is 2.8:1 and 400 is
+     the step that gets filled and written on, so the bright orange sits at
+     200 and 400 takes Orange 700 at 5.2:1. 100 is Orange 300, which is
+     11.2:1 on this ground and carries the text. */
+  [data-theme="ember"] {
+    --bg: #1C0E04;
+    --accent-rgb:      194 65 12;
+    --accent-soft-rgb: 249 115 22;
+    --accent-deep-rgb: 67 20 7;
+    --violet-100: #FDBA74;   /* 11.2:1 on --bg */
+    --violet-200: #F97316;   /* the swatch's orange, 6.7:1 on --bg */
+    --violet-400: #C2410C;   /* 5.2:1 with white */
+    --violet-600: #9A3412;
+    --violet-700: #7C2D12;
+    --violet-900: #431407;
+    color-scheme: dark;
+  }
+
   * {
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
