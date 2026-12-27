@@ -233,6 +233,13 @@ describe('every swap target is a movement the catalog defines', () => {
     expect(dangling).toEqual([])
   })
 
+  it('leaves no movement without an alternative', () => {
+    // A swap you cannot come back from is a dead end: before the catalog
+    // synthesized siblings, swapping Barbell Squat for Hack Squat left Hack
+    // Squat offering nothing, not even the way back.
+    expect(EXERCISE_LIBRARY.filter(e => e.swaps.length === 0).map(e => e.name)).toEqual([])
+  })
+
   it('never offers a movement as its own alternative', () => {
     expect(EXERCISE_LIBRARY.filter(e => e.swaps.includes(e.name))).toEqual([])
   })

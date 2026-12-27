@@ -108,8 +108,11 @@ export const PRONIT_PROGRAM: Record<string, ProgramDay> = {
   'Day 1': {
     focus: 'Pull / Push / Legs',
     exercises: [
-      { name: 'Weighted Pull-ups',    muscle: 'back',  warmup: 'BW×5',                   working: '+25lbs×5×6' },
-      { name: 'Barbell Squat',        muscle: 'legs',  warmup: 'BW×10, 20×5, 40×5',      working: '50×5×2' },
+      { name: 'Weighted Pull-ups',    muscle: 'back',  warmup: 'BW×5',                   working: '+25lbs×5×6',
+        // Not Chin-Ups: Day 1 already holds it, so it would show as taken.
+        swaps: ['Pull-Ups', 'Neutral Grip Pull-Ups', 'Lat Pulldown'] },
+      { name: 'Barbell Squat',        muscle: 'legs',  warmup: 'BW×10, 20×5, 40×5',      working: '50×5×2',
+        swaps: ['Front Squat', 'Zercher Squat', 'Hack Squat'] },
       { name: 'Bar Dips',             muscle: 'chest', warmup: 'BW×5',                   working: 'BW×10×3' },
       { name: 'Deadlift',             muscle: 'legs',  warmup: 'BW×5, 20×5, 50×5, 70×5', working: '90×5×3' },
       { name: 'Chin-Ups',             muscle: 'back',  warmup: 'BW×5',                   working: 'BW×10×3' },
@@ -121,10 +124,13 @@ export const PRONIT_PROGRAM: Record<string, ProgramDay> = {
     exercises: [
       { name: 'Barbell Squat',        muscle: 'legs',      warmup: 'BW×5, 50×5, 70×5', working: '90×5×3' },
       { name: 'Weighted Pull-ups',    muscle: 'back',      warmup: 'BW×5',             working: '+25lbs×5×6' },
-      { name: 'Weighted Push-ups',    muscle: 'chest',     warmup: 'BW×10',            working: '10lbs×12×3' },
-      { name: 'Shoulder Press (Bar)', muscle: 'shoulders', warmup: '40×8, 65×8',       working: '80×8×2' },
+      { name: 'Weighted Push-ups',    muscle: 'chest',     warmup: 'BW×10',            working: '10lbs×12×3',
+        swaps: ['Push-Up', 'Bench Press', 'Chest Press Machine'] },
+      { name: 'Shoulder Press (Bar)', muscle: 'shoulders', warmup: '40×8, 65×8',       working: '80×8×2',
+        swaps: ['DB Shoulder Press', 'Machine Shoulder Press', 'Landmine Press'] },
       { name: 'Leg Press',            muscle: 'legs',      warmup: '45×10, 110×10',    working: '130×8×3' },
-      { name: 'Hanging Leg Raises',   muscle: 'core',      warmup: '—',                working: 'BW×10×3', isCore: true },
+      { name: 'Hanging Leg Raises',   muscle: 'core',      warmup: '—',                working: 'BW×10×3', isCore: true,
+        swaps: ['Hanging Knee Raise', 'Bar Knee Raises', 'Reverse Crunch'] },
     ],
   },
   'Day 3': {
@@ -311,42 +317,65 @@ function buildLibrary(programs: Record<string, ProgramDay>[]): LibraryExercise[]
     }
   }
 
+  /**
+   * The alternatives a synthesized entry offers: the movement that named it,
+   * then that movement's other alternatives. Without this a swap is one-way —
+   * swapping Barbell Squat for Hack Squat left Hack Squat offering nothing,
+   * not even the way back.
+   */
+  const siblingsOf = (parent: { name: string, swaps?: string[] }, self: string) =>
+    [parent.name, ...(parent.swaps ?? []).filter(s => s !== self)]
+
+  /**
+   * Keep the alternatives a later definition carries. Dedupe is first-wins so
+   * the fullest prescription survives, but that also threw away the swap list
+   * when the winner had none — Deadlift, Leg Press, Bar Dips and Chin-Ups all
+   * named alternatives elsewhere in this file and offered none in the app.
+   * Only fills a gap: a movement that already lists swaps keeps its own.
+   */
+  const fillSwaps = (name: string, swaps: string[] | undefined) => {
+    const held = byName.get(name)
+    if (!swaps?.length || !held || held.swaps.length > 0) return
+    byName.set(name, { ...held, swaps })
+  }
+
   for (const ex of mains) {
     if (!byName.has(ex.name)) {
       byName.set(ex.name, withTracking({
         name: ex.name, muscle: ex.muscle, sets: ex.sets, reps: ex.reps, rest: ex.rest,
         warmup: ex.warmup, working: ex.working, isCore: ex.isCore, swaps: ex.swaps ?? [],
       }))
-    }
-  }
-  for (const ex of mains) {
-    for (const swapName of ex.swaps ?? []) {
-      if (!byName.has(swapName)) {
-        byName.set(swapName, withTracking({
-          name: swapName, muscle: ex.muscle, sets: 3, reps: '10',
-          rest: '60s', isCore: ex.isCore, swaps: [],
-        }))
-      }
+    } else {
+      fillSwaps(ex.name, ex.swaps)
     }
   }
   // Movements that belong in the catalog but appear in neither program —
   // Bench Press completes the SBD total, the rest are common alternatives.
   for (const extra of EXTRA_LIBRARY) {
     if (!byName.has(extra.name)) byName.set(extra.name, withTracking(extra))
+    else fillSwaps(extra.name, extra.swaps)
   }
-  // The pass above folds in the swaps named by the program days, but an entry
-  // added since — anything in EXTRA_LIBRARY — can name a swap of its own, and
-  // those were never folded in at all. A swap target with no entry is not an
-  // inert name: picking it logs real sets against an id that resolves to
-  // nothing, and the movement loses its name, muscle and tracking mode. Close
-  // the set over everything the catalog now holds, by the same rule and with
-  // the same default prescription the first pass uses.
-  for (const parent of [...byName.values()]) {
-    for (const swapName of parent.swaps) {
+  // Every real definition is in by now, so anything still named only as a swap
+  // has none of its own and needs one built. A swap target with no entry is
+  // not an inert name: picking it logs real sets against an id that resolves
+  // to nothing, and the movement loses its name, muscle and tracking mode.
+  //
+  // This runs last for a reason. Synthesizing before EXTRA_LIBRARY let a stub
+  // take a name a real entry was waiting to fill, which cost Bench Press its
+  // prescription and its alternatives. One pass is enough: a stub's swaps all
+  // come from its parent's list, and the parent's own turn creates those.
+  // Read from every list, not just the deduped entries: a movement defined on
+  // two days can name different alternatives each time, and dedupe keeps only
+  // the first. Glute Bridge is named solely by the Hip Thrust Machine entry
+  // that loses, and reading the survivors alone dropped it from the catalog.
+  const everyList: { name: string, muscle: MuscleGroup, isCore?: boolean, swaps?: string[] }[] =
+    [...mains, ...EXTRA_LIBRARY, ...byName.values()]
+  for (const parent of everyList) {
+    for (const swapName of parent.swaps ?? []) {
       if (byName.has(swapName)) continue
       byName.set(swapName, withTracking({
         name: swapName, muscle: parent.muscle, sets: 3, reps: '10',
-        rest: '60s', isCore: parent.isCore, swaps: [],
+        rest: '60s', isCore: parent.isCore, swaps: siblingsOf(parent, swapName),
       }))
     }
   }
