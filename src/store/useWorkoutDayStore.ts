@@ -7,7 +7,7 @@ import {
   addCircuit, removeCircuit, setCircuitRounds, removeFromCircuit, emptyCircuitIds,
 } from '@/lib/circuits'
 import { useProfileStore } from '@/store/useProfileStore'
-import { sessionProfile } from '@/lib/workoutSession'
+import { sessionProfile, sessionHasActivity } from '@/lib/workoutSession'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -92,9 +92,20 @@ export const useWorkoutDayStore = create<WorkoutDayState>((set, get) => {
       return
     }
 
-    // Never create a row for a day that holds nothing (e.g. the user added an
-    // exercise then removed it before anything was persisted).
-    if (session.exercises.length === 0 && !session.completedAt) return
+    // Never create a row for a day that was never trained. "Holds no
+    // exercises" was too weak a test: swapping a movement, adding one, or
+    // writing a note all left six untouched template entries behind, and a
+    // row with them in it. That is the same phantom day that loading a
+    // template used to leave — 55 of them in eight months — and every
+    // consumer already filters these out through `sessionHasActivity`, so
+    // they were storage and nothing more.
+    //
+    // The same test on both sides now: a day is real once a set is logged or
+    // the session is marked complete. Until then the plan lives in memory,
+    // and the first logged set persists all of it, swaps and notes included.
+    // Rows that already exist keep saving above, so clearing the last set
+    // still writes.
+    if (!sessionHasActivity(session)) return
 
     // Guard only concurrent inserts for the *current* in-flight session. The
     // entry is always cleared once settled, so a later session for the same key

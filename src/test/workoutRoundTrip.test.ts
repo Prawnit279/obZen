@@ -219,3 +219,71 @@ describe('workout save → history round-trip', () => {
     expect(belongsToProfile(legacy, 'aishwarya')).toBe(false)
   })
 })
+
+describe('a day that was never trained leaves nothing behind', () => {
+  // Eight months of real use left 55 rows holding a full untouched template.
+  // Loading one stopped writing; editing one still did, so swapping a movement
+  // or jotting a note re-created exactly the same phantom day.
+  const key = () => `pronit::Day 1::${todayISO()}`
+
+  it('writes no row when a movement is swapped', async () => {
+    const store = useWorkoutDayStore.getState()
+    await store.loadSession('Day 1')
+    await store.loadTemplate('Day 1')
+    const squat = useWorkoutDayStore.getState().sessions[key()]!
+      .exercises.find(e => e.name === 'Barbell Squat')!
+
+    await store.swapExercise('Day 1', squat.exerciseId, 'Hack Squat')
+
+    expect(await db.workoutDaySessions.count()).toBe(0)
+    expect(useWorkoutDayStore.getState().sessions[key()]!.exercises
+      .some(e => e.name === 'Hack Squat')).toBe(true)
+  })
+
+  it('writes no row for a note on a day with nothing logged', async () => {
+    const store = useWorkoutDayStore.getState()
+    await store.loadSession('Day 1')
+    await store.loadTemplate('Day 1')
+    const first = useWorkoutDayStore.getState().sessions[key()]!.exercises[0]
+
+    await store.setExerciseNote('Day 1', first.exerciseId, 'belt felt loose')
+
+    expect(await db.workoutDaySessions.count()).toBe(0)
+  })
+
+  it('saves the swap and the note once a set is logged', async () => {
+    const store = useWorkoutDayStore.getState()
+    await store.loadSession('Day 1')
+    await store.loadTemplate('Day 1')
+    const squat = useWorkoutDayStore.getState().sessions[key()]!
+      .exercises.find(e => e.name === 'Barbell Squat')!
+    await store.swapExercise('Day 1', squat.exerciseId, 'Hack Squat')
+    const hack = useWorkoutDayStore.getState().sessions[key()]!
+      .exercises.find(e => e.name === 'Hack Squat')!
+    await store.setExerciseNote('Day 1', hack.exerciseId, 'belt felt loose')
+    expect(await db.workoutDaySessions.count()).toBe(0)
+
+    await store.addLoggedSet('Day 1', hack.exerciseId, makeSet(90))
+
+    const row = (await db.workoutDaySessions.toArray())[0]!
+    const saved = row.exercises.find(e => e.name === 'Hack Squat')!
+    expect(saved.note).toBe('belt felt loose')
+    expect(saved.sets[0].weight).toBe(90)
+  })
+
+  it('keeps saving a row that already exists, even back to no sets', async () => {
+    // The guard must only block creation. A day already in the database has
+    // to keep saving, or clearing the last set would silently leave it there.
+    const store = useWorkoutDayStore.getState()
+    await store.loadSession('Day 1')
+    await store.loadTemplate('Day 1')
+    const first = useWorkoutDayStore.getState().sessions[key()]!.exercises[0]
+    await store.addLoggedSet('Day 1', first.exerciseId, makeSet(60))
+    expect(await db.workoutDaySessions.count()).toBe(1)
+
+    await store.setExerciseNote('Day 1', first.exerciseId, 'written after the row exists')
+
+    const row = (await db.workoutDaySessions.toArray())[0]!
+    expect(row.exercises[0].note).toBe('written after the row exists')
+  })
+})
