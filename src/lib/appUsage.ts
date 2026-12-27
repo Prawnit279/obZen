@@ -18,6 +18,7 @@ import type { WorkoutDaySession, ExerciseSessionState } from '@/db/dexie'
 import { isRealSet } from '@/lib/progress'
 import { sessionHasActivity } from '@/lib/workoutSession'
 import { exerciseNameFor } from '@/data/obzen-program'
+import { canonicalExerciseId } from '@/data/exercise-renames'
 
 /** How often an optional field is actually filled in. */
 export interface FieldUse {
@@ -125,9 +126,15 @@ function ignoredMovements(trainedDays: WorkoutDaySession[]): MovementUse[] {
 
   for (const day of trainedDays) {
     for (const ex of day.exercises ?? []) {
-      const seen = by.get(ex.exerciseId) ?? {
-        exerciseId: ex.exerciseId,
-        name: ex.name || exerciseNameFor(ex.exerciseId),
+      // Group by the canonical id, not the one stored on the row. A movement
+      // logged under an older slug is the same movement, and counting the two
+      // apart splits its record — Shoulder Press (Bar) read as 1 of 9 days
+      // under one slug while 21 more sessions sat under the other, which is
+      // exactly backwards from the 4 of 24 it has actually been trained.
+      const id = canonicalExerciseId(ex.exerciseId)
+      const seen = by.get(id) ?? {
+        exerciseId: id,
+        name: exerciseNameFor(id) || ex.name || id,
         offered: 0, trained: 0, sets: 0,
       }
       seen.offered += 1
@@ -135,7 +142,7 @@ function ignoredMovements(trainedDays: WorkoutDaySession[]): MovementUse[] {
         seen.trained += 1
         seen.sets += realSetCount(ex)
       }
-      by.set(ex.exerciseId, seen)
+      by.set(id, seen)
     }
   }
 

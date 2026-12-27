@@ -22,6 +22,13 @@ export const RENAMED_EXERCISE_IDS: Record<string, string> = {
   // The catalog called it by the machine's equipment name. Every gym calls it
   // the rear delt fly machine, and the picker should too.
   'reverse-pec-deck': 'rear-delt-fly-machine',
+  // `toExerciseId` strips punctuation now; an earlier build did not, so
+  // "Shoulder Press (Bar)" was logged under a slug that kept its brackets.
+  // 21 sessions carry the old one, and without this they resolve to nothing:
+  // the lift reads as a raw slug and drops out of its own history. It had
+  // been reading as two separate movements, which made the one Pronit still
+  // trains look like the one he had abandoned.
+  'shoulder-press-(bar)': 'shoulder-press-bar',
 }
 
 /** The id a movement is known by now, given any id it has ever been logged as. */

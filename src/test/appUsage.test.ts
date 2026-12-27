@@ -171,3 +171,43 @@ describe('appUsage — movements that keep being skipped', () => {
     expect(r.ignored).toHaveLength(0)
   })
 })
+
+describe('appUsage — a movement logged under an older slug', () => {
+  /**
+   * `shoulder-press-(bar)` predates the slug rule that strips punctuation, and
+   * 21 real sessions carry it. Counted apart from `shoulder-press-bar` the
+   * movement reads as two half-used ones, and the one actually being trained
+   * looks like the one abandoned — which nearly chose the wrong press to keep.
+   */
+  it('merges both slugs into one verdict', () => {
+    // Nine offers under the old slug, trained once; one under the new, trained
+    // once. Apart, the old looks damning and the new looks perfect. Together
+    // it is 2 of 10: one movement, one record.
+    const underOld = Array.from({ length: 9 }, (_, i) =>
+      day(`2026-09-0${i + 1}`, [
+        ex('barbell-squat', [set()]),
+        ex('shoulder-press-(bar)', i === 0 ? [set()] : []),
+      ]))
+    const underNew = [day('2026-09-20', [
+      ex('barbell-squat', [set()]),
+      ex('shoulder-press-bar', [set()]),
+    ])]
+
+    const r = appUsage([...underOld, ...underNew])
+    const press = r.ignored.filter(m => m.exerciseId.includes('shoulder'))
+    expect(press).toHaveLength(1)
+    expect(press[0].exerciseId).toBe('shoulder-press-bar')
+    expect(press[0].offered).toBe(10)
+    expect(press[0].trained).toBe(2)
+  })
+
+  it('names the movement rather than echoing the stranded slug', () => {
+    const r = appUsage(Array.from({ length: 6 }, (_, i) =>
+      day(`2026-09-0${i + 1}`, [
+        ex('barbell-squat', [set()]),
+        ex('shoulder-press-(bar)'),
+      ])))
+    expect(r.ignored.find(m => m.exerciseId === 'shoulder-press-bar')!.name)
+      .toBe('Shoulder Press (Bar)')
+  })
+})
