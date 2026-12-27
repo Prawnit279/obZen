@@ -16,7 +16,8 @@ import { walkLift } from '@/lib/liftWave'
 import type { LiftStep } from '@/lib/liftWave'
 import type { WaveSet, WaveWeek, BBBPercent } from '@/lib/strengthTools'
 import { exerciseNameFor } from '@/data/obzen-program'
-import { realSets, loadedWeightKg, kgToLb } from '@/lib/progress'
+import { loadedWeightKg, kgToLb } from '@/lib/progress'
+import { workingSetFor } from '@/lib/workingSet'
 import type { TmVerdict } from '@/lib/amrap'
 import type { WorkoutDaySession } from '@/db/dexie'
 import type { ActiveBlock } from '@/store/useBlockStore'
@@ -296,15 +297,11 @@ export function amrapHistory(
 
     const ex = s.exercises.find(e => e.exerciseId === exerciseId)
     if (!ex) continue
-    // Only sets the lifter flagged as AMRAP, which is the same rule
-    // `lib/amrap.ts` applies and for the same reason: five reps at the
-    // prescribed weight is either "did the five it asked for" or "got five and
-    // no more", and nothing in an unflagged set tells the two apart.
-    const sets = realSets(ex).filter(set => set.isAmrap === true)
-    if (sets.length === 0) continue
+    // The same set the walk counted, by the same rule — otherwise this card
+    // and the Plan card could disagree about which set a day's work was.
+    const top = workingSetFor(ex)
+    if (top === undefined) continue
 
-    const top = sets.reduce((best, set) =>
-      loadedWeightKg(exerciseId, set) > loadedWeightKg(exerciseId, best) ? set : best)
     const targetReps = Number(step.askedReps.replace('+', ''))
 
     attempts.push({

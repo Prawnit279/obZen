@@ -55,11 +55,18 @@ describe('latestAmrapSets', () => {
     expect(squat.reps).toBe(4)
   })
 
-  it('ignores sets that were never flagged', () => {
-    // The whole point of the flag is that a straight set is not an AMRAP —
-    // its rep count was prescribed, so its e1RM understates the lift.
-    const sessions = [session('2026-08-01', 'barbell-squat', [set(300, 5), set(300, 5, false)])]
-    expect(latestAmrapSets(sessions, ['barbell-squat'])).toEqual([])
+  it('reads the heaviest set when nothing was flagged', () => {
+    // An unflagged rep count may have been prescribed rather than a limit, so
+    // reading it can understate the lift — and the next session corrects that.
+    // Waiting for the flag instead produced no reading at all for eight
+    // months, which corrects nothing.
+    const sessions = [session('2026-08-01', 'barbell-squat', [set(255, 5), set(300, 5)])]
+    expect(latestAmrapSets(sessions, ['barbell-squat'])[0].weightLb).toBe(300 + BAR)
+  })
+
+  it('still prefers the flagged set where the lifter marked one', () => {
+    const sessions = [session('2026-08-01', 'barbell-squat', [set(275, 8, true), set(315, 1)])]
+    expect(latestAmrapSets(sessions, ['barbell-squat'])[0].weightLb).toBe(275 + BAR)
   })
 
   it('ignores placeholder rows the logger has not saved', () => {
@@ -156,11 +163,19 @@ describe('tmAdvice', () => {
     expect(advice.nextTmLb).toBe(260)
   })
 
-  it('says nothing at all until a set is flagged', () => {
-    // Silence is the honest output here — an unflagged history cannot tell us
-    // whether a rep count was a limit or a prescription.
+  it('advises from an unflagged session rather than staying silent', () => {
+    // Silence used to be the output here. It is not the honest one: eight
+    // months of logging carried two flagged sets, so the advice never spoke.
     const sessions = [session('2026-08-15', 'barbell-squat', [set(300, 5)])]
-    expect(tmAdvice(sessions, ['barbell-squat'])).toEqual([])
+    const [advice] = tmAdvice(sessions, ['barbell-squat'])
+    expect(advice).toBeDefined()
+    expect(advice.exerciseId).toBe('barbell-squat')
+  })
+
+  it('says nothing for a lift that was never trained', () => {
+    // The remaining reason to stay quiet, and the only one left.
+    expect(tmAdvice([session('2026-08-15', 'bench-press', [set(200, 5)], 'chest')],
+      ['barbell-squat'])).toEqual([])
   })
 
   it('reports one entry per lift, newest first', () => {

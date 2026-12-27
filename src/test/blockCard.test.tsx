@@ -96,9 +96,15 @@ describe('BlockCard', () => {
     expect(screen.getByText(/elapsed/)).toBeTruthy()
   })
 
-  it('does not advance the wave on work that was never flagged', () => {
-    const accessory = [day(wk(1), 'barbell-squat', asks(1, 'barbell-squat'), false)]
-    render(<BlockCard block={block} todayISO={wk(3)} sessions={accessory} onCountAnyway={noop} onEnd={noop} />)
+  it('advances on work that made the weight, flagged or not', () => {
+    const unflagged = [day(wk(1), 'barbell-squat', asks(1, 'barbell-squat'), false)]
+    render(<BlockCard block={block} todayISO={wk(3)} sessions={unflagged} onCountAnyway={noop} onEnd={noop} />)
+    expect(within(liftRow(SQUAT)).getByText(/wk 2/)).toBeTruthy()
+  })
+
+  it('still does not advance on work that came up short', () => {
+    const light = [day(wk(1), 'barbell-squat', asks(1, 'barbell-squat') - 20, false)]
+    render(<BlockCard block={block} todayISO={wk(3)} sessions={light} onCountAnyway={noop} onEnd={noop} />)
     expect(within(liftRow(SQUAT)).getByText(/wk 1/)).toBeTruthy()
   })
 

@@ -77,9 +77,19 @@ describe('walkLift', () => {
     expect(walk(sessions)).toMatchObject({ cycle: 2, week: 1, sessionsDone: 3, isDeload: true })
   })
 
-  it('leaves an unflagged day out of the walk entirely', () => {
-    // A deload or accessory work: trained, but not a working session.
-    expect(walk([day(wk(1), topOf(315, 1), 5, false)])).toMatchObject({ week: 1, sessionsDone: 0 })
+  it('counts a day that made the weight whether or not it was flagged', () => {
+    // The flag was tapped twice in eight months of real logging. Waiting for
+    // it held every lift at week one forever.
+    expect(walk([day(wk(1), topOf(315, 1), 5, false)])).toMatchObject({ week: 2, sessionsDone: 1 })
+  })
+
+  it('takes a light day after a completed cycle as the deload', () => {
+    const cycle = [
+      day(wk(1), topOf(315, 1)), day(wk(2), topOf(315, 2)), day(wk(3), topOf(315, 3)),
+    ]
+    expect(walk(cycle)).toMatchObject({ isDeload: true })
+    // Something logged after it, too light to count, is what a deload is.
+    expect(walk([...cycle, day(wk(4), 135, 5, false)])).toMatchObject({ isDeload: false })
   })
 
   it('reports why a session did not count, so the card can say so', () => {

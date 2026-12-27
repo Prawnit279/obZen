@@ -136,15 +136,17 @@ describe('the captured set reaches the training-max advice', () => {
     expect(advice.nextTmLb).toBe(370)
   })
 
-  it('produces no advice at all when the toggle is never tapped', async () => {
-    // The silent failure this file exists to catch: if the flag stopped being
-    // written, this is what every case would look like.
+  it('still produces advice when the toggle is never tapped', async () => {
+    // The flag is no longer a gate: the heaviest set of the day is read when
+    // nothing is marked, so a lifter who never finds the control still gets a
+    // tracker that moves.
     const user = userEvent.setup()
     const { onAddSet } = logger('barbell-squat')
     await fill(user, '300', '5')
     await user.click(screen.getByLabelText(/save set/i))
 
     const set: LoggedSet = onAddSet.mock.calls[0][0]
-    expect(tmAdvice([sessionWith(set, 'barbell-squat')], ['barbell-squat'])).toEqual([])
+    expect(set.isAmrap).not.toBe(true)
+    expect(tmAdvice([sessionWith(set, 'barbell-squat')], ['barbell-squat'])).toHaveLength(1)
   })
 })

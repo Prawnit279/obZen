@@ -23,7 +23,8 @@ import type { TmVerdict } from '@/lib/amrap'
 import { tmAdvice } from '@/lib/amrap'
 import { fiveThreeOneWave, roundTo5 } from '@/lib/strengthTools'
 import type { WaveWeek } from '@/lib/strengthTools'
-import { realSets, loadedWeightLb } from '@/lib/progress'
+import { loadedWeightLb } from '@/lib/progress'
+import { workingSetFor } from '@/lib/workingSet'
 
 /**
  * Floating-point slack, not a tolerance.
@@ -82,11 +83,10 @@ export interface WalkInput {
   accepted: AcceptedSession[]
 }
 
-/** A day this lift was trained, and the flagged top set if there was one. */
+/** A day this lift was trained, and what the day's working set moved. */
 interface TrainedDay {
   date: string
-  /** Undefined when nothing was flagged: a deload or accessory work. */
-  topLb: number | undefined
+  topLb: number
 }
 
 /**
@@ -112,21 +112,17 @@ function trainedDays(
   startedOn: string,
   exerciseId: string
 ): TrainedDay[] {
-  const byDate = new Map<string, number | undefined>()
+  const byDate = new Map<string, number>()
   for (const s of sessions) {
     // Lexicographic on ISO dates, which is chronological.
     if (s.date < startedOn) continue
-    const sets = s.exercises.filter(e => e.exerciseId === exerciseId).flatMap(realSets)
-    if (sets.length === 0) continue
-    // The heaviest flagged set, as `lib/amrap.ts` reads a day's top set.
-    const top = sets
-      .filter(x => x.isAmrap === true)
-      .reduce<number | undefined>((best, x) => {
-        const lb = loadedWeightLb(exerciseId, x)
-        return best === undefined || lb > best ? lb : best
-      }, undefined)
-    const seen = byDate.get(s.date)
-    byDate.set(s.date, top === undefined ? seen : Math.max(seen ?? 0, top))
+    for (const ex of s.exercises) {
+      if (ex.exerciseId !== exerciseId) continue
+      const top = workingSetFor(ex)
+      if (top === undefined) continue
+      const lb = loadedWeightLb(exerciseId, top)
+      byDate.set(s.date, Math.max(byDate.get(s.date) ?? 0, lb))
+    }
   }
   return [...byDate]
     .map(([date, topLb]) => ({ date, topLb }))
@@ -158,16 +154,8 @@ export function walkLift(input: WalkInput): LiftWalk {
   let done = 0
   let verdict: TmVerdict | null = null
   let reason: string | null = null
-  /** The last day trained without a flagged set, which is what a deload is. */
-  let lastUnflagged: string | undefined
-  let lastCounted: string | undefined
 
   for (const day of days) {
-    if (day.topLb === undefined) {
-      lastUnflagged = day.date
-      continue
-    }
-
     const week = perCycle > 0 ? (done % perCycle) + 1 : 1
     const cycle = perCycle > 0 ? Math.floor(done / perCycle) + 1 : 1
     const wave = fiveThreeOneWave(tm, waveWeekFor(week))
@@ -190,7 +178,6 @@ export function walkLift(input: WalkInput): LiftWalk {
     if (takenAnyway && top.pct > 0) tm = roundTo5((day.topLb * 100) / top.pct)
 
     done += 1
-    lastCounted = day.date
 
     // A completed cycle is read the way 5/3/1 reads one: off its top sets.
     if (perCycle > 0 && done % perCycle === 0) {
@@ -203,8 +190,12 @@ export function walkLift(input: WalkInput): LiftWalk {
     }
   }
 
-  const deloadTaken =
-    lastCounted !== undefined && lastUnflagged !== undefined && lastUnflagged > lastCounted
+  // A lighter day logged after the last one that counted is what a deload
+  // looks like from the log, now that every trained day carries a working set.
+  // A failed attempt at the next week looks the same, and clearing the prompt
+  // on one is the better error: the deload is a suggestion, not a toll.
+  const lastCounted = steps.map(x => x.counted).lastIndexOf(true)
+  const deloadTaken = lastCounted >= 0 && lastCounted < steps.length - 1
 
   return {
     steps,

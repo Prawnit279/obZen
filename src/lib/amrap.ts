@@ -17,8 +17,9 @@
  * rather than the kilo-based ones in `progress.ts`.
  */
 
-import type { WorkoutDaySession, LoggedSet, ExerciseSessionState } from '@/db/dexie'
-import { isRealSet, setWeightLb, loadedWeightLb, isUpperBodyMuscle } from '@/lib/progress'
+import type { WorkoutDaySession } from '@/db/dexie'
+import { isRealSet, loadedWeightLb, isUpperBodyMuscle } from '@/lib/progress'
+import { workingSetFor } from '@/lib/workingSet'
 import { epley1RM, roundTo5, trainingMax } from '@/lib/strengthTools'
 
 /** A Training Max is 90% of an estimated 1RM. */
@@ -63,21 +64,24 @@ export interface TmAdvice {
   reason: string
 }
 
-/** The heaviest flagged, actually-performed AMRAP in one exercise entry. */
-function heaviestAmrap(ex: ExerciseSessionState): LoggedSet | undefined {
-  return ex.sets
-    .filter(s => s.isAmrap === true && isRealSet(s))
-    .reduce<LoggedSet | undefined>(
-      (best, s) => (best === undefined || setWeightLb(s) > setWeightLb(best) ? s : best),
-      undefined
-    )
-}
+/**
+ * The set this entry's advice is read off.
+ *
+ * `workingSetFor` decides: the lifter's flag where there is one, the heaviest
+ * set performed where there is not. It used to require the flag, which meant
+ * a training max was re-derived only from sessions somebody remembered to
+ * mark — two of them in eight months.
+ */
+const heaviestAmrap = workingSetFor
 
 /**
- * The newest AMRAP set recorded for each of the given lifts, in the order the
- * lifts were asked for. Lifts with no flagged set are simply absent — an
- * unflagged history cannot say whether a rep count was a limit or an
- * instruction, so guessing would be worse than staying quiet.
+ * The newest working set recorded for each of the given lifts, in the order
+ * the lifts were asked for. Lifts never trained are simply absent.
+ *
+ * A rep count still cannot say by itself whether it was a limit or an
+ * instruction. What changed is the cost of the two mistakes: reading an
+ * instruction as a limit understates a lift and is corrected by the next
+ * session, while waiting for a flag nobody taps stood the whole tracker still.
  */
 export function latestAmrapSets(
   sessions: WorkoutDaySession[],

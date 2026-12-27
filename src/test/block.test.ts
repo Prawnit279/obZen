@@ -283,11 +283,10 @@ describe('amrapHistory', () => {
     expect(attempt.weightLb).toBeCloseTo(270, 0)
   })
 
-  it('ignores a session where nothing was flagged, heavy or not', () => {
-    // The rule `lib/amrap.ts` already applies: five reps at the prescribed
-    // weight is either the five it asked for or five and no more, and an
-    // unflagged set cannot say which. A missing row asks for the flag; a
-    // guessed one would quietly become evidence.
+  it('records a session that was never flagged, which is nearly all of them', () => {
+    // This used to return nothing. Across eight months of real logging two
+    // sets carried the flag, so the card was empty for a lifter who had in
+    // fact squatted twenty times.
     const unflagged = {
       ...weekOne(wk(1), 8),
       exercises: [{
@@ -299,7 +298,8 @@ describe('amrapHistory', () => {
         }],
       }],
     }
-    expect(amrapHistory(block(), [unflagged], 'barbell-squat')).toEqual([])
+    const [attempt] = amrapHistory(block(), [unflagged], 'barbell-squat')
+    expect(attempt).toMatchObject({ week: 1, reps: 8 })
   })
 
   it('takes the heaviest flagged set when a day has more than one', () => {
@@ -356,8 +356,13 @@ describe('amrapHistory', () => {
     expect(attempt.repsVsTarget).toBe(-2)
   })
 
-  it('skips a day with no flagged top set, which is what a deload is', () => {
-    expect(amrapHistory(block(), [unflagged(wk(4), 'barbell-squat')], 'barbell-squat')).toEqual([])
+  it('files a light day as short of the week rather than dropping it', () => {
+    // A deload reads this way now: the day happened, and its top set did not
+    // meet what the week asked. Dropping it would hide a session that was
+    // trained, which the old flag-gated rule did to almost every session.
+    const [attempt] = amrapHistory(block(), [unflagged(wk(4), 'barbell-squat')], 'barbell-squat')
+    expect(attempt.repsVsTarget).toBeLessThanOrEqual(0)
+    expect(attempt.weightLb).toBeLessThan(attempt.prescribedWeightLb)
   })
 
   it('ignores anything logged before the block began', () => {
