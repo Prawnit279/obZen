@@ -15,28 +15,29 @@ import {
   Settings,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SHOW_NUTRITION, SHOW_VEDIC, SHOW_YOGA, SHOW_DRUMS } from '@/config/features'
+import {
+  SHOW_NUTRITION, SHOW_VEDIC, SHOW_YOGA, SHOW_DRUMS,
+  SHOW_PROJECTS, SHOW_MEETINGS, SHOW_AYURVEDA_LOG, SHOW_CALENDAR,
+} from '@/config/features'
 
+// `show` sits on the destination it governs. A filter listing every hidden
+// path separately grew a clause per module and had to be read against the
+// list above to say what was actually on screen.
 const NAV_ITEMS = [
   { path: '/', label: 'Home', icon: LayoutDashboard },
   { path: '/workout', label: 'Train', icon: Dumbbell },
   { path: '/plan', label: 'Plan', icon: ClipboardList },
   { path: '/workout/progress', label: 'Progress', icon: TrendingUp },
-  { path: '/drum', label: 'Drums', icon: Music2 },
-  { path: '/calendar', label: 'Calendar', icon: CalendarDays },
-  { path: '/nutrition', label: 'Food', icon: UtensilsCrossed },
-  { path: '/yoga', label: 'Yoga', icon: PersonStanding },
-  { path: '/ayurveda', label: 'Ayurveda', icon: Flame },
-  { path: '/projects', label: 'Projects', icon: FolderKanban },
-  { path: '/meetings', label: 'Meetings', icon: Users },
-  { path: '/vedic', label: 'Vedic', icon: Star },
+  { path: '/drum', label: 'Drums', icon: Music2, show: SHOW_DRUMS },
+  { path: '/calendar', label: 'Calendar', icon: CalendarDays, show: SHOW_CALENDAR },
+  { path: '/nutrition', label: 'Food', icon: UtensilsCrossed, show: SHOW_NUTRITION },
+  { path: '/yoga', label: 'Yoga', icon: PersonStanding, show: SHOW_YOGA },
+  { path: '/ayurveda', label: 'Ayurveda', icon: Flame, show: SHOW_AYURVEDA_LOG },
+  { path: '/projects', label: 'Projects', icon: FolderKanban, show: SHOW_PROJECTS },
+  { path: '/meetings', label: 'Meetings', icon: Users, show: SHOW_MEETINGS },
+  { path: '/vedic', label: 'Vedic', icon: Star, show: SHOW_VEDIC },
   { path: '/settings', label: 'Settings', icon: Settings },
-].filter(item =>
-  (SHOW_NUTRITION || item.path !== '/nutrition') &&
-  (SHOW_VEDIC || item.path !== '/vedic') &&
-  (SHOW_YOGA || item.path !== '/yoga') &&
-  (SHOW_DRUMS || item.path !== '/drum')
-)
+].filter(item => item.show !== false)
 
 export function Sidebar() {
   return (

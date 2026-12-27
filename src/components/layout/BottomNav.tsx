@@ -15,18 +15,16 @@ import { SHOW_NUTRITION, SHOW_DRUMS } from '@/config/features'
  * One vocabulary, shared with the sidebar: a destination is called the same
  * thing whatever the screen width.
  */
+// `show` sits on the destination it governs, as in the sidebar.
 const PRIMARY_NAV = [
   { path: '/', label: 'Home', icon: LayoutDashboard },
   { path: '/workout', label: 'Train', icon: Dumbbell },
   { path: '/plan', label: 'Plan', icon: ClipboardList },
   { path: '/workout/progress', label: 'Progress', icon: TrendingUp },
-  { path: '/drum', label: 'Drums', icon: Music2 },
-  { path: '/nutrition', label: 'Food', icon: UtensilsCrossed },
+  { path: '/drum', label: 'Drums', icon: Music2, show: SHOW_DRUMS },
+  { path: '/nutrition', label: 'Food', icon: UtensilsCrossed, show: SHOW_NUTRITION },
   { path: '/more', label: 'More', icon: MoreHorizontal },
-].filter(item =>
-  (SHOW_NUTRITION || item.path !== '/nutrition') &&
-  (SHOW_DRUMS || item.path !== '/drum')
-)
+].filter(item => item.show !== false)
 
 export function BottomNav() {
   const navigate = useNavigate()

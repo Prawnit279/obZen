@@ -49,3 +49,31 @@ export const SHOW_DRUMS = false
  * phone mid-cycle.
  */
 export const SHOW_UNSOURCED_PROGRAMS = false
+
+/**
+ * Projects and Meetings.
+ *
+ * Eight months of use carried no board, no task, no meeting and no action
+ * item — not a judgement about the modules, simply what the log says. Hidden
+ * on the same terms as the rest: the pages, the `boards`, `tasks`, `meetings`
+ * and `actionItems` tables and everything in them are untouched.
+ */
+export const SHOW_PROJECTS = false
+export const SHOW_MEETINGS = false
+
+/**
+ * The Ayurveda logging page.
+ *
+ * Zero logs in eight months, while the dosha reading it is built on is in
+ * daily use — the Home tips and the Settings dosha are a separate surface and
+ * stay. This hides the page that nothing was ever written to.
+ */
+export const SHOW_AYURVEDA_LOG = false
+
+/**
+ * The Calendar.
+ *
+ * Six events in eight months, against a 650-line page. The `calendarEvents`
+ * table and the six events stay where they are.
+ */
+export const SHOW_CALENDAR = false

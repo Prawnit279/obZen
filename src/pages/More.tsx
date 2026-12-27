@@ -1,19 +1,20 @@
 import { useNavigate } from 'react-router-dom'
 import { CalendarDays, PersonStanding, Flame, Star, FolderKanban, Users, Settings } from 'lucide-react'
-import { SHOW_VEDIC, SHOW_YOGA } from '@/config/features'
+import {
+  SHOW_VEDIC, SHOW_YOGA, SHOW_PROJECTS, SHOW_MEETINGS, SHOW_AYURVEDA_LOG, SHOW_CALENDAR,
+} from '@/config/features'
 
+// `show` sits on the destination it governs, as in the two navs. A hidden
+// route left listed here is a dead link, which is worse than a missing row.
 const MORE_ITEMS = [
-  { path: '/calendar', label: 'Calendar', sub: 'Month view, events, sessions', icon: CalendarDays },
-  { path: '/yoga', label: 'Yoga', sub: '30-day progression + sequences', icon: PersonStanding },
-  { path: '/ayurveda', label: 'Ayurveda', sub: 'Pitta routine, remedies', icon: Flame },
-  { path: '/vedic', label: 'Vedic Remedies', sub: 'Planetary practices', icon: Star },
-  { path: '/projects', label: 'Projects', sub: 'Kanban boards', icon: FolderKanban },
-  { path: '/meetings', label: 'Meetings', sub: 'Notes + action items', icon: Users },
+  { path: '/calendar', label: 'Calendar', sub: 'Month view, events, sessions', icon: CalendarDays, show: SHOW_CALENDAR },
+  { path: '/yoga', label: 'Yoga', sub: '30-day progression + sequences', icon: PersonStanding, show: SHOW_YOGA },
+  { path: '/ayurveda', label: 'Ayurveda', sub: 'Pitta routine, remedies', icon: Flame, show: SHOW_AYURVEDA_LOG },
+  { path: '/vedic', label: 'Vedic Remedies', sub: 'Planetary practices', icon: Star, show: SHOW_VEDIC },
+  { path: '/projects', label: 'Projects', sub: 'Kanban boards', icon: FolderKanban, show: SHOW_PROJECTS },
+  { path: '/meetings', label: 'Meetings', sub: 'Notes + action items', icon: Users, show: SHOW_MEETINGS },
   { path: '/settings', label: 'Settings', sub: 'Data, export, profile', icon: Settings },
-].filter(item =>
-  (SHOW_VEDIC || item.path !== '/vedic') &&
-  (SHOW_YOGA || item.path !== '/yoga')
-)
+].filter(item => item.show !== false)
 
 export default function More() {
   const navigate = useNavigate()
