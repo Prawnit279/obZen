@@ -121,7 +121,7 @@ describe('workout save → history round-trip', () => {
     await store.loadTemplate('Day 2')
     const s1 = useWorkoutDayStore.getState().sessions[`pronit::Day 2::${today}`]!
     const count1 = s1.exercises.length
-    expect(count1).toBe(10)
+    expect(count1).toBe(6)
 
     // Log a weight — which is what writes the row — then re-load the template.
     await store.addLoggedSet('Day 2', s1.exercises[0].exerciseId, makeSet(20))

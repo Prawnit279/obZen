@@ -117,18 +117,14 @@ export const PRONIT_PROGRAM: Record<string, ProgramDay> = {
     ],
   },
   'Day 2': {
-    focus: 'Zercher / Quad / Shoulders',
+    focus: 'Squat / Shoulders / Pull',
     exercises: [
-      { name: 'Zercher Squat',        muscle: 'legs',      warmup: 'BW×8, 20×10',       working: '40×8×2, 50×5×2' },
-      { name: 'Barbell Squat',        muscle: 'legs',      warmup: 'BW×5, 50×5, 70×5',  working: '90×5×3' },
-      { name: 'Leg Press',            muscle: 'legs',      warmup: '45×10, 110×10',     working: '130×8×3' },
-      { name: 'Leg Extension',        muscle: 'legs',      warmup: '60×8, 90×8',        working: '100×8×2, 110×8×1' },
-      { name: 'Shoulder Press (Bar)', muscle: 'shoulders', warmup: '40×8, 65×8',        working: '80×8×2' },
-      { name: 'DB Shoulder Press',    muscle: 'shoulders', warmup: '25×10',             working: '30×10×3, 35×10×2' },
-      { name: 'Weighted Pull-ups',    muscle: 'back',      warmup: 'BW×5',              working: '+25lbs×5×6' },
-      { name: 'Weighted Push-ups',    muscle: 'chest',     warmup: 'BW×10',             working: '10lbs×12×3' },
-      { name: 'Russian Twists',       muscle: 'core',      warmup: '—',                 working: '15lbs×10×3', isCore: true },
-      { name: 'Hanging Leg Raises',   muscle: 'core',      warmup: '—',                 working: 'BW×10×3', isCore: true },
+      { name: 'Barbell Squat',        muscle: 'legs',      warmup: 'BW×5, 50×5, 70×5', working: '90×5×3' },
+      { name: 'Weighted Pull-ups',    muscle: 'back',      warmup: 'BW×5',             working: '+25lbs×5×6' },
+      { name: 'Weighted Push-ups',    muscle: 'chest',     warmup: 'BW×10',            working: '10lbs×12×3' },
+      { name: 'Shoulder Press (Bar)', muscle: 'shoulders', warmup: '40×8, 65×8',       working: '80×8×2' },
+      { name: 'Leg Press',            muscle: 'legs',      warmup: '45×10, 110×10',    working: '130×8×3' },
+      { name: 'Hanging Leg Raises',   muscle: 'core',      warmup: '—',                working: 'BW×10×3', isCore: true },
     ],
   },
   'Day 3': {
@@ -329,10 +325,16 @@ function buildLibrary(programs: Record<string, ProgramDay>[]): LibraryExercise[]
 
 /** Pickable movements outside either program's day templates. */
 const EXTRA_LIBRARY: Omit<LibraryExercise, 'trackingMode' | 'isCompetitionLift'>[] = [
-  // Dropped from the Day 1 template when it was cut to the six movements the
+  // Dropped from the Day 1 and Day 2 templates when it was cut to the six movements the
   // log actually shows, but kept pickable: each was defined only there, so
   // removing it outright would have taken the catalog entry that months of
   // logged sets point at, and broken the swap lists that name it.
+  { name: 'Zercher Squat', muscle: 'legs', warmup: 'BW×8, 20×10', working: '40×8×2, 50×5×2',
+    swaps: ['Front Squat', 'Goblet Squat', 'Barbell Squat'] },
+  { name: 'Leg Extension', muscle: 'legs', warmup: '60×8, 90×8', working: '100×8×2, 110×8×1',
+    swaps: ['Leg Press', 'Hack Squat', 'Pendulum Squat'] },
+  { name: 'Russian Twists', muscle: 'core', warmup: '—', working: '15lbs×10×3', isCore: true,
+    swaps: ['Hanging Leg Raises', 'Bar Knee Raises'] },
   { name: 'Barbell Row', muscle: 'back', warmup: 'light', working: '20×10×3',
     swaps: ['T-Bar Row', 'Chest-Supported Row', 'One-Arm DB Row'] },
   { name: 'Cable Bicep Curls', muscle: 'arms', warmup: 'light', working: '30lbs×8×3',
