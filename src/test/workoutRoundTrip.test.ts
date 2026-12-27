@@ -40,23 +40,29 @@ describe('workout save → history round-trip', () => {
       await db.workoutDaySessions.where('date').equals(today).filter(s => s.dayLabel === 'Day 1').first()
     ).toBeUndefined()
 
-    // 2. Loading the template persists the day (first write) and stamps focus.
+    // 2. Loading the template fills the day in memory and stamps focus, but
+    //    still writes nothing: a plan put on screen is not a session.
     await store.loadTemplate('Day 1')
-    let session = (await db.workoutDaySessions.where('date').equals(today).filter(s => s.dayLabel === 'Day 1').first())!
-    expect(session).toBeTruthy()
-    expect(session.exercises.length).toBe(10)
-    expect(session.focus).toBe('Pull / Legs / Arms')
+    const inMemory = useWorkoutDayStore.getState().sessions[key]!
+    expect(inMemory.exercises.length).toBe(6)
+    expect(inMemory.focus).toBe('Pull / Push / Legs')
+    expect(
+      await db.workoutDaySessions.where('date').equals(today).filter(s => s.dayLabel === 'Day 1').first()
+    ).toBeUndefined()
 
-    // 3. Log a weight, complete an exercise, complete the workout.
-    const firstEx = session.exercises[0]
+    // 3. Log a weight, complete an exercise, complete the workout. The first
+    //    logged set is what writes the day — the whole template with it.
+    const firstEx = inMemory.exercises[0]
     await store.addLoggedSet('Day 1', firstEx.exerciseId, makeSet(60))
     await store.updateExerciseStatus('Day 1', firstEx.exerciseId, 'complete')
     await store.completeSession('Day 1')
 
-    // 4. Everything persisted: name, weight, unit, completedAt.
-    session = (await db.workoutDaySessions.get(session.id!))!
+    // 4. Everything persisted: the full template, name, weight, unit, completedAt.
+    let session = (await db.workoutDaySessions.where('date').equals(today).filter(s => s.dayLabel === 'Day 1').first())!
+    expect(session).toBeTruthy()
+    expect(session.exercises.length).toBe(6)
     const savedEx = session.exercises.find(e => e.exerciseId === firstEx.exerciseId)!
-    expect(savedEx.name).toBe('Leg Press')
+    expect(savedEx.name).toBe('Weighted Pull-ups')
     expect(savedEx.sets[0].weight).toBe(60)
     expect(savedEx.sets[0].unit).toBe('kg')
     expect(session.completedAt).toBeTruthy()
@@ -92,9 +98,13 @@ describe('workout save → history round-trip', () => {
     // No empty rows written — the DB stays clean until something is logged.
     expect(await db.workoutDaySessions.count()).toBe(0)
 
-    // Log a single set on Day 3 only.
+    // Loading a template is still not logging: the DB stays empty.
+    await store.loadTemplate('Day 1')
     await store.loadTemplate('Day 3')
-    const day3 = (await db.workoutDaySessions.where('dayLabel').equals('Day 3').first())!
+    expect(await db.workoutDaySessions.count()).toBe(0)
+
+    // Log a single set on Day 3 only.
+    const day3 = useWorkoutDayStore.getState().sessions[`pronit::Day 3::${todayISO()}`]!
     await store.addLoggedSet('Day 3', day3.exercises[0].exerciseId, makeSet(80))
 
     // Exactly one row exists, and History surfaces only Day 3 for the date.
@@ -109,15 +119,15 @@ describe('workout save → history round-trip', () => {
 
     await store.loadSession('Day 2')
     await store.loadTemplate('Day 2')
-    const s1 = (await db.workoutDaySessions.where('date').equals(today).filter(s => s.dayLabel === 'Day 2').first())!
+    const s1 = useWorkoutDayStore.getState().sessions[`pronit::Day 2::${today}`]!
     const count1 = s1.exercises.length
     expect(count1).toBe(10)
 
-    // Log a weight, then re-load the template.
+    // Log a weight — which is what writes the row — then re-load the template.
     await store.addLoggedSet('Day 2', s1.exercises[0].exerciseId, makeSet(20))
     await store.loadTemplate('Day 2')
 
-    const s2 = (await db.workoutDaySessions.get(s1.id!))!
+    const s2 = (await db.workoutDaySessions.where('date').equals(today).filter(x => x.dayLabel === 'Day 2').first())!
     expect(s2.exercises.length).toBe(count1)          // no duplicate exercises
     expect(s2.exercises[0].sets[0].weight).toBe(20)   // logged data preserved
   })
@@ -139,12 +149,23 @@ describe('workout save → history round-trip', () => {
     await store().loadSession('Day 1')
     await store().loadTemplate('Day 1')
 
+    // The template alone writes nothing, so the foreign row is still the only
+    // one on disk — and it is untouched.
+    expect(await db.workoutDaySessions.where('dayLabel').equals('Day 1').count()).toBe(1)
+
+    // Logging is what creates this profile's row, beside the foreign one.
+    const key = `pronit::Day 1::${todayISO()}`
+    const loaded = store().sessions[key]!
+    expect(loaded.focus).toBe('Pull / Push / Legs')
+    expect(loaded.exercises.some(e => e.name === 'Weighted Pull-ups')).toBe(true)
+    await store().addLoggedSet('Day 1', loaded.exercises[0].exerciseId, makeSet(30))
+
     const rows = await db.workoutDaySessions.where('dayLabel').equals('Day 1').toArray()
     expect(rows).toHaveLength(2) // the foreign row was not overwritten
 
     const mine = rows.filter(r => belongsToProfile(r, 'pronit'))
     expect(mine).toHaveLength(1)
-    expect(mine[0].focus).toBe('Pull / Legs / Arms')
+    expect(mine[0].focus).toBe('Pull / Push / Legs')
     expect(mine[0].exercises.some(e => e.name === 'Weighted Pull-ups')).toBe(true)
 
     // And the foreign row is untouched and invisible to the active profile.
@@ -158,15 +179,15 @@ describe('workout save → history round-trip', () => {
 
     await store().loadSession('Day 1')
     await store().loadTemplate('Day 1')
-    let row = (await db.workoutDaySessions.where('dayLabel').equals('Day 1').first())!
-    const before = row.exercises.length
-    const victim = row.exercises[1]
+    const loaded = store().sessions[`pronit::Day 1::${todayISO()}`]!
+    const before = loaded.exercises.length
+    const victim = loaded.exercises[1]
 
-    // Log a set on it, then remove the whole exercise.
+    // Log a set on it — which writes the day — then remove the whole exercise.
     await store().addLoggedSet('Day 1', victim.exerciseId, makeSet(40))
     await store().removeExercise('Day 1', victim.exerciseId)
 
-    row = (await db.workoutDaySessions.get(row.id!))!
+    const row = (await db.workoutDaySessions.where('dayLabel').equals('Day 1').first())!
     expect(row.exercises).toHaveLength(before - 1)
     expect(row.exercises.some(e => e.exerciseId === victim.exerciseId)).toBe(false)
     expect(row.order).not.toContain(victim.exerciseId)   // ordering stays consistent

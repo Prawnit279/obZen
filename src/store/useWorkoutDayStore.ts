@@ -170,11 +170,22 @@ export const useWorkoutDayStore = create<WorkoutDayState>((set, get) => {
       const additions = buildTemplateExercises(dayLabel, profileId).filter(e => !existingIds.has(e.exerciseId))
       if (additions.length === 0 && session.focus) return
 
-      await mutate(key, s => ({
-        ...s,
-        exercises: [...s.exercises, ...additions],
-        order: [...s.order, ...additions.map(e => e.exerciseId)],
-        focus: s.focus ?? getProgram(profileId)[dayLabel]?.focus,
+      // In memory only, the same discipline `loadSession` keeps above. A plan
+      // put on screen and then not trained is not a session, and should leave
+      // nothing behind: eight months of real use left 55 phantom days this
+      // way, each holding a full untouched template. The first logged set
+      // persists the whole day through `mutate`, this list included, so a day
+      // that is actually trained still saves everything it was offered.
+      set(st => ({
+        sessions: {
+          ...st.sessions,
+          [key]: {
+            ...session,
+            exercises: [...session.exercises, ...additions],
+            order: [...session.order, ...additions.map(e => e.exerciseId)],
+            focus: session.focus ?? getProgram(profileId)[dayLabel]?.focus,
+          },
+        },
       }))
     },
 
