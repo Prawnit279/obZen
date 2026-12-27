@@ -8,7 +8,7 @@ import { useProfileSettingsStore } from '@/store/useProfileSettingsStore'
 import { useBlockStore } from '@/store/useBlockStore'
 import { useIntakeStore } from '@/store/useIntakeStore'
 import { getScheduledDay } from '@/data/obzen-program'
-import { sessionLoads, acwr, adherence } from '@/lib/progressTrends'
+import { adherence } from '@/lib/progressTrends'
 import { guidance } from '@/lib/guidance'
 import type { Tip } from '@/lib/guidance'
 import { todayISO } from '@/lib/utils'
@@ -56,7 +56,6 @@ export function useGuidance(): Tip[] {
     // Kept sorted oldest first by the store, so the last entry is the latest.
     lastWeighInISO: weighIns.length > 0 ? weighIns[weighIns.length - 1].date : null,
     adherence: adherence(mine, date => getScheduledDay(trainingDays, date).kind === 'train', today),
-    load: acwr(sessionLoads(mine), today),
     todayISO: today,
   })
 }

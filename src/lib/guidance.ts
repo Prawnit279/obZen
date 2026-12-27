@@ -15,20 +15,19 @@
  * all rather than a cautious one, and a threshold is crossed before anything is
  * named — one missed week is not a pattern, and a card that speaks constantly
  * teaches the reader to stop looking at it. This is the same convention the
- * rest of Progress follows: `acwr` returns `unknown` rather than a ratio built
- * on one session, `liftBalance` stays quiet until all three lifts are logged,
- * and `deloadAdvice` wants two signals before it recommends anything.
+ * rest of Progress follows: `liftBalance` stays quiet until all three lifts
+ * are logged, and `deloadAdvice` wants two signals before it recommends
+ * anything.
  */
 
 import type { WorkoutDaySession } from '@/db/dexie'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import type { IntakeAnswers } from '@/lib/intake'
 import type { WeightGoal } from '@/lib/bodyweight'
-import type { Acwr } from '@/lib/progressTrends'
+import type {  } from '@/lib/progressTrends'
 import type { Adherence } from '@/lib/progressTrends'
 import { INTAKE_QUESTIONS } from '@/data/intake-questions'
 import { answeredCount } from '@/lib/intake'
-import { recoveryHeadroom } from '@/lib/programs'
 import { realSets } from '@/lib/progress'
 import { exerciseNameFor, COMPETITION_LIFT_IDS } from '@/data/obzen-program'
 
@@ -67,7 +66,6 @@ export interface GuidanceReading {
   /** Date of the most recent weigh-in, or null when none has been logged. */
   lastWeighInISO: string | null
   adherence: Adherence
-  load: Acwr
   todayISO: string
 }
 
@@ -163,23 +161,10 @@ export function guidance(r: GuidanceReading): Tip[] {
     })
   }
 
-  // ── Recovery against load ──────────────────────────────────────────────────
-  // Both halves must agree. Either alone is a week to watch, not a case — the
-  // same bar `deloadAdvice` sets, and for the same reason.
-  const headroom = recoveryHeadroom(r.answers)
-  const loadHigh = r.load.verdict === 'spike' || r.load.verdict === 'elevated'
-  if (headroom === 'low' && loadHigh) {
-    tips.push({
-      id: 'recovery-vs-load',
-      tone: 'watch',
-      headline: 'Your answers point to low recovery, and this week is running heavy.',
-      action: 'Consider taking the lighter option your programme already offers '
-        + 'this week rather than pushing the top sets.',
-      basis: 'Sleep, stress and soreness from the questionnaire, against this '
-        + `week's load being ${r.load.verdict === 'spike' ? 'well above' : 'above'} `
-        + 'your recent average.',
-    })
-  }
+  // A tip weighing recovery headroom against weekly load used to sit here. Its
+  // load half came from a per-session RPE filled in on three days out of a
+  // hundred and eleven, so it could not fire. `deloadAdvice` keeps the part of
+  // the question the log can answer on its own.
 
   // ── A lift the block has nothing to say about ──────────────────────────────
   if (r.block) {
@@ -208,24 +193,9 @@ export function guidance(r: GuidanceReading): Tip[] {
       })
     }
 
-    // ── A flag the block's own cards depend on ───────────────────────────────
-    // Only once something has been logged under the block: nothing to have
-    // flagged yet is not a mistake.
-    const sinceStart = r.sessions.filter(s => s.date >= r.block!.startedOn)
-    const anyFlagged = sinceStart.some(s =>
-      s.exercises.some(e => realSets(e).some(set => set.isAmrap === true))
-    )
-    if (sinceStart.length > 0 && !anyFlagged) {
-      tips.push({
-        id: 'no-amrap-flagged',
-        tone: 'note',
-        headline: 'No top set has been marked since the block began.',
-        action: 'Tap “reps” on the last working set to mark it. Until then the '
-          + 'top-set history and the training-max advice have nothing to read.',
-        basis: `${sinceStart.length} session${sinceStart.length === 1 ? '' : 's'} `
-          + 'logged under the block, none with a marked set.',
-      })
-    }
+    // A tip that asked the lifter to go back and mark their top sets used to
+    // sit here. Nothing waits for the flag now — the heaviest set of the day
+    // is read instead — so it had nothing left to warn about.
   }
 
   // ── The questionnaire ──────────────────────────────────────────────────────

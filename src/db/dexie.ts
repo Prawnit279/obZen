@@ -277,14 +277,8 @@ export interface WorkoutDaySession {
   /** Set when the user marks the day's workout complete. */
   completedAt?: string
   /**
-   * Session RPE, 1–10 — how hard the whole session felt, recorded once when it
-   * is marked complete. Non-indexed, so this needs no schema version: Dexie
-   * only versions the indexes, and rows saved before this simply have no value.
-   */
-  rpe?: number
-  /**
-   * Circuits in this session. Non-indexed, like `rpe` above, so no schema
-   * version is needed and older rows simply carry none.
+   * Circuits in this session. Non-indexed, so no schema version is needed and
+   * older rows simply carry none.
    */
   circuits?: Circuit[]
 }

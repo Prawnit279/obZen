@@ -14,7 +14,6 @@
  */
 import { describe, it, expect } from 'vitest'
 import { guidance, MIN_PLANNED_FOR_ADHERENCE, STALE_WEIGH_IN_WEEKS, UNDER_PLAN_RATIO } from '@/lib/guidance'
-import { recoveryHeadroom } from '@/lib/programs'
 import type { GuidanceReading } from '@/lib/guidance'
 import type { WorkoutDaySession } from '@/db/dexie'
 import type { IntakeAnswers } from '@/lib/intake'
@@ -33,7 +32,6 @@ function reading(over: Partial<GuidanceReading> = {}): GuidanceReading {
     sessions: [],
     lastWeighInISO: null,
     adherence: { weeks: [], trained: 0, planned: 0, extra: 0 },
-    load: { acute: 0, chronic: 0, ratio: null, verdict: 'unknown', ratedSessions: 0 },
     todayISO: TODAY,
     ...over,
   }
@@ -152,64 +150,10 @@ describe('plan against actual', () => {
   })
 })
 
-// ── Features that need a flag ────────────────────────────────────────────────
-
-describe('flags the block depends on', () => {
-  const trainedUnflagged = reading({
-    block,
-    sessions: [squatDay('2026-09-08'), squatDay('2026-09-15')],
-  })
-
-  it('points out that no top set has been flagged', () => {
-    const tip = guidance(trainedUnflagged).find(t => t.id === 'no-amrap-flagged')!
-    expect(tip).toBeDefined()
-    expect(tip.action).toMatch(/reps/i)     // names the control that sets it
-  })
-
-  it('goes quiet as soon as one is flagged', () => {
-    const flagged = reading({
-      block,
-      sessions: [squatDay('2026-09-08'), squatDay('2026-09-15', { isAmrap: true })],
-    })
-    expect(ids(flagged)).not.toContain('no-amrap-flagged')
-  })
-
-  it('says nothing without a block, since there is no week to compare against', () => {
-    const noBlock = reading({ sessions: [squatDay('2026-09-08')] })
-    expect(ids(noBlock)).not.toContain('no-amrap-flagged')
-  })
-
-  it('says nothing before anything has been logged under the block', () => {
-    // Nothing to have flagged yet is not a mistake.
-    expect(ids(reading({ block }))).not.toContain('no-amrap-flagged')
-  })
-
-  it('does not count training that predates the block', () => {
-    // A block started on Monday cannot be judged by the sessions before it.
-    // Without this the tip fires on history that was never under the block at
-    // all, and its count is wrong even when the tip is right.
-    const onlyBefore = reading({ block, sessions: [squatDay('2026-09-01')] })
-    expect(ids(onlyBefore)).not.toContain('no-amrap-flagged')
-  })
-
-  it('counts only the sessions since the block began', () => {
-    const mixed = reading({
-      block,
-      sessions: [squatDay('2026-09-01'), squatDay('2026-09-02'), squatDay('2026-09-08')],
-    })
-    const tip = guidance(mixed).find(t => t.id === 'no-amrap-flagged')!
-    expect(tip.basis).toMatch(/^1 session logged/)
-  })
-
-  it('ignores a flag set before the block began', () => {
-    // Flagged history from a previous block does not make this one readable.
-    const oldFlag = reading({
-      block,
-      sessions: [squatDay('2026-09-01', { isAmrap: true }), squatDay('2026-09-08')],
-    })
-    expect(ids(oldFlag)).toContain('no-amrap-flagged')
-  })
-})
+// The block used to need a flag the lifter had to remember, and a tip here
+// chased them for it. The heaviest set of the day is read now, so there is no
+// flag to be missing and nothing for a tip to say. `src/test/workingSet.test.ts`
+// covers what replaced it.
 
 // ── A lift the block cannot prescribe ────────────────────────────────────────
 
@@ -263,44 +207,11 @@ describe('an unfinished questionnaire', () => {
 
 // ── Recovery against load ────────────────────────────────────────────────────
 
-describe('recovery against this week’s load', () => {
-  const lowRecovery: IntakeAnswers = {
-    sleep: { kind: 'single', value: 'under-5' },
-    'life-stress': { kind: 'single', value: 'high' },
-    soreness: { kind: 'scale', value: 5 },
-  }
+// Two describes covering a tip that weighed recovery headroom against the
+// week's load used to sit here. The load half was computed from a
+// per-session RPE filled in on three days out of a hundred and eleven, so
+// the tip could not fire; `deloadAdvice` keeps what the log can answer.
 
-  it('speaks only when both halves agree', () => {
-    const both = reading({
-      answers: lowRecovery,
-      load: { acute: 9, chronic: 4, ratio: 2.1, verdict: 'spike', ratedSessions: 6 },
-    })
-    const tip = guidance(both).find(t => t.id === 'recovery-vs-load')!
-    expect(tip).toBeDefined()
-    expect(tip.basis).toMatch(/sleep|stress|recovery/i)
-  })
-
-  it('stays quiet on low recovery alone', () => {
-    const recoveryOnly = reading({ answers: lowRecovery })
-    expect(ids(recoveryOnly)).not.toContain('recovery-vs-load')
-  })
-
-  it('stays quiet on a load spike alone', () => {
-    const loadOnly = reading({
-      load: { acute: 9, chronic: 4, ratio: 2.1, verdict: 'spike', ratedSessions: 6 },
-    })
-    expect(ids(loadOnly)).not.toContain('recovery-vs-load')
-  })
-
-  it('never prescribes a number, only points at the lighter option', () => {
-    const both = reading({
-      answers: lowRecovery,
-      load: { acute: 9, chronic: 4, ratio: 2.1, verdict: 'spike', ratedSessions: 6 },
-    })
-    const tip = guidance(both).find(t => t.id === 'recovery-vs-load')!
-    expect(`${tip.headline} ${tip.action}`).not.toMatch(/\d+\s*%|\d+\s*lb|\d+×\d+/)
-  })
-})
 
 // ── Bodyweight going stale ───────────────────────────────────────────────────
 
@@ -355,7 +266,6 @@ describe('every tip, whatever it says', () => {
     sessions: [squatDay('2026-07-13'), squatDay('2026-09-08'), squatDay('2026-09-15')],
     lastWeighInISO: '2026-06-01',
     adherence: { weeks: [], trained: 9, planned: 24, extra: 0 },
-    load: { acute: 9, chronic: 4, ratio: 2.1, verdict: 'spike', ratedSessions: 6 },
   })
 
   it('finds several at once without repeating itself', () => {
@@ -405,18 +315,17 @@ describe('every tip, whatever it says', () => {
 
   it('sorts rather than relying on the order the checks happen to run in', () => {
     // The case the sort exists for, and the only one that can prove it is
-    // there: `no-amrap-flagged` is a note found fourth, `no-weigh-in` is a
-    // suggestion found last. In the order they are appended the note comes
+    // there: `intake-incomplete` is a note found fourth, `no-weigh-in` is a
+    // suggestion found fifth. In the order they are appended the note comes
     // first. Every other combination is already in tone order by accident, so
     // deleting the sort passes all of them.
     const noteBeforeSuggest = reading({
-      block,
-      sessions: [squatDay('2026-09-08')],
+      answers: { 'primary-goal': { kind: 'single', value: 'strength' } },
       settings: { trainingDays: 4, weightGoal: { direction: 'lose', pace: 'steady' } },
       lastWeighInISO: null,
     })
     const found = guidance(noteBeforeSuggest).map(t => t.id)
-    expect(found).toEqual(['no-weigh-in', 'no-amrap-flagged'])
+    expect(found).toEqual(['no-weigh-in', 'intake-incomplete'])
   })
 })
 
@@ -497,46 +406,6 @@ describe('the thresholds, at their actual edges', () => {
   })
 })
 
-describe('recovery against load, on the band below a spike', () => {
-  const lowRecovery: IntakeAnswers = {
-    sleep: { kind: 'single', value: 'under-5' },
-    'life-stress': { kind: 'single', value: 'high' },
-    soreness: { kind: 'scale', value: 5 },
-  }
-
-  it('speaks on an elevated week, not only on a spike', () => {
-    // Every fixture used `spike`, so the `elevated` half of the condition
-    // could be deleted without failing anything — silencing the tip on the
-    // more common of the two bands.
-    const elevated = reading({
-      answers: lowRecovery,
-      load: { acute: 6, chronic: 4.5, ratio: 1.33, verdict: 'elevated', ratedSessions: 6 },
-    })
-    const tip = guidance(elevated).find(t => t.id === 'recovery-vs-load')!
-    expect(tip).toBeDefined()
-    // And says which band it was, rather than overstating it.
-    expect(tip.basis).toMatch(/above your recent average/)
-    expect(tip.basis).not.toMatch(/well above/)
-  })
-
-  it('stays quiet on moderate recovery, however heavy the week', () => {
-    // The low-recovery fixture sets all three answers to their worst value, so
-    // the headroom is 0 against a threshold of 1 — widening the condition to
-    // include `moderate` passed every test and would turn the tip on for
-    // ordinary weeks.
-    const moderate: IntakeAnswers = {
-      sleep: { kind: 'single', value: '6-7' },
-      'life-stress': { kind: 'single', value: 'moderate' },
-      soreness: { kind: 'scale', value: 3 },
-    }
-    const reading_ = reading({
-      answers: moderate,
-      load: { acute: 9, chronic: 4, ratio: 2.25, verdict: 'spike', ratedSessions: 6 },
-    })
-    expect(recoveryHeadroom(moderate)).toBe('moderate')
-    expect(ids(reading_)).not.toContain('recovery-vs-load')
-  })
-})
 
 describe('a lift opened but never logged', () => {
   it('does not count as trained', () => {

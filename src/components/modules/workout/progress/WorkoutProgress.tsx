@@ -28,13 +28,12 @@ import { WeeklyVolumeCard } from './WeeklyVolumeCard'
 import { VolumeHistoryCard } from './VolumeHistoryCard'
 import { LineChart, BarChart, ChartEmpty, liftHue } from './Charts'
 import {
-  liftSignals, prFeed, sessionLoads, acwr, deloadAdvice, adherence, liftBalance,
+  liftSignals, prFeed, deloadAdvice, adherence, liftBalance,
 } from '@/lib/progressTrends'
 import { tmAdvice } from '@/lib/amrap'
 import { muscleReadings } from '@/lib/muscleVolume'
 import { Stat } from './Stat'
 import { StallCard } from './TrendCards'
-import { LoadCard } from './LoadCard'
 import { AdherenceCard } from './AdherenceCard'
 import { BalanceCard } from './BalanceCard'
 import { ProgressionLadder } from './ProgressionLadder'
@@ -197,9 +196,7 @@ export function WorkoutProgress() {
 
   // Load and recovery — all of it rests on session RPE, so it stays hidden
   // until enough sessions have actually been rated to mean something.
-  const loads = sessionLoads(mine)
-  const load = acwr(loads, todayISO())
-  const deload = deloadAdvice(signals, load)
+  const deload = deloadAdvice(signals)
 
   // What the last all-out set on each key lift implies for the next cycle.
   // Empty until sets are actually flagged as AMRAPs.
@@ -550,8 +547,17 @@ export function WorkoutProgress() {
       </Panel>
 
       <Panel view="workload" open={view}>
-      {/* ── Load & recovery ────────────────────────────────────────────── */}
-      <LoadCard load={load} deload={deload} rated={loads.filter(l => l.rpe !== null).length} />
+      {/* ── A lighter week, when the log asks for one ──────────────────── */}
+      {/* Read from stalled lifts and lifts trending down. The acute:chronic
+          ratio that used to lead this panel came from a per-session RPE that
+          was almost never filled in, so it never had enough to say. */}
+      {deload.recommend && (
+        <Card label="Worth a lighter week">
+          <ul style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>
+            {deload.reasons.map(reason => <li key={reason}>{reason}</li>)}
+          </ul>
+        </Card>
+      )}
 
       {/* ── Sets per muscle ───────────────────────────────────────────── */}
       <MuscleVolumeCard readings={muscles} />
