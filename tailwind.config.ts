@@ -109,7 +109,7 @@ export default {
         lift: 'var(--shadow-lift)',
       },
       fontFamily: {
-        sans: ['Satoshi', 'Inter', 'system-ui', 'sans-serif'],
+        sans: 'var(--font-sans)',
       },
       fontSize: {
         label: ['11px', { letterSpacing: '0.08em', lineHeight: '1.4' }],

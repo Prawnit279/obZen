@@ -19,6 +19,12 @@
     --bg:            #0A0611;
     --surface:       #0A0810;
     --card:          linear-gradient(155deg, rgba(255,255,255,0.055), rgba(255,255,255,0.018));
+    /* The typeface is a token because it carries more of a design system's
+       identity than its palette does. A theme that swaps the ground and the
+       accent but keeps the same letterforms still reads as the same product
+       wearing a different colour. */
+    --font-sans: 'Satoshi', 'Inter', system-ui, sans-serif;
+
     --hairline:      rgba(255,255,255,0.07);
     --hairline-soft: rgba(255,255,255,0.045);
 
@@ -456,6 +462,150 @@
     color-scheme: dark;
   }
 
+  /* ── Design-system themes ───────────────────────────────────────────────
+     The five above are accent families: a ground and six steps, everything
+     else shared. The three below change the shape of the app as well as its
+     colour — rhythm, radii, type scale, weight and depth — because that is
+     what separates one design system from another. A palette alone would
+     make them the same app in a different hue, which is the thing they are
+     meant to demonstrate.
+
+     Each is a reading of a public design system, not a copy of one: the
+     ratios and decisions, not anyone's assets. No logo, no proprietary
+     typeface, no claim of endorsement. The fonts named are either already
+     loaded here or free and open — where one is absent the stack falls back
+     and only the letterforms are lost, never the layout. */
+
+  /* ── Theme: Carbon ──────────────────────────────────────────────────────
+     After IBM's Carbon. The most opinionated of the three and the furthest
+     from obZen's own look: square, dense, engineered, high contrast.
+
+     Values from Carbon's published foundations — Gray 100 #161616 as the
+     ground, Gray 90 #262626 one layer up, Blue 60 #0f62fe as the interactive
+     colour, and the spacing scale 2/4/8/12/16/24/32/40/48/64/80 on its 8px
+     mini-unit grid. Radius is the one thing Carbon does not publish as a
+     token; square is its signature, so that is what this reads it as.
+
+     IBM Plex Sans is open source but is not bundled here, so it is asked for
+     first and falls back to the app's own stack. */
+  [data-theme="carbon"] {
+    --bg:            #161616;
+    --surface:       #161616;
+    --elevated:      #262626;
+    --hairline:      #393939;
+    --hairline-soft: #262626;
+    --border-strong: #525252;
+
+    --accent-rgb:      15 98 254;
+    --accent-soft-rgb: 120 169 255;
+    --accent-deep-rgb: 0 29 108;
+    --violet-100: #D0E2FF;
+    --violet-200: #78A9FF;
+    --violet-400: #0F62FE;
+    --violet-600: #0043CE;
+    --violet-700: #002D9C;
+    --violet-900: #001D6C;
+
+    --font-sans: 'IBM Plex Sans', 'Inter', system-ui, sans-serif;
+
+    /* Square. The whole of Carbon's shape language in five values. */
+    --r-card: 0px; --r-inset: 0px; --r-control: 0px; --r-bar: 0px;
+    --r-pill: 0px;
+
+    /* The 8px mini unit, so every edge lands on Carbon's grid. */
+    --space-0-5: 2px;  --space-1: 4px;   --space-1-5: 6px;  --space-2: 8px;
+    --space-2-5: 8px;  --space-3: 12px;  --space-3-5: 12px; --space-4: 16px;
+    --space-5: 16px;   --space-6: 24px;  --space-7: 24px;   --space-8: 32px;
+    --space-10: 40px;  --space-12: 48px; --space-16: 64px;  --space-20: 80px;
+
+    color-scheme: dark;
+  }
+
+  /* ── Theme: Ant ─────────────────────────────────────────────────────────
+     After Ant Design. Built for dense, information-heavy screens, which is
+     what a training log mostly is — the closest of the three to how obZen
+     already behaves, and the gentlest change.
+
+     Its seed tokens are published: #1677ff primary, 6px radius, 14px base
+     type, a 4px size unit. The radius is the tell — softer than Carbon's
+     square, tighter than obZen's 22px cards. System fonts throughout, which
+     is Ant's own choice and needs nothing loaded. */
+  [data-theme="ant"] {
+    --bg:            #000000;
+    --surface:       #141414;
+    --elevated:      #1F1F1F;
+    --hairline:      #303030;
+    --hairline-soft: #1F1F1F;
+    --border-strong: #434343;
+
+    --accent-rgb:      22 119 255;
+    --accent-soft-rgb: 105 177 255;
+    --accent-deep-rgb: 0 28 77;
+    --violet-100: #BAE0FF;
+    --violet-200: #69B1FF;
+    --violet-400: #1677FF;
+    --violet-600: #0958D9;
+    --violet-700: #003EB3;
+    --violet-900: #001C4D;
+
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+                 'Helvetica Neue', Arial, sans-serif;
+
+    /* 6px, Ant's own seed, with the inner radii stepping down from it. */
+    --r-card: 8px; --r-inset: 6px; --r-control: 6px; --r-bar: 4px;
+
+    /* The 4px size unit, a shade tighter than the default ramp. */
+    --space-2: 8px; --space-2-5: 8px; --space-3: 12px; --space-4: 12px;
+    --space-5: 16px; --space-6: 16px; --space-8: 24px; --space-10: 32px;
+    --space-12: 40px;
+
+    color-scheme: dark;
+  }
+
+  /* ── Theme: Shadcn ──────────────────────────────────────────────────────
+     After shadcn/ui. A neutral system: the accent is near-white rather than a
+     hue, and the work is done by the greys, the spacing and one generous
+     radius. The quietest of the three, and the one that looks least like a
+     product with an opinion about colour.
+
+     Its signature is zinc — #09090B ground, #18181B card — a 0.5rem radius,
+     and Inter, which this app already loads. The accent ramp runs through
+     grey so an accented surface reads as emphasis rather than as a colour. */
+  [data-theme="shadcn"] {
+    --bg:            #09090B;
+    --surface:       #09090B;
+    --elevated:      #18181B;
+    --hairline:      #27272A;
+    --hairline-soft: #1C1C1F;
+    --border-strong: #3F3F46;
+
+    --accent-rgb:      250 250 250;
+    --accent-soft-rgb: 161 161 170;
+    --accent-deep-rgb: 39 39 42;
+    --violet-100: #FAFAFA;
+    --violet-200: #E4E4E7;
+    --violet-400: #A1A1AA;
+    --violet-600: #52525B;
+    --violet-700: #3F3F46;
+    --violet-900: #27272A;
+
+    --font-sans: 'Inter', system-ui, sans-serif;
+
+    /* 0.5rem, and nothing sharper than 6px anywhere. */
+    --r-card: 8px; --r-inset: 8px; --r-control: 6px; --r-bar: 6px;
+
+    /* Roomier than the default ramp: shadcn's look is mostly air. */
+    --space-3: 14px; --space-4: 18px; --space-5: 22px; --space-6: 28px;
+    --space-8: 36px; --space-10: 44px;
+
+    /* The one theme of the three that uses depth at all, and barely. */
+    --shadow-sm:   0 1px 2px 0 rgba(0,0,0,0.45);
+    --shadow-card: 0 1px 3px 0 rgba(0,0,0,0.5), 0 1px 2px -1px rgba(0,0,0,0.5);
+    --shadow-lift: 0 4px 12px -2px rgba(0,0,0,0.6);
+
+    color-scheme: dark;
+  }
+
   * {
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
@@ -477,7 +627,7 @@
     overflow: hidden;
     background-color: var(--bg);
     color: var(--accent);
-    font-family: 'Satoshi', 'Inter', system-ui, sans-serif;
+    font-family: var(--font-sans);
     font-size: var(--text-xl);
     line-height: 1.55;
     /* Values must not jitter when a range switches. */

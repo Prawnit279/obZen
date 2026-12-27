@@ -5,6 +5,7 @@ export type ThemeId =
   | 'amethyst' | 'cobalt' | 'raspberry' | 'lagoon' | 'ember'
   | 'light'
   | 'amethyst-light' | 'cobalt-light' | 'raspberry-light' | 'lagoon-light'
+  | 'carbon' | 'ant' | 'shadcn'
 
 /** The default, and where a retired theme lands. */
 export const DEFAULT_THEME: ThemeId = 'amethyst'
@@ -37,8 +38,12 @@ export function resolveThemeId(stored: string | undefined): ThemeId {
 export interface ThemeMeta {
   id: ThemeId
   name: string
-  /** Which ground the theme paints — the switcher groups on this. */
-  mode: 'dark' | 'light'
+  /**
+   * Which ground the theme paints, and how far it reaches. The switcher
+   * groups on this: 'system' themes change shape as well as colour, so they
+   * are worth separating from a choice of accent.
+   */
+  mode: 'dark' | 'light' | 'system'
   dot: string         // swatch fill color
   borderActive: string
   textActive: string
@@ -56,6 +61,12 @@ export interface ThemeMeta {
  *
  * Amethyst is the default and so defines the base ramp in `:root` rather than
  * overriding it, which is why its block there only registers `color-scheme`.
+ *
+ * The three at the end are a different kind of thing. Where an accent family
+ * changes the colour of the app, these change its shape — rhythm, radii and
+ * typeface as well — because that is what makes one design system read
+ * differently from another. They are readings of public systems, taking the
+ * ratios and decisions rather than anyone's assets.
  */
 export const THEMES: ThemeMeta[] = [
   { id: 'amethyst',  name: 'Amethyst',    mode: 'dark',  dot: '#0A0611', borderActive: '#A945D4', textActive: '#E6C4F4' },
@@ -69,6 +80,12 @@ export const THEMES: ThemeMeta[] = [
   { id: 'cobalt-light',    name: 'Cobalt',    mode: 'light', dot: '#F3F4F8', borderActive: '#2D36A8', textActive: '#161A32' },
   { id: 'raspberry-light', name: 'Raspberry', mode: 'light', dot: '#F8F3F5', borderActive: '#A01A58', textActive: '#5A1B40' },
   { id: 'lagoon-light',    name: 'Lagoon',    mode: 'light', dot: '#F1F6F8', borderActive: '#02798F', textActive: '#06333E' },
+
+  // Shape as well as colour. The swatch shows each one's ground and its
+  // interactive colour — near-white for Shadcn, which has no hue of its own.
+  { id: 'carbon', name: 'Carbon', mode: 'system', dot: '#161616', borderActive: '#0F62FE', textActive: '#D0E2FF' },
+  { id: 'ant',    name: 'Ant',    mode: 'system', dot: '#141414', borderActive: '#1677FF', textActive: '#BAE0FF' },
+  { id: 'shadcn', name: 'Shadcn', mode: 'system', dot: '#09090B', borderActive: '#A1A1AA', textActive: '#FAFAFA' },
 ]
 
 interface ThemeState {

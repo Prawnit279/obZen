@@ -59,6 +59,9 @@ function Swatch({ theme, isActive, onSelect }: SwatchProps) {
 const GROUPS: { mode: ThemeMeta['mode']; label: string }[] = [
   { mode: 'dark', label: 'Dark' },
   { mode: 'light', label: 'Light' },
+  /* Its own group because picking one is a different decision: the two above
+     change the colour of the app, these change its shape as well. */
+  { mode: 'system', label: 'Design systems' },
 ]
 
 export function ThemeSwitcher() {
@@ -67,7 +70,7 @@ export function ThemeSwitcher() {
   return (
     /* No heading here — every caller already labels the section, and two
        "Appearance" headings stacked was the result. The mode headings below sit
-       inside that section: fourteen swatches in one row read as a soup, and
+       inside that section: seventeen swatches in one row read as a soup, and
        four of the names appear twice, once per mode. */
     <div className="space-y-4">
       {GROUPS.map(group => (
