@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { ComponentProps } from 'react'
-import type { ExerciseMotion, Pose } from '@/data/exercise-motions'
+import type { ExerciseMotion, Point, Pose } from '@/data/exercise-motions'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 /**
@@ -57,7 +57,14 @@ function elbowSpread(pose: Pose): number {
 
 type Side = -1 | 1
 
-function xOf(pose: Pose, joint: keyof Pose, side: Side): number {
+/**
+ * A joint addressable by name. Every pose has these; the mid-back does not
+ * appear because it is optional, and the trunk reaches it through backOf
+ * instead of by name.
+ */
+type Joint = Exclude<keyof Pose, 'back'>
+
+function xOf(pose: Pose, joint: Joint, side: Side): number {
   switch (joint) {
     case 'hand':  return MID + side * handSpread(pose)
     case 'elbow': return MID + side * elbowSpread(pose)
@@ -104,9 +111,9 @@ function timing(motion: ExerciseMotion) {
   }
 }
 
-const xs = (motion: ExerciseMotion, j: keyof Pose, side: Side) =>
+const xs = (motion: ExerciseMotion, j: Joint, side: Side) =>
   loopOf(motion).map(p => xOf(p, j, side).toFixed(1)).join(';')
-const ys = (motion: ExerciseMotion, j: keyof Pose) =>
+const ys = (motion: ExerciseMotion, j: Joint) =>
   loopOf(motion).map(p => p[j][1]).join(';')
 
 /** Shift every value in a SMIL list by a fixed amount. */
@@ -116,7 +123,7 @@ const shiftBy = (values: string, by: number) =>
 /** One limb segment on one side of the body. */
 function Limb({
   motion, from, to, side, width = 5.5,
-}: { motion: ExerciseMotion; from: keyof Pose; to: keyof Pose; side: Side; width?: number }) {
+}: { motion: ExerciseMotion; from: Joint; to: Joint; side: Side; width?: number }) {
   const t = timing(motion)
   const p0 = motion.poses[0]
   return (
@@ -247,13 +254,13 @@ function Equipment({ motion }: { motion: ExerciseMotion }) {
 
 // ── Side-on rig, for lying and reclined movements ────────────────────────────
 
-const sideXs = (motion: ExerciseMotion, j: keyof Pose) =>
+const sideXs = (motion: ExerciseMotion, j: Joint) =>
   loopOf(motion).map(p => p[j][0]).join(';')
 
 /** A limb drawn in profile, following both axes of the pose. */
 function SideLimb({
   motion, from, to, width = 5.5,
-}: { motion: ExerciseMotion; from: keyof Pose; to: keyof Pose; width?: number }) {
+}: { motion: ExerciseMotion; from: Joint; to: Joint; width?: number }) {
   const t = timing(motion)
   const p0 = motion.poses[0]
   return (
@@ -308,6 +315,50 @@ function SideEquipment({ motion }: { motion: ExerciseMotion }) {
   )
 }
 
+/**
+ * The mid-back. Poses that do not state one get the midpoint of hip and neck,
+ * so the two trunk segments are collinear and draw the single straight trunk
+ * of before — the fallback is pixel-for-pixel the old line, not an approximation.
+ */
+const round = (n: number) => n.toFixed(1)
+
+function backOf(p: Pose): Point {
+  return p.back ?? [(p.hip[0] + p.neck[0]) / 2, (p.hip[1] + p.neck[1]) / 2]
+}
+
+/**
+ * One half of the trunk, hip-to-back or back-to-neck.
+ *
+ * SideLimb cannot draw these: it addresses joints by name and reads them
+ * straight off the pose, while the mid-back may not be there to read.
+ */
+function TrunkSegment({
+  motion, from, to, width,
+}: {
+  motion: ExerciseMotion
+  from: (p: Pose) => Point
+  to: (p: Pose) => Point
+  width: number
+}) {
+  const t = timing(motion)
+  const p0 = motion.poses[0]
+  const at = (pick: (p: Pose) => Point, axis: 0 | 1) =>
+    loopOf(motion).map(p => round(pick(p)[axis])).join(';')
+
+  return (
+    <line
+      x1={round(from(p0)[0])} y1={round(from(p0)[1])}
+      x2={round(to(p0)[0])}   y2={round(to(p0)[1])}
+      stroke={LIMB} strokeWidth={width} strokeLinecap="round"
+    >
+      <Animate attributeName="x1" values={at(from, 0)} {...t} />
+      <Animate attributeName="y1" values={at(from, 1)} {...t} />
+      <Animate attributeName="x2" values={at(to, 0)} {...t} />
+      <Animate attributeName="y2" values={at(to, 1)} {...t} />
+    </line>
+  )
+}
+
 function SideRig({ motion }: { motion: ExerciseMotion }) {
   const t = timing(motion)
   const p0 = motion.poses[0]
@@ -315,7 +366,11 @@ function SideRig({ motion }: { motion: ExerciseMotion }) {
     <>
       <SideLimb motion={motion} from="hip" to="knee" width={7} />
       <SideLimb motion={motion} from="knee" to="ankle" width={6} />
-      <SideLimb motion={motion} from="hip" to="neck" width={13} />
+      {/* Lumbar then thoracic, drawn as two segments so the spine can bow.
+          Equal widths: with no mid-back authored the halves are collinear and
+          redraw the old single trunk exactly. */}
+      <TrunkSegment motion={motion} from={p => p.hip} to={backOf} width={13} />
+      <TrunkSegment motion={motion} from={backOf} to={p => p.neck} width={13} />
       <SideLimb motion={motion} from="neck" to="elbow" />
       <SideLimb motion={motion} from="elbow" to="hand" />
       <circle cx={p0.head[0]} cy={p0.head[1]} r="8.5" fill={LIMB} stroke={OUTLINE} strokeWidth="0.8">

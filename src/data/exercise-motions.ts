@@ -20,6 +20,13 @@ export interface Pose {
   ankle: Point
   elbow: Point
   hand: Point
+  /**
+   * Mid-back, for movements where the shape of the spine is the coaching point.
+   * Optional: left out, the renderer sits it on the hip-to-neck line, drawing
+   * exactly the straight trunk it drew before. Off that line it bows, which is
+   * the difference between a braced back and a rounded one.
+   */
+  back?: Point
 }
 
 export interface ExerciseMotion {
