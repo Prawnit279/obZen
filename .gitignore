@@ -32,3 +32,7 @@ Design/
 
 # Personal data exports (training history backups)
 Data history/
+
+# Python bytecode from the figure-render scripts
+__pycache__/
+*.pyc
