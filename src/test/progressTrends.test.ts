@@ -3,7 +3,7 @@ import type { WorkoutDaySession, LoggedSet } from '@/db/dexie'
 import {
   e1rmTrend, weeksToGoal, stallCheck, prFeed, liftSignals,
   deloadAdvice, adherence, liftBalance,
-  STALL_WEEKS, TM_RESET_FRACTION, LAGGING_THRESHOLD,
+  STALL_WEEKS, TM_RESET_FRACTION, LAGGING_THRESHOLD, WEEK_COMPLETE_DAYS,
 } from '@/lib/progressTrends'
 import type { E1RMPoint } from '@/lib/progress'
 import { lbToKg } from '@/lib/progress'
@@ -335,63 +335,91 @@ describe('deloadAdvice', () => {
 // ── Adherence ────────────────────────────────────────────────────────────────
 
 describe('adherence', () => {
-  // Mon/Wed/Fri planned, matching the shipped schedule shape.
-  const mwf = (d: Date) => [1, 3, 5].includes(d.getDay())
   const TODAY = '2026-09-05' // a Saturday
+  const on = (date: string) => session(date, 'deadlift', [set(100, 5)])
 
   it('lays the window out oldest week first, Sunday to Saturday', () => {
-    const a = adherence([], mwf, TODAY, 3)
+    const a = adherence([], TODAY, 3)
     expect(a.weeks).toHaveLength(3)
-    expect(a.weeks[0]).toHaveLength(7)
-    expect(a.weeks[0][0].weekday).toBe(0)
-    expect(a.weeks[0][6].weekday).toBe(6)
-    expect(a.weeks[0][0].date < a.weeks[2][0].date).toBe(true)
+    expect(a.weeks[0].days).toHaveLength(7)
+    expect(a.weeks[0].days[0].weekday).toBe(0)
+    expect(a.weeks[0].days[6].weekday).toBe(6)
+    expect(a.weeks[0].startISO < a.weeks[2].startISO).toBe(true)
   })
 
   it('ends on the week containing today', () => {
-    const a = adherence([], mwf, TODAY, 2)
-    const lastWeek = a.weeks[a.weeks.length - 1]
-    expect(lastWeek.some(d => d.date === TODAY)).toBe(true)
+    const a = adherence([], TODAY, 2)
+    const last = a.weeks[a.weeks.length - 1]
+    expect(last.days.some(d => d.date === TODAY)).toBe(true)
   })
 
-  it('marks a planned day that was trained', () => {
-    const a = adherence([session('2026-09-02', 'deadlift', [set(100, 5)])], mwf, TODAY, 1)
-    const wed = a.weeks[0].find(d => d.date === '2026-09-02')!
-    expect(wed.state).toBe('trained')
+  it('marks any day that was trained, whichever day it is', () => {
+    // Sunday — under the old fixed schedule this was a rest day and the
+    // session counted as 'extra'. There is no such thing now.
+    const a = adherence([on('2026-08-30')], TODAY, 2)
+    expect(a.weeks.flatMap(w => w.days).find(d => d.date === '2026-08-30')!.state).toBe('trained')
     expect(a.trained).toBe(1)
   })
 
-  it('marks a planned day in the past that was not trained', () => {
-    const a = adherence([], mwf, TODAY, 1)
-    expect(a.weeks[0].find(d => d.date === '2026-09-02')!.state).toBe('missed')
+  it('never marks a day missed', () => {
+    const a = adherence([], TODAY, 4)
+    const states = new Set(a.weeks.flatMap(w => w.days).map(d => d.state))
+    expect(states.has('rest')).toBe(true)
+    expect([...states]).not.toContain('missed')
   })
 
-  it('never calls an upcoming scheduled day missed', () => {
-    // Today is Saturday; the following Monday is planned but has not happened.
-    const a = adherence([], mwf, '2026-08-30', 1)
-    const monday = a.weeks[0].find(d => d.weekday === 1)!
+  it('leaves a day still to come as future', () => {
+    const a = adherence([], '2026-08-30', 1) // Sunday: the rest of the week is ahead
+    const monday = a.weeks[0].days.find(d => d.weekday === 1)!
     expect(monday.date > '2026-08-30').toBe(true)
     expect(monday.state).toBe('future')
   })
 
-  it('counts an unplanned session as training, not as being off-plan', () => {
-    // Sunday is a rest day; training anyway is credit.
-    const a = adherence([session('2026-08-30', 'deadlift', [set(100, 5)])], mwf, TODAY, 2)
-    const sunday = a.weeks.flat().find(d => d.date === '2026-08-30')!
-    expect(sunday.state).toBe('trained')
-    expect(a.extra).toBe(1)
-    expect(a.trained).toBe(0)
+  it('completes a finished week that reached the target', () => {
+    const a = adherence(
+      [on('2026-08-24'), on('2026-08-26'), on('2026-08-28')],
+      TODAY, 2,
+    )
+    expect(a.weeks[0].trained).toBe(3)
+    expect(a.weeks[0].state).toBe('complete')
+    expect(a.completeWeeks).toBe(1)
   })
 
-  it('counts planned days only up to today', () => {
-    // Window is one week, today is Wednesday: Mon and Wed are planned so far.
-    const a = adherence([], mwf, '2026-09-02', 1)
-    expect(a.planned).toBe(2)
+  it('counts a week complete on any three days, not the scheduled ones', () => {
+    // Tue, Sat, Sun — none of them the old Mon/Wed/Fri.
+    const a = adherence(
+      [on('2026-08-25'), on('2026-08-29'), on('2026-08-23')],
+      TODAY, 2,
+    )
+    expect(a.weeks[0].state).toBe('complete')
   })
 
-  it('leaves rest days as rest', () => {
-    const a = adherence([], mwf, TODAY, 1)
-    expect(a.weeks[0].find(d => d.weekday === 2)!.state).toBe('rest')
+  it('marks a finished week short of the target incomplete', () => {
+    const a = adherence([on('2026-08-24'), on('2026-08-26')], TODAY, 2)
+    expect(a.weeks[0].trained).toBe(2)
+    expect(a.weeks[0].state).toBe('incomplete')
+    expect(a.completeWeeks).toBe(0)
+    expect(a.finishedWeeks).toBe(1)
+  })
+
+  it('leaves the week in progress alone until it ends', () => {
+    // Today is Saturday, so this week still has Saturday left to run.
+    const a = adherence([on('2026-08-31')], TODAY, 2)
+    const current = a.weeks[a.weeks.length - 1]
+    expect(current.state).toBe('in-progress')
+    expect(current.trained).toBe(1)
+  })
+
+  it('does not count the week in progress toward the rate', () => {
+    const a = adherence([on('2026-08-24'), on('2026-08-26'), on('2026-08-28')], TODAY, 2)
+    expect(a.finishedWeeks).toBe(1)
+    expect(a.completeWeeks).toBe(1)
+  })
+
+  it('needs the target met, not merely approached', () => {
+    const two = adherence([on('2026-08-24'), on('2026-08-26')], TODAY, 2)
+    expect(two.weeks[0].state).toBe('incomplete')
+    expect(WEEK_COMPLETE_DAYS).toBe(3)
   })
 })
 

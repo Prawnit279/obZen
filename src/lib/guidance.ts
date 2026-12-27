@@ -24,8 +24,8 @@ import type { WorkoutDaySession } from '@/db/dexie'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import type { IntakeAnswers } from '@/lib/intake'
 import type { WeightGoal } from '@/lib/bodyweight'
-import type {  } from '@/lib/progressTrends'
 import type { Adherence } from '@/lib/progressTrends'
+import { WEEK_COMPLETE_DAYS } from '@/lib/progressTrends'
 import { INTAKE_QUESTIONS } from '@/data/intake-questions'
 import { answeredCount } from '@/lib/intake'
 import { realSets } from '@/lib/progress'
@@ -82,7 +82,7 @@ export interface GuidanceReading {
  * not arithmetic, so `MIN_WEEKS_LOGGED` below is what actually holds it; this
  * stays as the floor it was always meant to be.
  */
-export const MIN_PLANNED_FOR_ADHERENCE = 8
+export const MIN_FINISHED_WEEKS = 3
 
 /**
  * Weeks of training behind the log before an adherence gap is named.
@@ -124,40 +124,31 @@ function weeksBetween(fromISO: string, toISO: string): number | null {
 export function guidance(r: GuidanceReading): Tip[] {
   const tips: Tip[] = []
 
-  // ── The plan against what happened ─────────────────────────────────────────
-  // `extra` is credit: training off-plan counts as kept, never as missed, which
-  // is the same rule `adherence` itself applies.
-  const kept = r.adherence.trained + r.adherence.extra
-  // How long there has actually been a log, which is the thing the threshold
-  // was always about. `planned` cannot answer it: it counts calendar days.
+  // ── Weeks that came up short ───────────────────────────────────────────────
+  // There is no plan to be off any more, so there is nothing to be under. What
+  // the log can say is how many finished weeks reached the target, and it says
+  // so only once there is enough of a log to mean anything.
   const firstLogged = r.sessions.reduce<string | null>(
     (acc, s) => (acc === null || s.date < acc ? s.date : acc),
     null
   )
   const weeksLogged = firstLogged === null ? null : weeksBetween(firstLogged, r.todayISO)
+  const { completeWeeks, finishedWeeks } = r.adherence
   if (
     weeksLogged !== null
     && weeksLogged >= MIN_WEEKS_LOGGED
-    && r.adherence.planned >= MIN_PLANNED_FOR_ADHERENCE
-    && kept < r.adherence.planned * UNDER_PLAN_RATIO
+    && finishedWeeks >= MIN_FINISHED_WEEKS
+    && completeWeeks < finishedWeeks * UNDER_PLAN_RATIO
   ) {
     tips.push({
-      id: 'under-plan',
+      id: 'short-weeks',
       tone: 'watch',
-      headline: `You are training fewer days than the plan asks for.`,
-      action: 'Either add a session back, or set the plan to fewer days so it '
-        + 'matches what you actually do — a plan nobody keeps is worse than a '
-        + 'smaller one that gets done.',
-      // Reports the figure the threshold actually used. Printing `trained`
-      // alone while judging on `trained + extra` meant the tip could fire on
-      // eleven sessions and report eight, leaving the reader unable to
-      // reproduce the decision — which is precisely what a basis is for.
-      basis: r.adherence.extra > 0
-        ? `${r.adherence.trained} of ${r.adherence.planned} planned sessions, `
-          + `plus ${r.adherence.extra} unplanned — ${kept} in all, `
-          + `on a ${r.settings.trainingDays}-day plan.`
-        : `${r.adherence.trained} of ${r.adherence.planned} planned sessions `
-          + `over the window, on a ${r.settings.trainingDays}-day plan.`,
+      headline: `Most weeks are finishing short of ${WEEK_COMPLETE_DAYS} days.`,
+      action: 'Adding one session to a short week does more than adding a '
+        + 'fourth to a week that already counts — the weeks that hold three '
+        + 'are the ones doing the work.',
+      basis: `${completeWeeks} of ${finishedWeeks} finished weeks reached `
+        + `${WEEK_COMPLETE_DAYS} training days.`,
     })
   }
 

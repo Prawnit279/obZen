@@ -1,27 +1,36 @@
 import { Card } from '@/components/ui/Card'
-import type { Adherence } from '@/lib/progressTrends'
+import { WEEK_COMPLETE_DAYS, type Adherence, type WeekState } from '@/lib/progressTrends'
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 /** Each cell states its own meaning; colour alone never carries it. */
 const DAY_FILL: Record<string, string> = {
   trained: 'var(--violet-400)',
-  missed:  'rgba(248,113,113,0.30)',
   rest:    'rgba(255,255,255,0.05)',
   future:  'transparent',
 }
 
+/** The rail down the left of each row, saying how the week landed. */
+const WEEK_MARK: Record<WeekState, { fill: string; label: string }> = {
+  complete:     { fill: 'var(--violet-400)',        label: 'complete' },
+  incomplete:   { fill: 'rgba(255,255,255,0.12)',   label: 'short' },
+  'in-progress': { fill: 'var(--hairline-soft)',    label: 'this week' },
+}
+
 /**
- * Planned training against what happened, eight weeks at a glance.
+ * Training weeks, eight at a glance.
  *
- * A missed day is only a miss once it is in the past, and a session on a rest
- * day is counted as extra rather than as being off-plan — doing more than
- * planned should not read as a failure.
+ * No day is ever marked missed. Which days someone trains moves around, so the
+ * week is the unit that gets judged, and it is judged only on how many days it
+ * held. The current week is left alone until it is over.
  */
 export function AdherenceCard({ data }: { data: Adherence }) {
-  const rate = data.planned > 0 ? Math.round((data.trained / data.planned) * 100) : null
+  const rate = data.finishedWeeks > 0
+    ? Math.round((data.completeWeeks / data.finishedWeeks) * 100)
+    : null
+
   return (
-    <Card label="Plan vs actual">
+    <Card label="Training weeks">
       <div className="flex items-baseline" style={{ gap: 8 }}>
         <span
           style={{
@@ -33,13 +42,14 @@ export function AdherenceCard({ data }: { data: Adherence }) {
         </span>
         <span style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>
           {rate === null
-            ? 'nothing scheduled yet'
-            : `${data.trained} of ${data.planned} planned sessions`}
+            ? 'no finished weeks yet'
+            : `${data.completeWeeks} of ${data.finishedWeeks} weeks hit ${WEEK_COMPLETE_DAYS}+ days`}
         </span>
       </div>
 
       <div className="flex flex-col" style={{ gap: 3 }}>
-        <div className="flex" style={{ gap: 3 }}>
+        <div className="flex items-center" style={{ gap: 3 }}>
+          <span style={{ width: 22 }} />
           {WEEKDAY_INITIALS.map((d, i) => (
             <span
               key={i}
@@ -50,9 +60,22 @@ export function AdherenceCard({ data }: { data: Adherence }) {
             </span>
           ))}
         </div>
-        {data.weeks.map((week, w) => (
-          <div key={w} className="flex" style={{ gap: 3 }}>
-            {week.map(day => (
+
+        {data.weeks.map(week => (
+          <div key={week.startISO} className="flex items-center" style={{ gap: 3 }}>
+            <span
+              className="text-right"
+              title={`Week of ${week.startISO} — ${week.trained} ${week.trained === 1 ? 'day' : 'days'}, ${WEEK_MARK[week.state].label}`}
+              style={{
+                width: 22, paddingRight: 4,
+                fontSize: 'var(--text-xs)', fontVariantNumeric: 'tabular-nums',
+                color: week.state === 'complete' ? 'var(--violet-400)' : 'var(--ink-faint)',
+                fontWeight: week.state === 'complete' ? 600 : 400,
+              }}
+            >
+              {week.state === 'in-progress' && week.trained === 0 ? '·' : week.trained}
+            </span>
+            {week.days.map(day => (
               <span
                 key={day.date}
                 title={`${day.date} — ${day.state}`}
@@ -63,6 +86,8 @@ export function AdherenceCard({ data }: { data: Adherence }) {
                   borderRadius: 4,
                   background: DAY_FILL[day.state],
                   border: day.state === 'future' ? '1px solid var(--hairline-soft)' : 'none',
+                  boxShadow: week.state === 'complete' && day.state === 'trained'
+                    ? '0 0 0 1px var(--violet-400)' : 'none',
                 }}
               />
             ))}
@@ -70,19 +95,10 @@ export function AdherenceCard({ data }: { data: Adherence }) {
         ))}
       </div>
 
-      <div className="flex flex-wrap" style={{ gap: '6px 14px' }}>
-        {(['trained', 'missed', 'rest'] as const).map(k => (
-          <span key={k} className="flex items-center" style={{ gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: 3, background: DAY_FILL[k] }} />
-            <span className="capitalize" style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>{k}</span>
-          </span>
-        ))}
-        {data.extra > 0 && (
-          <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ok)' }}>
-            +{data.extra} unplanned {data.extra === 1 ? 'session' : 'sessions'}
-          </span>
-        )}
-      </div>
+      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>
+        A week counts once it holds {WEEK_COMPLETE_DAYS} training days. Which days
+        they are is up to you, and the current week is left open until it ends.
+      </p>
     </Card>
   )
 }

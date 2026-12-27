@@ -11,7 +11,8 @@ import { suggestProgression } from '@/lib/progress'
 import type { ProgressionSuggestion } from '@/lib/progress'
 import { db } from '@/db/dexie'
 import { isoWeekKey } from '@/lib/progress'
-import { weekSlots } from '@/lib/trainingWeek'
+import { weekSlots, trainedDates } from '@/lib/trainingWeek'
+import { WEEK_COMPLETE_DAYS } from '@/lib/progressTrends'
 import type { DaySlot } from '@/lib/trainingWeek'
 import { useProfileSettingsStore } from '@/store/useProfileSettingsStore'
 import type { DayLabel } from '@/db/dexie'
@@ -374,17 +375,15 @@ export default function Workout() {
   const highSoreness = todayCheckIn?.soreness === 'high'
   const lowReadiness = lowEnergy || highSoreness
 
+  // The same count the week card and Home show, by the same rule. This used to
+  // be a rolling seven days gated on `completedAt`, which disagreed with both:
+  // a calendar week is what a week target is counted in, and a day that holds
+  // logged sets is trained whether or not the session was ever tapped
+  // complete — 45 of 111 real days carry that stamp.
   const weekSessions = useLiveQuery(
-    () => {
-      const cutoff = new Date()
-      cutoff.setDate(cutoff.getDate() - 7)
-      const cutoffISO = cutoff.toISOString().split('T')[0]
-      // Read the table the live logging flow actually writes to, counting only
-      // the active profile's sessions.
-      return db.workoutDaySessions
-        .where('date').aboveOrEqual(cutoffISO)
-        .filter(s => !!s.completedAt && belongsToProfile(s, activeProfileId))
-        .count()
+    async () => {
+      const all = await db.workoutDaySessions.toArray()
+      return trainedDates(all.filter(s => belongsToProfile(s, activeProfileId)), isoWeekKey(TODAY)).length
     },
     [activeProfileId]
   )
@@ -406,7 +405,7 @@ export default function Workout() {
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', fontVariantNumeric: 'tabular-nums' }}>
-            {weekSessions ?? 0}/{trainingDays} this week
+            {weekSessions ?? 0}/{WEEK_COMPLETE_DAYS} this week
           </div>
         </div>
       </div>

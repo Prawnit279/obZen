@@ -10,7 +10,7 @@ import { useProgressStore } from '@/store/useProgressStore'
 import { weightTrend } from '@/lib/bodyweight'
 import { PROFILES } from '@/config/profiles'
 import {
-  EXERCISE_LIBRARY, toExerciseId, COMPETITION_LIFT_IDS, libraryFor, exerciseNameFor, getScheduledDay,
+  EXERCISE_LIBRARY, toExerciseId, COMPETITION_LIFT_IDS, libraryFor, exerciseNameFor,
 } from '@/data/obzen-program'
 import {
   e1rmSeries, bestCurrentE1RM, sbdTotal, weeklyVolume, fillWeeks, recentPRs,
@@ -104,7 +104,6 @@ export function WorkoutProgress() {
 
   // Read before the loading and empty-state returns below — a hook after an
   // early return runs on some renders and not others.
-  const trainingDays = useProfileSettingsStore(st => st.trainingDays)
   const block = useBlockStore(st => st.block)
   const barMode = useProfileSettingsStore(st => st.barMode)
   const setBarMode = useProfileSettingsStore(st => st.setBarMode)
@@ -208,11 +207,7 @@ export function WorkoutProgress() {
 
   // Plan against actual, and how the three competition lifts sit relative to
   // each other. Both read from what is already computed above.
-  const attendance = adherence(
-    mine,
-    date => getScheduledDay(trainingDays, date).kind === 'train',
-    todayISO(),
-  )
+  const attendance = adherence(mine, todayISO())
   const balance = liftBalance(total.lifts)
 
 

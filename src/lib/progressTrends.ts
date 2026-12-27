@@ -272,7 +272,8 @@ export function deloadAdvice(signals: LiftSignal[]): DeloadAdvice {
 
 // ── Adherence ────────────────────────────────────────────────────────────────
 
-export type DayState = 'trained' | 'missed' | 'rest' | 'future'
+/** A day never counts against you now — it either happened or it did not. */
+export type DayState = 'trained' | 'rest' | 'future'
 
 export interface AdherenceDay {
   date: string
@@ -281,31 +282,52 @@ export interface AdherenceDay {
   state: DayState
 }
 
+/** A week is judged on how many days were trained, never on which ones. */
+export type WeekState = 'complete' | 'incomplete' | 'in-progress'
+
+export interface AdherenceWeek {
+  /** Sunday of this week, ISO. */
+  startISO: string
+  days: AdherenceDay[]
+  trained: number
+  state: WeekState
+}
+
 export interface Adherence {
   /** Oldest week first; each row is Sunday-to-Saturday. */
-  weeks: AdherenceDay[][]
-  /** Planned training days that were trained, over the whole window. */
+  weeks: AdherenceWeek[]
+  /** Weeks that reached the target, out of those that have finished. */
+  completeWeeks: number
+  finishedWeeks: number
+  /** Days trained across the whole window. */
   trained: number
-  planned: number
-  /** Trained days that were not on the plan — credit, never a penalty. */
-  extra: number
 }
+
+/**
+ * Days a week that make a week count. Fixed rather than read from the
+ * `trainingDays` setting: the setting says how many days to show in Train,
+ * which is a different question from how many make a week worth keeping.
+ */
+export const WEEK_COMPLETE_DAYS = 3
 
 function dateOnly(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 /**
- * Planned against actual training, as a grid of weeks.
+ * Training weeks, as a grid.
  *
- * A day is `missed` only when the plan called for training and none happened,
- * and only in the past — an upcoming scheduled day is `future`, not a failure.
- * Training on a rest day counts as `trained` and is reported separately as
- * `extra`: doing more than planned should never read as being off-plan.
+ * There is no plan to be off. Which days someone trains is their business and
+ * it moves week to week; what the log can honestly say is how many days a week
+ * held. So a week that reached `WEEK_COMPLETE_DAYS` is complete and the rest
+ * are not, and no individual day is ever marked missed.
+ *
+ * The current week is `in-progress` until it ends. Judging it early would call
+ * a Monday with one session short of a target there are still five days to
+ * reach, which is a reading the lifter can do nothing about.
  */
 export function adherence(
   sessions: WorkoutDaySession[],
-  isScheduledTraining: (date: Date) => boolean,
   todayISODate: string,
   weeksBack = 8
 ): Adherence {
@@ -316,37 +338,45 @@ export function adherence(
   const start = new Date(today)
   start.setDate(start.getDate() - today.getDay() - (weeksBack - 1) * 7)
 
-  const weeks: AdherenceDay[][] = []
+  const weeks: AdherenceWeek[] = []
   let trained = 0
-  let planned = 0
-  let extra = 0
 
   for (let w = 0; w < weeksBack; w++) {
-    const row: AdherenceDay[] = []
+    const days: AdherenceDay[] = []
+    let inWeek = 0
+    let unfinished = false
+
     for (let d = 0; d < 7; d++) {
       const cur = new Date(start)
       cur.setDate(start.getDate() + w * 7 + d)
       const iso = dateOnly(cur)
       const didTrain = trainedDates.has(iso)
-      const scheduled = isScheduledTraining(cur)
       const isFuture = iso > todayISODate
 
-      if (scheduled && !isFuture) planned += 1
-      if (didTrain) trained += scheduled ? 1 : 0
-      if (didTrain && !scheduled) extra += 1
+      if (didTrain) { inWeek += 1; trained += 1 }
+      // `>=`, not `>`: while today is still in this week the week is not over,
+      // and there is a session that could yet be trained. Judging it on the
+      // Saturday — the last day — would call it short while it still runs.
+      if (iso >= todayISODate) unfinished = true
 
-      const state: DayState =
-        didTrain ? 'trained'
-        : isFuture ? 'future'
-        : scheduled ? 'missed'
-        : 'rest'
-
-      row.push({ date: iso, weekday: cur.getDay(), state })
+      days.push({ date: iso, weekday: cur.getDay(), state: didTrain ? 'trained' : isFuture ? 'future' : 'rest' })
     }
-    weeks.push(row)
+
+    const state: WeekState =
+      unfinished ? 'in-progress'
+      : inWeek >= WEEK_COMPLETE_DAYS ? 'complete'
+      : 'incomplete'
+
+    weeks.push({ startISO: days[0].date, days, trained: inWeek, state })
   }
 
-  return { weeks, trained, planned, extra }
+  const finished = weeks.filter(x => x.state !== 'in-progress')
+  return {
+    weeks,
+    completeWeeks: finished.filter(x => x.state === 'complete').length,
+    finishedWeeks: finished.length,
+    trained,
+  }
 }
 
 // ── Lift balance ─────────────────────────────────────────────────────────────

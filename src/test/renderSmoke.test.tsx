@@ -132,7 +132,7 @@ describe('WorkoutProgress — the three views', () => {
     await user.click(screen.getByRole('button', { name: 'Workload' }))
 
     const open = container.querySelector('.progress-panel[data-open="true"]')!
-    expect(within(open as HTMLElement).getByText(/plan vs actual/i)).toBeInTheDocument()
+    expect(within(open as HTMLElement).getByText(/training weeks/i)).toBeInTheDocument()
     expect(within(open as HTMLElement).queryByText(/personal records/i)).not.toBeInTheDocument()
   })
 })

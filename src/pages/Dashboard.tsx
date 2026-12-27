@@ -11,9 +11,12 @@ import {
   getMoonPhaseName, isPittaSeasonPeak, isSaturday,
 } from '@/lib/utils'
 import { VEDIC_REMEDIES } from '@/data/vedic-remedies'
-import { getProgram, getScheduledDay } from '@/data/obzen-program'
+import { WEEK_COMPLETE_DAYS } from '@/lib/progressTrends'
+import { trainedDates } from '@/lib/trainingWeek'
+import { isoWeekKey } from '@/lib/progress'
+import { belongsToProfile } from '@/lib/workoutSession'
 import { SHOW_NUTRITION, SHOW_VEDIC, SHOW_ASTROLOGY } from '@/config/features'
-import { useProfileName, useProfileSettingsStore } from '@/store/useProfileSettingsStore'
+import { useProfileName } from '@/store/useProfileSettingsStore'
 import { DoshaTip } from '@/components/modules/dashboard/DoshaTip'
 import { GuidanceCard } from '@/components/modules/workout/progress/GuidanceCard'
 import { useGuidance } from '@/hooks/useGuidance'
@@ -31,13 +34,6 @@ function getDailyRemedy() {
   return VEDIC_REMEDIES[day % VEDIC_REMEDIES.length]
 }
 
-function getProgramDay(daysPerWeek: number): { label: string; isRest: boolean } {
-  const scheduled = getScheduledDay(daysPerWeek)
-  return scheduled.kind === 'train'
-    ? { label: scheduled.dayLabel, isRest: false }
-    : { label: scheduled.label, isRest: true }
-}
-
 export default function Dashboard() {
   const navigate = useNavigate()
   const today = todayISO()
@@ -46,7 +42,6 @@ export default function Dashboard() {
   const { isTrainingDay } = useNutritionStore()
   const [checkInOpen, setCheckInOpen] = useState(false)
   const { activeId } = useProfileStore()
-  const trainingDays = useProfileSettingsStore(st => st.trainingDays)
   const profileName = useProfileName()
   const tips = useGuidance()
 
@@ -87,8 +82,16 @@ export default function Dashboard() {
 
   const planetaryDay = getPlanetaryDay()
   const dailyRemedy = getDailyRemedy()
-  const { label: programDayLabel, isRest } = getProgramDay(trainingDays)
-  const program = isRest ? null : getProgram(activeId)[programDayLabel]
+  // No weekday says whether today is a training day any more: the lifter picks
+  // the day in Train. What the card can honestly show is where the week stands.
+  const trainedThisWeek = useLiveQuery(
+    async () => {
+      const all = await db.workoutDaySessions.toArray()
+      return trainedDates(all.filter(x => belongsToProfile(x, activeId)), isoWeekKey(today)).length
+    },
+    [today, activeId],
+  ) ?? 0
+  const weekDone = trainedThisWeek >= WEEK_COMPLETE_DAYS
 
   const targets = isTrainingDay
     ? { protein: 150, carbs: 270, fat: 59, calories: 2550 }
@@ -270,24 +273,22 @@ export default function Dashboard() {
           onClick={() => navigate('/workout')}
         >
           <CardHeader label="Today's Workout" />
-          {program ? (
-            <div className="flex flex-col" style={{ gap: 6 }}>
-              <div style={{ fontSize: 'var(--text-4xl)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-                {programDayLabel}
-              </div>
-              <div style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>{program.focus}</div>
-              <div
-                className="uppercase"
-                style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--ink-faint)' }}
-              >
-                {program.exercises.length} exercises · tap to start
-              </div>
-            </div>
-          ) : (
+          <div className="flex flex-col" style={{ gap: 6 }}>
             <div style={{ fontSize: 'var(--text-4xl)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-              {programDayLabel}
+              {trainedThisWeek} of {WEEK_COMPLETE_DAYS}
             </div>
-          )}
+            <div style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>
+              {weekDone
+                ? 'This week counts. Anything more is on top.'
+                : `${WEEK_COMPLETE_DAYS - trainedThisWeek} more ${WEEK_COMPLETE_DAYS - trainedThisWeek === 1 ? 'day' : 'days'} makes the week`}
+            </div>
+            <div
+              className="uppercase"
+              style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--ink-faint)' }}
+            >
+              Tap to pick a day
+            </div>
+          </div>
         </Card>
 
         {/* This week's training (Mon–Sun) */}

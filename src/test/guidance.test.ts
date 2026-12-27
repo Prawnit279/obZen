@@ -13,13 +13,12 @@
  * cannot see.
  */
 import { describe, it, expect } from 'vitest'
-import { guidance, MIN_PLANNED_FOR_ADHERENCE, STALE_WEIGH_IN_WEEKS, UNDER_PLAN_RATIO } from '@/lib/guidance'
+import { guidance, MIN_FINISHED_WEEKS, STALE_WEIGH_IN_WEEKS, UNDER_PLAN_RATIO } from '@/lib/guidance'
 import type { GuidanceReading } from '@/lib/guidance'
 import type { WorkoutDaySession } from '@/db/dexie'
 import type { IntakeAnswers } from '@/lib/intake'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import { adherence } from '@/lib/progressTrends'
-import { getScheduledDay } from '@/data/obzen-program'
 
 const TODAY = '2026-09-18'
 
@@ -31,7 +30,7 @@ function reading(over: Partial<GuidanceReading> = {}): GuidanceReading {
     block: null,
     sessions: [],
     lastWeighInISO: null,
-    adherence: { weeks: [], trained: 0, planned: 0, extra: 0 },
+    adherence: { weeks: [], trained: 0, completeWeeks: 0, finishedWeeks: 0 },
     todayISO: TODAY,
     ...over,
   }
@@ -39,10 +38,10 @@ function reading(over: Partial<GuidanceReading> = {}): GuidanceReading {
 
 const ids = (r: GuidanceReading) => guidance(r).map(t => t.id)
 
-/** Enough history for the adherence tip to speak, with the counts under test. */
+/** Enough history for the week tip to speak, with the counts under test. */
 const withPlanAnd = (
   sessions: WorkoutDaySession[],
-  a: { trained: number; planned: number; extra: number }
+  a: { trained: number; completeWeeks: number; finishedWeeks: number }
 ) => reading({ sessions, adherence: { weeks: [], ...a } })
 
 /** A session with one squat set, optionally flagged. */
@@ -82,9 +81,9 @@ describe('a reading with nothing behind it', () => {
     // reader to ignore the card.
     const barely = reading({
       sessions: [squatDay('2026-07-13'), squatDay('2026-09-14')],
-      adherence: { weeks: [], trained: 1, planned: MIN_PLANNED_FOR_ADHERENCE - 1, extra: 0 },
+      adherence: { weeks: [], trained: 1, completeWeeks: 0, finishedWeeks: MIN_FINISHED_WEEKS - 1 },
     })
-    expect(ids(barely)).not.toContain('under-plan')
+    expect(ids(barely)).not.toContain('short-weeks')
   })
 
   it('says nothing about a stale weigh-in when no goal is set', () => {
@@ -96,57 +95,50 @@ describe('a reading with nothing behind it', () => {
 
 // ── Training against the plan ────────────────────────────────────────────────
 
-describe('plan against actual', () => {
+describe('weeks that came up short', () => {
   /**
    * Enough history for the gap to be judgeable. The tip is gated on weeks
-   * logged, not on `planned` — see `MIN_WEEKS_LOGGED` — so a fixture with no
-   * sessions is a fixture the tip will correctly ignore.
+   * logged — see `MIN_WEEKS_LOGGED` — so a fixture with no sessions is a
+   * fixture the tip will correctly ignore.
    */
   const logged = [squatDay('2026-07-13'), squatDay('2026-09-14')]
-  const withPlan = (adherence: GuidanceReading['adherence']) =>
+  const withWeeks = (adherence: GuidanceReading['adherence']) =>
     reading({ sessions: logged, adherence })
 
-  const missing = withPlan({ weeks: [], trained: 9, planned: 24, extra: 0 })
+  const missing = withWeeks({ weeks: [], trained: 9, completeWeeks: 2, finishedWeeks: 8 })
 
   it('names the gap once there is enough of a window to mean something', () => {
-    const tip = guidance(missing).find(t => t.id === 'under-plan')!
+    const tip = guidance(missing).find(t => t.id === 'short-weeks')!
     expect(tip).toBeDefined()
-    expect(tip.basis).toMatch(/9 of 24/)
+    expect(tip.basis).toMatch(/2 of 8 finished weeks/)
   })
 
-  it('offers both ways out, not just training more', () => {
-    // Lowering the setting is a real answer — a plan nobody follows is worse
-    // than a smaller plan that gets done.
-    const tip = guidance(missing).find(t => t.id === 'under-plan')!
-    expect(tip.action).toMatch(/fewer days|lower/i)
+  it('points at the short weeks rather than at training more in general', () => {
+    const tip = guidance(missing).find(t => t.id === 'short-weeks')!
+    expect(tip.action).toMatch(/short week/i)
   })
 
-  it('reports the figure it actually judged on', () => {
-    // The threshold counts trained + extra; printing `trained` alone meant the
-    // tip could fire on eleven sessions and report eight, so the reader could
-    // not reproduce the decision from the line meant to justify it.
-    const withExtra = withPlan({ weeks: [], trained: 8, planned: 24, extra: 3 })
-    const tip = guidance(withExtra).find(t => t.id === 'under-plan')!
-    expect(tip).toBeDefined()
-    expect(tip.basis).toMatch(/11 in all/)
-    expect(tip.basis).toMatch(/3 unplanned/)
+  it('names the target in the headline, so the bar is never implied', () => {
+    const tip = guidance(missing).find(t => t.id === 'short-weeks')!
+    expect(tip.headline).toMatch(/3 days/)
   })
 
-  it('leaves the basis plain when nothing was unplanned', () => {
-    const tip = guidance(missing).find(t => t.id === 'under-plan')!
-    expect(tip.basis).toMatch(/^9 of 24 planned sessions over the window/)
-    expect(tip.basis).not.toMatch(/unplanned|in all/)
+  it('says nothing when most weeks are landing', () => {
+    const kept = withWeeks({ weeks: [], trained: 22, completeWeeks: 7, finishedWeeks: 8 })
+    expect(ids(kept)).not.toContain('short-weeks')
   })
 
-  it('says nothing when the plan is being kept', () => {
-    const kept = withPlan({ weeks: [], trained: 22, planned: 24, extra: 0 })
-    expect(ids(kept)).not.toContain('under-plan')
+  it('stays quiet until enough weeks have finished to see a pattern', () => {
+    // Two finished weeks, both short — still not a pattern worth naming.
+    const early = withWeeks({ weeks: [], trained: 2, completeWeeks: 0, finishedWeeks: 2 })
+    expect(ids(early)).not.toContain('short-weeks')
   })
 
-  it('counts unplanned sessions as credit, never against', () => {
-    // Training more than planned must not read as being off-plan.
-    const extra = withPlan({ weeks: [], trained: 12, planned: 24, extra: 10 })
-    expect(ids(extra)).not.toContain('under-plan')
+  it('never judges the week still running', () => {
+    // A week in progress is not in `finishedWeeks`, so it cannot drag the
+    // rate down on a Monday with nothing logged yet.
+    const monday = withWeeks({ weeks: [], trained: 12, completeWeeks: 4, finishedWeeks: 4 })
+    expect(ids(monday)).not.toContain('short-weeks')
   })
 })
 
@@ -265,7 +257,7 @@ describe('every tip, whatever it says', () => {
     block,
     sessions: [squatDay('2026-07-13'), squatDay('2026-09-08'), squatDay('2026-09-15')],
     lastWeighInISO: '2026-06-01',
-    adherence: { weeks: [], trained: 9, planned: 24, extra: 0 },
+    adherence: { weeks: [], trained: 9, completeWeeks: 2, finishedWeeks: 8 },
   })
 
   it('finds several at once without repeating itself', () => {
@@ -334,39 +326,38 @@ describe('every tip, whatever it says', () => {
 describe('a log that has only just started', () => {
   /**
    * Every other test in this file hands `guidance` an `Adherence` built by
-   * hand, which let a production defect hide: `adherence()` derives `planned`
-   * from the calendar window, not from how long the lifter has been training,
-   * so on a four-day plan it is roughly 32 whatever the log holds. The
-   * threshold meant to stop a short history reading as a collapse never
-   * engaged. These go through the real function.
+   * hand, which once let a production defect hide: the old `planned` came
+   * from the calendar window rather than from how long the lifter had been
+   * training, so the threshold meant to stop a short history reading as a
+   * collapse never engaged. These go through the real function, which now
+   * counts only weeks that have finished.
    */
-  const trains = (d: Date) => getScheduledDay(4, d).kind === 'train'
-
-  it('does not accuse a lifter one session in of missing sessions', () => {
+  it('does not accuse a lifter one session in of short weeks', () => {
     const first = squatDay('2026-09-17')
-    const real = adherence([first], trains, TODAY)
+    const real = adherence([first], TODAY)
 
-    // The fixture is only honest if `planned` really is large.
-    expect(real.planned).toBeGreaterThan(MIN_PLANNED_FOR_ADHERENCE * 2)
+    // The fixture is only honest if enough weeks really have finished.
+    expect(real.finishedWeeks).toBeGreaterThan(MIN_FINISHED_WEEKS)
 
     const tips = guidance(reading({
       sessions: [first],
       adherence: real,
       settings: { trainingDays: 4, weightGoal: null },
     }))
-    expect(tips.map(t => t.id)).not.toContain('under-plan')
+    expect(tips.map(t => t.id)).not.toContain('short-weeks')
   })
 
   it('still names a real gap once there is enough history to judge', () => {
-    // Ten weeks of training, four days planned a week, two sessions kept.
+    // Ten weeks of log, two sessions in all — no week ever reached three.
     const sessions = ['2026-07-13', '2026-08-20'].map(d => squatDay(d))
-    const real = adherence(sessions, trains, TODAY)
+    const real = adherence(sessions, TODAY)
+    expect(real.completeWeeks).toBe(0)
     const tips = guidance(reading({
       sessions,
       adherence: real,
       settings: { trainingDays: 4, weightGoal: null },
     }))
-    expect(tips.map(t => t.id)).toContain('under-plan')
+    expect(tips.map(t => t.id)).toContain('short-weeks')
   })
 })
 
@@ -376,23 +367,22 @@ describe('the thresholds, at their actual edges', () => {
   const logged = [squatDay('2026-07-13'), squatDay('2026-09-14')]
 
   it('reads the ratio it documents, not merely something between the fixtures', () => {
-    // The only cases were 9/24 (0.375) and 22/24 (0.917), so any constant
-    // between them passed — 0.4 and 0.9 both did, and the documented 0.7 was
-    // pinned by nothing. These two straddle it by one session.
-    const quiet = withPlanAnd(logged, { trained: 17, planned: 24, extra: 0 })  // 0.708
-    const loud = withPlanAnd(logged, { trained: 16, planned: 24, extra: 0 })   // 0.667
+    // A constant anywhere between the ordinary fixtures would pass, leaving
+    // the documented 0.7 pinned by nothing. These two straddle it by one week.
+    const quiet = withPlanAnd(logged, { trained: 30, completeWeeks: 17, finishedWeeks: 24 }) // 0.708
+    const loud = withPlanAnd(logged, { trained: 28, completeWeeks: 16, finishedWeeks: 24 })  // 0.667
     expect(17 / 24).toBeGreaterThan(UNDER_PLAN_RATIO)
     expect(16 / 24).toBeLessThan(UNDER_PLAN_RATIO)
-    expect(ids(quiet)).not.toContain('under-plan')
-    expect(ids(loud)).toContain('under-plan')
+    expect(ids(quiet)).not.toContain('short-weeks')
+    expect(ids(loud)).toContain('short-weeks')
   })
 
-  it('treats the planned floor as inclusive', () => {
+  it('treats the finished-weeks floor as inclusive', () => {
     // `>=` against `>` was untested: the fixtures were one below and far above.
     const atFloor = withPlanAnd(logged, {
-      trained: 0, planned: MIN_PLANNED_FOR_ADHERENCE, extra: 0,
+      trained: 0, completeWeeks: 0, finishedWeeks: MIN_FINISHED_WEEKS,
     })
-    expect(ids(atFloor)).toContain('under-plan')
+    expect(ids(atFloor)).toContain('short-weeks')
   })
 
   it('treats a weigh-in exactly at the threshold as stale', () => {
