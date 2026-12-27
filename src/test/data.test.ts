@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { RUDIMENTS, getRudimentsByFamily, getRudimentsByDifficulty } from '@/data/rudiments'
-import { PRONIT_PROGRAM, AISHWARYA_PROGRAM, SWAP_OPTIONS, EXERCISE_LIBRARY, getScheduledDay } from '@/data/obzen-program'
+import { PRONIT_PROGRAM, AISHWARYA_PROGRAM, SWAP_OPTIONS, EXERCISE_LIBRARY, getScheduledDay, toExerciseId } from '@/data/obzen-program'
+import { RENAMED_EXERCISE_IDS } from '@/data/exercise-renames'
 import type { ProgramDay } from '@/data/obzen-program'
 import { EXERCISES, getExercisesByMuscle } from '@/data/exercises'
 import { YOGA_POSES, getPosesBySequence } from '@/data/yoga-poses'
@@ -234,5 +235,25 @@ describe('every swap target is a movement the catalog defines', () => {
 
   it('never offers a movement as its own alternative', () => {
     expect(EXERCISE_LIBRARY.filter(e => e.swaps.includes(e.name))).toEqual([])
+  })
+})
+
+describe('every rename points at a movement that exists', () => {
+  // A rename whose target is not in the catalog is worse than no rename: the
+  // lookup succeeds, returns an id nothing defines, and the sets are stranded
+  // under a name that now appears nowhere at all.
+  it('resolves every rename target', () => {
+    const ids = new Set(EXERCISE_LIBRARY.map(e => toExerciseId(e.name)))
+    const unresolved = Object.entries(RENAMED_EXERCISE_IDS)
+      .filter(([, to]) => !ids.has(to))
+      .map(([from, to]) => `${from} -> ${to}`)
+    expect(unresolved).toEqual([])
+  })
+
+  it('never renames to something that is itself renamed', () => {
+    const chained = Object.entries(RENAMED_EXERCISE_IDS)
+      .filter(([, to]) => to in RENAMED_EXERCISE_IDS)
+      .map(([from, to]) => `${from} -> ${to} -> ...`)
+    expect(chained).toEqual([])
   })
 })

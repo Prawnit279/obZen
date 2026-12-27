@@ -29,6 +29,28 @@ export const RENAMED_EXERCISE_IDS: Record<string, string> = {
   // been reading as two separate movements, which made the one Pronit still
   // trains look like the one he had abandoned.
   'shoulder-press-(bar)': 'shoulder-press-bar',
+
+  // The five below were typed by hand into the "add exercise" field rather than
+  // picked from the catalog, so each got a slug of its own and took its sets
+  // out of the movement's history. Matched on what was logged, not on the
+  // names looking alike:
+  //
+  //   `barbell-shoulder-press`  0×10, 20×8, 30×5 — set for set the same as
+  //                             Shoulder Press (Bar) on 2026-12-26, and the
+  //                             same plates-only convention.
+  //   `incline-chest-press`     50×10 … 140×3, against the machine's own
+  //                             50×10 … 110×5 a month later.
+  //   `inner-thighs`            80–110 for 6–10, the machine's own range.
+  //   `dips`                    bodyweight 10/10/8/7, which is what Bar Dips
+  //                             reads across all 21 of its sessions. Added by
+  //                             hand to a day whose template held no dip, and
+  //                             nothing in eight months is a ring dip.
+  //   `pendulum-squats`         plural of the movement's own name.
+  'barbell-shoulder-press': 'shoulder-press-bar',
+  'incline-chest-press': 'incline-chest-press-machine',
+  'inner-thighs': 'inner-thigh-machine',
+  'dips': 'bar-dips',
+  'pendulum-squats': 'pendulum-squat',
 }
 
 /** The id a movement is known by now, given any id it has ever been logged as. */
