@@ -1,5 +1,10 @@
 import { useNavigate } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { ClipboardList, ChevronRight } from 'lucide-react'
+import { db } from '@/db/dexie'
+import type { WorkoutDaySession } from '@/db/dexie'
+import { belongsToProfile } from '@/lib/workoutSession'
+import { useProfileStore } from '@/store/useProfileStore'
 import { useBlockStore } from '@/store/useBlockStore'
 import { useIntakeStore } from '@/store/useIntakeStore'
 import { answeredCount } from '@/lib/intake'
@@ -18,16 +23,36 @@ import { ProgramMatchCard } from '@/components/modules/intake/ProgramMatchCard'
  * opening a screen built to report the past, scrolling past the analysis to
  * reach the instruction.
  *
- * Nothing here is derived from history except the training maxes the block was
- * seeded with. That is the dividing line, and the reason the top-set history
- * stayed behind in Progress — it is a record of how the prescription went, not
- * part of the prescription.
+ * The prescription does read the log, for one thing only: how many times each
+ * lift has actually been trained, which is what moves it along the wave. That
+ * is not a report on how training went — it is the lifter's own position in
+ * the programme, and reading it from the calendar instead meant a week away
+ * from the gym silently advanced every lift. The top-set history stayed behind
+ * in Progress, because how a prescription *went* is still a different question
+ * from what it is.
  */
 export default function Plan() {
   const navigate = useNavigate()
   const block = useBlockStore(st => st.block)
   const endBlock = useBlockStore(st => st.end)
+  const countAnyway = useBlockStore(st => st.countAnyway)
   const answers = useIntakeStore(st => st.answers)
+  const activeId = useProfileStore(st => st.activeId)
+
+  // Only the block's own span is read: `liftProgress` discards anything older,
+  // and `date` is indexed, so the whole history never has to be deserialized to
+  // count four lifts' sessions. No block, no query — nothing would read it.
+  //
+  // Undefined on the first render, before Dexie answers. An empty log is the
+  // honest stand-in: every lift reads as being on its first session, which is
+  // what an empty log actually means.
+  const sessions = useLiveQuery<WorkoutDaySession[]>(
+    () => block
+      ? db.workoutDaySessions.where('date').aboveOrEqual(block.startedOn).toArray()
+      : Promise.resolve([]),
+    [block?.startedOn]
+  )
+  const mine = (sessions ?? []).filter(s => belongsToProfile(s, activeId))
 
   const answered = answeredCount(answers)
   const total = INTAKE_QUESTIONS.length
@@ -47,7 +72,13 @@ export default function Plan() {
       </div>
 
       {block ? (
-        <BlockCard block={block} todayISO={todayISO()} onEnd={endBlock} />
+        <BlockCard
+          block={block}
+          todayISO={todayISO()}
+          sessions={mine}
+          onCountAnyway={countAnyway}
+          onEnd={endBlock}
+        />
       ) : (
         // No block is a real state, not an empty one — the app trained fine
         // without a programme before and still does. So this says what a block

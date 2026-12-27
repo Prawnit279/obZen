@@ -12,16 +12,36 @@ import { programById, isTemplateReady } from '@/data/programs'
 import type { Program, ProgramTemplate } from '@/data/programs'
 import { cyclePosition } from '@/lib/programs'
 import { fiveThreeOneWave, bbbSet } from '@/lib/strengthTools'
+import { walkLift } from '@/lib/liftWave'
+import type { LiftStep } from '@/lib/liftWave'
 import type { WaveSet, WaveWeek, BBBPercent } from '@/lib/strengthTools'
 import { exerciseNameFor } from '@/data/obzen-program'
 import { realSets, loadedWeightKg, kgToLb } from '@/lib/progress'
+import type { TmVerdict } from '@/lib/amrap'
 import type { WorkoutDaySession } from '@/db/dexie'
 import type { ActiveBlock } from '@/store/useBlockStore'
 
 export interface LiftPrescription {
   exerciseId: string
   name: string
+  /** The training max this lift is working from now — see `currentTrainingMax`. */
   trainingMaxLb: number
+  /** Why it is that number: what the last completed cycle's top set said. */
+  tmVerdict: TmVerdict | null
+  tmReason: string | null
+  /**
+   * The newest session that fell short of its week, and so did not advance the
+   * lift. Null when the last thing logged counted.
+   *
+   * Carried so the card can say which session is holding the lift up and offer
+   * to take it anyway. A tracker that silently declines to move is worse than
+   * one that explains itself.
+   */
+  lastShort: LiftStep | null
+  /** Where this lift stands on its own count — see `liftProgress`. */
+  week: number
+  cycle: number
+  isDeload: boolean
   sets: WaveSet[]
 }
 
@@ -84,7 +104,8 @@ const BBB_DEFAULT_PERCENT: BBBPercent = 50
 
 export function weekPrescription(
   block: ActiveBlock,
-  todayISO: string
+  todayISO: string,
+  sessions: WorkoutDaySession[]
 ): WeekPrescription | null {
   const program = programById(block.programId)
   if (!program) return null
@@ -119,32 +140,56 @@ export function weekPrescription(
     }
   }
 
-  const waveWeek = waveWeekFor(position.week, program.deloadWeek)
-
   const lifts: LiftPrescription[] = Object.entries(block.trainingMaxLb)
     // A lift with no training max is left out rather than given a guessed one.
     .filter(([, tm]) => tm > 0)
-    .map(([exerciseId, tm]) => ({
-      exerciseId,
-      name: exerciseNameFor(exerciseId),
-      trainingMaxLb: tm,
-      sets: fiveThreeOneWave(tm, waveWeek),
-    }))
+    .map(([exerciseId, baseTm]) => {
+      const at = walkLift({
+        program,
+        startedOn: block.startedOn,
+        baseTmLb: baseTm,
+        exerciseId,
+        sessions,
+        accepted: block.countedAnyway ?? [],
+      })
+      // Only a short session newer than the last one that counted is actually
+      // holding the lift up; older ones have been walked past.
+      const blocking = at.steps.filter(x => !x.counted)
+      const last = blocking[blocking.length - 1]
+      const lastCounted = [...at.steps].reverse().find(x => x.counted)
+      return {
+        exerciseId,
+        name: exerciseNameFor(exerciseId),
+        trainingMaxLb: at.trainingMaxLb,
+        tmVerdict: at.tmVerdict,
+        tmReason: at.tmReason,
+        week: at.week,
+        cycle: at.cycle,
+        isDeload: at.isDeload,
+        lastShort: last && (!lastCounted || last.date > lastCounted.date) ? last : null,
+        // A deload is owed before this week, so that is what it asks for. Skip
+        // it and the next session that makes the weight becomes this week.
+        sets: fiveThreeOneWave(
+          at.trainingMaxLb,
+          at.isDeload ? 'deload' : waveWeekFor(at.week, program.deloadWeek)
+        ),
+      }
+    })
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  // Boring But Big adds five sets of ten; the deload week does not carry it.
-  const supplemental = program.id === 'bbb' && !position.isDeload
-    ? lifts.map(l => {
-        const bbb = bbbSet(l.trainingMaxLb, BBB_DEFAULT_PERCENT)
-        return {
-          label: l.name,
-          percentOfTm: bbb.pct,
-          sets: bbb.sets,
-          reps: bbb.reps,
-          weightLb: bbb.weight,
-        }
-      })
-    : null
+  // Boring But Big adds five sets of ten. A lift on its own deload does not
+  // carry it, so this follows each lift rather than the block's calendar week.
+  const wantsSupplemental = program.id === 'bbb' ? lifts.filter(l => !l.isDeload) : []
+  const supplemental = wantsSupplemental.length === 0 ? null : wantsSupplemental.map(l => {
+    const bbb = bbbSet(l.trainingMaxLb, BBB_DEFAULT_PERCENT)
+    return {
+      label: l.name,
+      percentOfTm: bbb.pct,
+      sets: bbb.sets,
+      reps: bbb.reps,
+      weightLb: bbb.weight,
+    }
+  })
 
   return { ...where, status: 'ready', lifts, supplemental }
 }
@@ -211,6 +256,13 @@ export interface AmrapAttempt {
  * Deload weeks are absent because the deload prescribes no AMRAP, and so is a
  * lift the block carries no training max for — without one there is no wave and
  * so no target to have hit or missed.
+ *
+ * The week each attempt is filed under, and the weight it is measured against,
+ * come from `walkLift` rather than from the calendar and the block's starting
+ * number. They have to: once a lift advances on its own log, the week it was
+ * on when a set was lifted is a fact about that lift's history, and the
+ * training max in force then is not today's. Reading them any other way let
+ * this card and the Plan card describe the same session differently.
  */
 export function amrapHistory(
   block: ActiveBlock,
@@ -220,49 +272,52 @@ export function amrapHistory(
   const program = programById(block.programId)
   if (!program || !WAVE_PROGRAMS.has(program.id)) return []
 
-  const tm = block.trainingMaxLb[exerciseId]
-  if (!(tm > 0)) return []
+  const baseTm = block.trainingMaxLb[exerciseId]
+  if (!(baseTm > 0)) return []
+
+  // The walk already decided which week each flagged day belonged to and what
+  // it was asked for. Only flagged days appear in it, which is also what keeps
+  // the deload out — read off the walk rather than asserted a second time.
+  const walked = walkLift({
+    program,
+    startedOn: block.startedOn,
+    baseTmLb: baseTm,
+    exerciseId,
+    sessions,
+    accepted: block.countedAnyway ?? [],
+  })
+  const stepFor = new Map(walked.steps.map(st => [st.date, st]))
 
   const attempts: AmrapAttempt[] = []
 
   for (const s of sessions) {
-    const position = cyclePosition(program, block.startedOn, s.date)
-    if (!position) continue
+    const step = stepFor.get(s.date)
+    if (!step) continue
 
     const ex = s.exercises.find(e => e.exerciseId === exerciseId)
     if (!ex) continue
     // Only sets the lifter flagged as AMRAP, which is the same rule
     // `lib/amrap.ts` applies and for the same reason: five reps at the
     // prescribed weight is either "did the five it asked for" or "got five and
-    // no more", and nothing in an unflagged set tells the two apart. Since the
-    // whole card is reps against target, reading one as the other would invent
-    // the finding rather than report it.
+    // no more", and nothing in an unflagged set tells the two apart.
     const sets = realSets(ex).filter(set => set.isAmrap === true)
     if (sets.length === 0) continue
 
-    const waveWeek = waveWeekFor(position.week, program.deloadWeek)
-    const prescribed = fiveThreeOneWave(tm, waveWeek).find(w => w.isAmrap)
-    // This is also what drops the deload, and deliberately the only thing that
-    // does: the deload is skipped because its week prescribes no AMRAP set, a
-    // fact read off the wave rather than asserted a second time here. A guard
-    // on `isDeload` alongside this one passed every test with either half
-    // removed, which is the signature of a duplicated rule.
-    if (!prescribed) continue
-
     const top = sets.reduce((best, set) =>
       loadedWeightKg(exerciseId, set) > loadedWeightKg(exerciseId, best) ? set : best)
+    const targetReps = Number(step.askedReps.replace('+', ''))
 
     attempts.push({
       date: s.date,
       exerciseId,
       name: exerciseNameFor(exerciseId),
-      week: position.week,
-      cycle: position.cycle,
-      targetReps: Number(prescribed.reps.replace('+', '')),
+      week: step.week,
+      cycle: step.cycle,
+      targetReps,
       reps: top.reps,
-      repsVsTarget: top.reps - Number(prescribed.reps.replace('+', '')),
+      repsVsTarget: top.reps - targetReps,
       weightLb: kgToLb(loadedWeightKg(exerciseId, top)),
-      prescribedWeightLb: prescribed.weight,
+      prescribedWeightLb: step.askedLb,
     })
   }
 

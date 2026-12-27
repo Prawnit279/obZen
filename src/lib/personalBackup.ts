@@ -275,11 +275,25 @@ function validateBlock(raw: unknown): ActiveBlock | null {
       throw new Error(`"personal.block.trainingMaxLb.${id}" must be a positive number.`)
     }
   }
+  if (raw.countedAnyway !== undefined && !Array.isArray(raw.countedAnyway)) {
+    throw new Error('"personal.block.countedAnyway" must be an array when present.')
+  }
+  const accepted = (raw.countedAnyway ?? []).map((a: unknown, i: number) => {
+    if (!isPlainObject(a) || typeof a.exerciseId !== 'string' || typeof a.date !== 'string'
+      || !isCalendarDate(a.date)) {
+      throw new Error(`"personal.block.countedAnyway[${i}]" needs an exerciseId and a YYYY-MM-DD date.`)
+    }
+    return { exerciseId: a.exerciseId, date: a.date }
+  })
+
   return {
     programId: raw.programId,
     templateId: typeof raw.templateId === 'string' ? raw.templateId : null,
     startedOn: raw.startedOn,
     trainingMaxLb: raw.trainingMaxLb as Record<string, number>,
+    // Left off entirely when there are none, so a block that never needed one
+    // round-trips byte-identical rather than growing an empty array.
+    ...(accepted.length > 0 ? { countedAnyway: accepted } : {}),
   }
 }
 

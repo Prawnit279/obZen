@@ -8,10 +8,13 @@
  */
 import { describe, it, expect } from 'vitest'
 import { weekPrescription, blockProgress, amrapHistory } from '@/lib/block'
+import { walkLift } from '@/lib/liftWave'
 import type { WeekPrescription } from '@/lib/block'
 import type { ActiveBlock } from '@/store/useBlockStore'
+import type { WorkoutDaySession } from '@/db/dexie'
 import { fiveThreeOneWave, bbbSet } from '@/lib/strengthTools'
 import { programById } from '@/data/programs'
+import { exerciseNameFor } from '@/data/obzen-program'
 
 const START = '2026-09-07'          // a Monday
 const wk = (n: number) => {
@@ -28,6 +31,69 @@ function block(over: Partial<ActiveBlock> = {}): ActiveBlock {
     ...over,
   }
 }
+
+/**
+ * One logged day for a lift. The last set carries the AMRAP flag, as the
+ * logger's toggle sets it, unless `flagTop` says otherwise.
+ */
+function session(
+  date: string,
+  exerciseId: string,
+  sets: [number, number][],
+  flagTop = true
+): WorkoutDaySession {
+  return {
+    date,
+    dayLabel: 'Day 1' as const,
+    profileId: 'pronit',
+    order: [exerciseId],
+    exercises: [{
+      exerciseId,
+      status: 'complete' as const,
+      sets: sets.map(([weight, reps], i) => ({
+        setNumber: i + 1, weight, reps,
+        unit: 'lbs' as const, timestamp: `${date}T10:0${i}:00.000Z`,
+        isAmrap: flagTop && i === sets.length - 1,
+      })),
+    }],
+  }
+}
+
+/** The training maxes `block()` starts every lift from. */
+const BASE_TM: Record<string, number> = { 'barbell-squat': 315, 'bench-press': 225 }
+
+/** Every barbell lift here is loaded on a 45 lb bar. */
+const BAR_LB = 45
+
+/**
+ * A working session that makes the weight week `n` asks for.
+ *
+ * The tracker only advances a lift on a session that met the prescription, so
+ * a fixture lifting the same weight every week would stall on week two — which
+ * is the behaviour under test, not a convenience to design around.
+ */
+function onPlan(n: 1 | 2 | 3, date: string, exerciseId: string): WorkoutDaySession {
+  const wave = fiveThreeOneWave(BASE_TM[exerciseId] ?? 315, n)
+  const top = wave[wave.length - 1]
+  return session(date, exerciseId, [
+    [100, 5], [120, 5], [top.weight - BAR_LB, Number(top.reps.replace('+', '')) + 2],
+  ])
+}
+
+/**
+ * A trained day that is not a working one — real sets, nothing flagged. A
+ * deload and a pile of accessory work both look like this, which is the point.
+ */
+const unflagged = (date: string, exerciseId: string) =>
+  session(date, exerciseId, [[115, 5], [135, 5], [160, 5]], false)
+
+/** `n` consecutive on-prescription sessions for a lift, one a week from the start. */
+const after = (n: number, ...exerciseIds: string[]) =>
+  exerciseIds.flatMap(id =>
+    Array.from({ length: n }, (_, i) => onPlan(((i % 3) + 1) as 1 | 2 | 3, wk(i + 1), id)))
+
+/** No training logged at all, which puts every lift on its first session. */
+const NOTHING: WorkoutDaySession[] = []
 
 /**
  * Narrows to a week that actually prescribes.
@@ -51,22 +117,22 @@ function unavailable(p: WeekPrescription | null) {
 
 describe('the week it reports', () => {
   it('counts weeks and cycles from the start', () => {
-    expect(weekPrescription(block(), wk(1))).toMatchObject({ week: 1, cycle: 1 })
-    expect(weekPrescription(block(), wk(3))).toMatchObject({ week: 3, cycle: 1 })
-    expect(weekPrescription(block(), wk(5))).toMatchObject({ week: 1, cycle: 2 })
+    expect(weekPrescription(block(), wk(1), NOTHING)).toMatchObject({ week: 1, cycle: 1 })
+    expect(weekPrescription(block(), wk(3), NOTHING)).toMatchObject({ week: 3, cycle: 1 })
+    expect(weekPrescription(block(), wk(5), NOTHING)).toMatchObject({ week: 1, cycle: 2 })
   })
 
   it('marks the deload week', () => {
-    expect(weekPrescription(block(), wk(4))?.isDeload).toBe(true)
-    expect(weekPrescription(block(), wk(3))?.isDeload).toBe(false)
+    expect(weekPrescription(block(), wk(4), NOTHING)?.isDeload).toBe(true)
+    expect(weekPrescription(block(), wk(3), NOTHING)?.isDeload).toBe(false)
   })
 
   it('reports nothing before the block began', () => {
-    expect(weekPrescription(block(), '2026-09-01')).toBeNull()
+    expect(weekPrescription(block(), '2026-09-01', NOTHING)).toBeNull()
   })
 
   it('reports nothing for a programme this build does not have', () => {
-    expect(weekPrescription(block({ programId: 'gone' }), wk(1))).toBeNull()
+    expect(weekPrescription(block({ programId: 'gone' }), wk(1), NOTHING)).toBeNull()
   })
 })
 
@@ -74,7 +140,7 @@ describe('the week it reports', () => {
 
 describe('what it prescribes', () => {
   it('gives each lift the wave for that week, off its own training max', () => {
-    const p = ready(weekPrescription(block(), wk(1)))
+    const p = ready(weekPrescription(block(), wk(1), NOTHING))
     const squat = p.lifts.find(l => l.exerciseId === 'barbell-squat')!
     // Deferred to strengthTools rather than restated — if the wave changes
     // there, this follows rather than disagreeing.
@@ -82,28 +148,55 @@ describe('what it prescribes', () => {
     expect(squat.trainingMaxLb).toBe(315)
   })
 
-  it('changes the wave as the weeks pass', () => {
-    const week1 = ready(weekPrescription(block(), wk(1))).lifts[0].sets
-    const week3 = ready(weekPrescription(block(), wk(3))).lifts[0].sets
-    expect(week1).not.toEqual(week3)
-    expect(week3[week3.length - 1].reps).toMatch(/1\+?/)
+  it('changes the wave as sessions are logged, not as the calendar turns', () => {
+    const squatOf = (p: ReturnType<typeof ready>) => p.lifts.find(l => l.exerciseId === 'barbell-squat')!.sets
+    // Same day either side. Only the log differs.
+    const first = squatOf(ready(weekPrescription(block(), wk(9), NOTHING)))
+    const third = squatOf(ready(weekPrescription(block(), wk(9), after(2, 'barbell-squat'))))
+    expect(first).toEqual(fiveThreeOneWave(315, 1))
+    expect(third).toEqual(fiveThreeOneWave(315, 3))
+    expect(third[third.length - 1].reps).toMatch(/1\+?/)
   })
 
-  it('drops to the deload wave in week four', () => {
-    const p = ready(weekPrescription(block(), wk(4)))
-    expect(p.lifts[0].sets).toEqual(fiveThreeOneWave(315, 'deload'))
-    expect(p.lifts[0].sets.every(s => !s.isAmrap)).toBe(true)
+  it('asks for the deload once the three working weeks are done', () => {
+    const p = ready(weekPrescription(block(), wk(1), after(3, 'barbell-squat')))
+    const squat = p.lifts.find(l => l.exerciseId === 'barbell-squat')!
+    expect(squat.isDeload).toBe(true)
+    // Off whatever training max the cycle earned, not the one it started on.
+    expect(squat.sets).toEqual(fiveThreeOneWave(squat.trainingMaxLb, 'deload'))
+    expect(squat.sets.every(s => !s.isAmrap)).toBe(true)
+  })
+
+  it('holds a lift that was never logged while another moves on', () => {
+    const p = ready(weekPrescription(block(), wk(9), after(2, 'barbell-squat')))
+    expect(p.lifts.find(l => l.exerciseId === 'barbell-squat')!.week).toBe(3)
+    expect(p.lifts.find(l => l.exerciseId === 'bench-press')!.week).toBe(1)
+  })
+
+  it('works the next cycle off whatever the top sets earned', () => {
+    // Three working sessions and a deload: cycle two, week one, and a training
+    // max that came from the AMRAP rather than from a fixed step.
+    const done = [...after(3, 'barbell-squat'), unflagged(wk(4), 'barbell-squat')]
+    const p = ready(weekPrescription(block(), wk(1), done))
+    const squat = p.lifts.find(l => l.exerciseId === 'barbell-squat')!
+    expect(squat).toMatchObject({ cycle: 2, week: 1, isDeload: false })
+    const earned = walkLift({
+      program: programById('five-three-one')!, startedOn: START,
+      baseTmLb: 315, exerciseId: 'barbell-squat', sessions: done, accepted: [],
+    })
+    expect(squat.trainingMaxLb).toBe(earned.trainingMaxLb)
+    expect(squat.sets).toEqual(fiveThreeOneWave(earned.trainingMaxLb, 1))
   })
 
   it('leaves out a lift with no training max rather than guessing one', () => {
-    const p = ready(weekPrescription(block({ trainingMaxLb: { 'barbell-squat': 315, deadlift: 0 } }), wk(1)))
+    const p = ready(weekPrescription(block({ trainingMaxLb: { 'barbell-squat': 315, deadlift: 0 } }), wk(1), NOTHING))
     expect(p.lifts.map(l => l.exerciseId)).toEqual(['barbell-squat'])
   })
 
   it('prescribes nothing at all when no training max is set', () => {
     // The block is fine; it just has no maxes — so this is a `ready` week with
     // an empty list, not an unavailable one. The union keeps those apart.
-    const p = ready(weekPrescription(block({ trainingMaxLb: {} }), wk(1)))
+    const p = ready(weekPrescription(block({ trainingMaxLb: {} }), wk(1), NOTHING))
     expect(p.lifts).toEqual([])
   })
 })
@@ -112,19 +205,27 @@ describe('what it prescribes', () => {
 
 describe('supplemental volume', () => {
   it('is absent on the programme that carries none', () => {
-    expect(ready(weekPrescription(block(), wk(1))).supplemental).toBeNull()
+    expect(ready(weekPrescription(block(), wk(1), NOTHING)).supplemental).toBeNull()
   })
 
   it('is five sets of ten on the one that does', () => {
-    const p = ready(weekPrescription(block({ programId: 'bbb' }), wk(1)))
+    const p = ready(weekPrescription(block({ programId: 'bbb' }), wk(1), NOTHING))
     expect(p.supplemental).toHaveLength(2)
     const squat = p.supplemental!.find(s => /squat/i.test(s.label))!
     expect(squat).toMatchObject({ sets: 5, reps: 10, weightLb: bbbSet(315, 50).weight })
   })
 
-  it('is dropped in the deload week', () => {
+  it('is dropped for a lift on its deload', () => {
     // A deload carrying five sets of ten is not a deload.
-    expect(ready(weekPrescription(block({ programId: 'bbb' }), wk(4))).supplemental).toBeNull()
+    const bbb = block({ programId: 'bbb' })
+    const p = ready(weekPrescription(bbb, wk(1), after(3, 'barbell-squat', 'bench-press')))
+    expect(p.supplemental).toBeNull()
+  })
+
+  it('keeps it for the lift still mid-cycle when another is deloading', () => {
+    const bbb = block({ programId: 'bbb' })
+    const p = ready(weekPrescription(bbb, wk(1), after(3, 'barbell-squat')))
+    expect(p.supplemental!.map(x => x.label)).toEqual([exerciseNameFor('bench-press')])
   })
 })
 
@@ -132,7 +233,7 @@ describe('supplemental volume', () => {
 
 describe('a programme whose numbers were never supplied', () => {
   it('says what it is waiting for, not merely that it cannot', () => {
-    const p = unavailable(weekPrescription(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(1)))
+    const p = unavailable(weekPrescription(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(1), NOTHING))
     // No `lifts` to assert empty any more — the type does not carry them on
     // this branch at all, which is the point of the union.
     //
@@ -145,7 +246,7 @@ describe('a programme whose numbers were never supplied', () => {
 
   it('still reports where in the cycle you are', () => {
     // The block is real even when the prescription is not.
-    const p = weekPrescription(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(2))!
+    const p = weekPrescription(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(2), NOTHING)!
     expect(p.week).toBe(2)
     expect(p.template?.name).toBe('Operator')
   })
@@ -171,26 +272,6 @@ describe('blockProgress', () => {
 // ── Top sets against what was asked for ──────────────────────────────────────
 
 describe('amrapHistory', () => {
-  /** A session holding one lift's sets, weights in pounds as they are logged. */
-  function session(date: string, exerciseId: string, sets: [number, number][]) {
-    return {
-      date,
-      dayLabel: 'Day 1' as const,
-      profileId: 'pronit',
-      order: [exerciseId],
-      exercises: [{
-        exerciseId,
-        status: 'complete' as const,
-        // The last set carries the AMRAP flag, as the logger's toggle sets it.
-        sets: sets.map(([weight, reps], i) => ({
-          setNumber: i + 1, weight, reps,
-          unit: 'lbs' as const, timestamp: `${date}T10:0${i}:00.000Z`,
-          isAmrap: i === sets.length - 1,
-        })),
-      }],
-    }
-  }
-
   /** Week one off a 315 training max: 205, 235, 270 — the last one an AMRAP. */
   const weekOne = (date: string, topReps: number) =>
     session(date, 'barbell-squat', [[160, 5], [190, 5], [225, topReps]])
@@ -243,21 +324,31 @@ describe('amrapHistory', () => {
   })
 
   it('compares the reps against the week, not against a fixed number', () => {
-    // Five-plus in week one, three-plus in week two, one-plus in week three.
-    const history = amrapHistory(block(), [
-      weekOne(wk(1), 7), weekOne(wk(2), 5), weekOne(wk(3), 3),
-    ], 'barbell-squat')
+    // Each week's own weight, so the lift actually walks week one to week three.
+    const history = amrapHistory(block(), after(3, 'barbell-squat'), 'barbell-squat')
     expect(history.map(a => a.targetReps)).toEqual([5, 3, 1])
+    // `onPlan` takes two more reps than the week asks for.
     expect(history.map(a => a.repsVsTarget)).toEqual([2, 2, 2])
   })
 
   it('takes the rep target from the wave rather than restating it', () => {
     // The same source the prescription uses, so the two cannot disagree.
+    const history = amrapHistory(block(), after(3, 'barbell-squat'), 'barbell-squat')
     for (const week of [1, 2, 3] as const) {
-      const amrap = fiveThreeOneWave(315, week).find(s => s.isAmrap)!
-      const [attempt] = amrapHistory(block(), [weekOne(wk(week), 4)], 'barbell-squat')
-      expect(attempt.targetReps).toBe(Number(amrap.reps.replace('+', '')))
+      const amrap = fiveThreeOneWave(315, week).find(x => x.isAmrap)!
+      expect(history[week - 1].targetReps).toBe(Number(amrap.reps.replace('+', '')))
     }
+  })
+
+  it('files a session that fell short under the week it was still on', () => {
+    // Week one made, week two missed: the second attempt is week two's, and
+    // the lift has not moved past it.
+    const history = amrapHistory(block(), [
+      ...after(1, 'barbell-squat'), weekOne(wk(2), 5),
+    ], 'barbell-squat')
+    expect(history.map(a => a.week)).toEqual([1, 2])
+    expect(history[1].prescribedWeightLb).toBe(
+      fiveThreeOneWave(315, 2).find(x => x.isAmrap)!.weight)
   })
 
   it('reports coming up short as a negative', () => {
@@ -265,8 +356,8 @@ describe('amrapHistory', () => {
     expect(attempt.repsVsTarget).toBe(-2)
   })
 
-  it('skips the deload week, which has no top set to beat', () => {
-    expect(amrapHistory(block(), [weekOne(wk(4), 5)], 'barbell-squat')).toEqual([])
+  it('skips a day with no flagged top set, which is what a deload is', () => {
+    expect(amrapHistory(block(), [unflagged(wk(4), 'barbell-squat')], 'barbell-squat')).toEqual([])
   })
 
   it('ignores anything logged before the block began', () => {

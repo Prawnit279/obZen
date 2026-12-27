@@ -141,9 +141,17 @@ describe('a history longer than the card shows', () => {
    * Twelve weeks of flagged top sets, reps climbing so the ends are
    * distinguishable at a glance.
    *
-   * Twelve, not eight: every fourth week is a deload and carries no AMRAP, so
-   * eight weeks yields exactly six attempts — precisely `SHOWN`, and nothing
-   * would truncate. Twelve gives nine.
+   * Twelve, not eight: `SHOWN` is six, so anything up to six truncates
+   * nothing and the test would pass on a card that never truncated at all.
+   *
+   * All twelve are attempts. They used to be nine, because a deload was the
+   * fourth week of the calendar and carried no top set — but the deload is no
+   * longer a calendar position, and every one of these days carries a flagged
+   * set. They also all read as week two bar the first: the fixture lifts 270
+   * every week, which makes week one's ask and then falls short of week two's
+   * 285 forever, so the lift stalls there. That is the tracker working, and it
+   * is why the history has to file an attempt under the week the lift was
+   * actually standing in rather than under the date.
    */
   const eight = Array.from({ length: 12 }, (_, i) => squatDay(wk(i + 1), 3 + i))
 
@@ -159,7 +167,9 @@ describe('a history longer than the card shows', () => {
 
   it('says how many it left out, and still counts them in the tally', () => {
     render(<AmrapHistoryCard block={block} sessions={eight} />)
-    expect(screen.getByText(/3 earlier sets counted in the tally above/)).toBeInTheDocument()
-    expect(screen.getByText(/of 9 on target/)).toBeInTheDocument()
+    expect(screen.getByText(/6 earlier sets counted in the tally above/)).toBeInTheDocument()
+    // Eleven of the twelve beat their target; only the first, judged against
+    // week one's five, came up short.
+    expect(screen.getByText(/of 12 on target/)).toBeInTheDocument()
   })
 })
