@@ -1,0 +1,35 @@
+{
+  "name": "plan-531",
+  "takenOn": "2026-12-27",
+  "commit": "6c7407f6",
+  "note": "Baseline for the log-driven 5/3/1 progression. Page figures come from the dev server, not a production build, so they are a regression tripwire rather than a Core Web Vitals result — the JS arrives as unbundled modules, which is what the 185 requests are. Measure with the Browser pane visible: a hidden pane runs the page in the background and defers paint, which reported a 5080ms FCP for this same page.",
+  "page": {
+    "url": "/plan",
+    "viewport": "375x812",
+    "ttfbMs": 14.2,
+    "fcpMs": 696,
+    "lcpMs": 696,
+    "cls": 0,
+    "domInteractiveMs": 59,
+    "requests": 185
+  },
+  "seed": {
+    "note": "The page is empty without a block, so the figures need one. Weights are each week's own prescription off the 315 lb training max, which the walk requires for a session to count.",
+    "block": { "programId": "five-three-one", "startedOn": "2026-10-26",
+               "trainingMaxLb": { "barbell-squat": 315, "bench-press": 225, "deadlift": 405 } },
+    "sessions": [
+      { "date": "2026-10-26", "exerciseId": "barbell-squat", "loadedLb": 270, "reps": 7, "isAmrap": true },
+      { "date": "2026-11-02", "exerciseId": "barbell-squat", "loadedLb": 285, "reps": 5, "isAmrap": true },
+      { "date": "2026-11-09", "exerciseId": "barbell-squat", "loadedLb": 300, "reps": 3, "isAmrap": true }
+    ]
+  },
+  "build": {
+    "productionBuildSec": 5.51,
+    "precacheKiB": 852.37,
+    "precacheEntries": 7,
+    "testSuiteSec": 31.4,
+    "tests": 1109,
+    "testFiles": 56
+  },
+  "targets": { "lcpMs": 2500, "cls": 0.1, "fcpMs": 1500 }
+}
