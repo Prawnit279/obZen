@@ -36,9 +36,18 @@ describe('onTrainedDate', () => {
     expect(onTrainedDate(row()).date).toBe('2026-06-09')
   })
 
+  it('goes by the first set when it was never marked finished', () => {
+    const s = row({ completedAt: undefined })
+    expect(onTrainedDate(s).date).toBe('2026-06-09')
+    // A set corrected days later does not say when the session was.
+    const later = { ...s.exercises[0].sets[0], setNumber: 2, timestamp: '2026-06-11T14:00:00.000Z' }
+    expect(onTrainedDate({ ...s, exercises: [{ ...s.exercises[0], sets: [later, ...s.exercises[0].sets] }] }).date)
+      .toBe('2026-06-09')
+  })
+
   it.each([
+    ['one with no times on it', { completedAt: undefined, exercises: [] }],
     ['one finished in the afternoon', { completedAt: '2026-06-10T19:00:00.000Z' }],
-    ['one never marked finished', { completedAt: undefined }],
     ['one logged for a day in the past', { date: '2026-06-02' }],
     ['one after the last reviewed', { date: '2026-12-22', completedAt: '2026-12-22T02:00:00.000Z' }],
   ])('leaves %s alone', (_, over) => {
@@ -76,6 +85,13 @@ describe('restoring a backup made before the move', () => {
   it('files it correctly on a new phone', async () => {
     await importAllDataFromJSON(backupOf([row()]))
     expect(await dates()).toEqual(['2026-06-09'])
+  })
+
+  it('keeps it when neither was marked finished and they are different sessions', async () => {
+    const at = (timestamp: string) => [{ ...row().exercises[0], sets: [{ ...row().exercises[0].sets[0], timestamp }] }]
+    await db.workoutDaySessions.add(row({ date: '2026-06-09', completedAt: undefined, exercises: at('2026-06-09T16:00:00.000Z') }))
+    await importAllDataFromJSON(backupOf([row({ completedAt: undefined })]))
+    expect(await dates()).toEqual(['2026-06-09', '2026-06-10'])
   })
 
   it('keeps it when a different session already holds that day', async () => {

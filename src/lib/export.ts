@@ -20,9 +20,10 @@ import { type Table } from 'dexie'
 import { db } from '@/db/dexie'
 import { isRealSet } from '@/lib/progress'
 import { exerciseNameFor } from '@/data/obzen-program'
-import type { WorkoutDaySession } from '@/db/dexie'
+import type { MetaEntry, WorkoutDaySession } from '@/db/dexie'
 import { sessionProfile, sessionHasActivity } from '@/lib/workoutSession'
-import { onTrainedDate } from '@/lib/lateDates'
+import { loggedAt, onTrainedDate } from '@/lib/lateDates'
+import { isRemovableDay } from '@/lib/emptyDays'
 import { collectPersonal, validatePersonal, restorePersonal } from '@/lib/personalBackup'
 import { PROFILE_ID } from '@/config/profiles'
 
@@ -391,10 +392,12 @@ export async function importAllDataFromJSON(file: File): Promise<ImportResult> {
     // late. Corrected here, they match the ones already moved on this device
     // instead of landing beside them — unless that day holds a different
     // session, which matching would drop.
-    const incoming = (rows as WorkoutDaySession[]).map(adopt).map(s => {
+    // Days nothing was ever entered on were cleared out here, so an older file
+    // does not bring them back.
+    const incoming = (rows as WorkoutDaySession[]).map(adopt).filter(s => !isRemovableDay(s)).map(s => {
       const moved = onTrainedDate(s)
       const there = localByKey.get(keyOf(moved))
-      return there && there.completedAt !== s.completedAt ? s : moved
+      return there && loggedAt(there) !== loggedAt(s) ? s : moved
     })
 
     for (const row of incoming) {
@@ -410,6 +413,18 @@ export async function importAllDataFromJSON(file: File): Promise<ImportResult> {
         total++
       }
       // Otherwise the local session already has logged work: leave it alone.
+    }
+  }
+
+  /**
+   * `meta` is matched by `key`, which is unique: the same key under another
+   * device's id would fail the whole restore, and another key under a local id
+   * would overwrite that row. What this device already has stays.
+   */
+  async function mergeMeta(rows: unknown[] | undefined): Promise<void> {
+    for (const { id: _ignored, ...entry } of (rows ?? []) as MetaEntry[]) {
+      if (await db.meta.where('key').equals(entry.key).count() === 0) await db.meta.add(entry)
+      total++
     }
   }
 
@@ -459,7 +474,7 @@ export async function importAllDataFromJSON(file: File): Promise<ImportResult> {
     await put(db.progressPhotos,     data.app?.progressPhotos)
     await put(db.ayurvedaLogs,       data.ayurveda?.logs)
     await put(db.vedicLogs,          data.vedic?.logs)
-    await put(db.meta,               data.app?.meta)
+    await mergeMeta(data.app?.meta)
     // drumPDFs and cachedImages intentionally skipped — see JSDoc above
   })
 

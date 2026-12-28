@@ -8,7 +8,7 @@ import { localISO } from '@/lib/utils'
  *
  * Until 2026-12-28 `todayISO` returned the UTC date, so a session finished in
  * the evening was stored under tomorrow. The row still says so: its `date` is
- * the UTC day of `completedAt`, and the local day is the one before.
+ * the UTC day it was logged at, and the local day is the one before.
  *
  * Found by that mark rather than by a list, since a list would publish someone's
  * training dates. The mark alone reaches further than what was agreed, so it
@@ -16,11 +16,21 @@ import { localISO } from '@/lib/utils'
  */
 const LAST_REVIEWED = '2026-12-17'
 
+/**
+ * When the session was logged: finished, or its earliest set if it never was.
+ * The earliest because a set corrected days later carries the later time.
+ */
+export function loggedAt(s: WorkoutDaySession): string | undefined {
+  return s.completedAt
+    ?? s.exercises.flatMap(e => e.sets.map(x => x.timestamp)).filter(Boolean).sort()[0]
+}
+
 /** The session under the day it was trained on; the same object if it already is. */
 export function onTrainedDate(s: WorkoutDaySession): WorkoutDaySession {
-  if (s.date > LAST_REVIEWED || !s.completedAt?.startsWith(s.date)) return s
-  const finished = localISO(new Date(s.completedAt))
-  return finished < s.date ? { ...s, date: finished } : s
+  const at = loggedAt(s)
+  if (s.date > LAST_REVIEWED || !at?.startsWith(s.date)) return s
+  const trained = localISO(new Date(at))
+  return trained < s.date ? { ...s, date: trained } : s
 }
 
 /**

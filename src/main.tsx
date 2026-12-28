@@ -8,6 +8,7 @@ import { applyStoredTheme } from './store/useThemeStore'
 import { requestPersistentStorage } from './lib/storage'
 import { watchForUpdates } from './lib/appUpdate'
 import { moveLateSessions } from './lib/lateDates'
+import { removeEmptyDays } from './lib/emptyDays'
 
 // Apply saved theme before first paint — prevents flash
 applyStoredTheme()
@@ -20,9 +21,11 @@ void requestPersistentStorage()
 // worker takes control on its own; nothing was reloading the page to match.
 watchForUpdates()
 
-// Put sessions the UTC date filed a day late back on their day. A failure costs
+// Put sessions the UTC date filed a day late back on their day, and clear out days
+// that were opened and never logged. A failure costs
 // nothing but the wait: it tries again next launch.
 moveLateSessions().catch(err => console.error('Late sessions not moved', err))
+removeEmptyDays().catch(err => console.error('Empty days not removed', err))
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element not found')
