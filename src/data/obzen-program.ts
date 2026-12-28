@@ -328,7 +328,15 @@ function buildLibrary(programs: Record<string, ProgramDay>[]): LibraryExercise[]
       }))
     }
   }
-  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
+  // Every swap can be undone: what offers a movement is offered back by it,
+  // after the alternatives the plan chose for it.
+  const entries = [...byName.values()]
+  return entries
+    .map(e => ({
+      ...e,
+      swaps: [...e.swaps, ...entries.filter(x => x.swaps.includes(e.name) && !e.swaps.includes(x.name)).map(x => x.name)],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** Pickable movements outside either program's day templates. */

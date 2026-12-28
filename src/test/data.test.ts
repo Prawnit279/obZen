@@ -193,6 +193,18 @@ describe('every swap target is a movement the catalog defines', () => {
     expect(EXERCISE_LIBRARY.filter(e => e.swaps.length === 0).map(e => e.name)).toEqual([])
   })
 
+  it('offers the way back from every swap, once', () => {
+    const swapsOf = new Map(EXERCISE_LIBRARY.map(e => [e.name, e.swaps]))
+    const oneWay = EXERCISE_LIBRARY.flatMap(e => e.swaps.filter(s => !swapsOf.get(s)!.includes(e.name)).map(s => `${e.name} > ${s}`))
+    expect(oneWay).toEqual([])
+    expect(EXERCISE_LIBRARY.filter(e => new Set(e.swaps).size !== e.swaps.length)).toEqual([])
+  })
+
+  it('puts the plan’s own alternatives first', () => {
+    expect(EXERCISE_LIBRARY.find(e => e.name === 'Barbell Squat')!.swaps.slice(0, 3))
+      .toEqual(['Front Squat', 'Zercher Squat', 'Hack Squat'])
+  })
+
   it('never offers a movement as its own alternative', () => {
     expect(EXERCISE_LIBRARY.filter(e => e.swaps.includes(e.name))).toEqual([])
   })

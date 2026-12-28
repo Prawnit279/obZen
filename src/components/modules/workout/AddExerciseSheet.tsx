@@ -1,12 +1,17 @@
 import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { Sheet } from '@/components/ui/Sheet'
 import { Search, Plus, ChevronDown } from 'lucide-react'
-import { getProgram, EXERCISE_LIBRARY, formatTarget, toExerciseId } from '@/data/obzen-program'
+import { getProgram, EXERCISE_LIBRARY, formatTarget, libraryFor, toExerciseId } from '@/data/obzen-program'
 import { groupByFamily } from '@/data/exercise-families'
 import { useProfileStore } from '@/store/useProfileStore'
 import type { MuscleGroup, LibraryExercise } from '@/data/obzen-program'
 import type { FamilyId } from '@/data/exercise-families'
+import { db } from '@/db/dexie'
 import type { ExerciseSessionState, DayLabel } from '@/db/dexie'
+import { matchExercise } from '@/lib/exerciseMatch'
+import type { KnownExercise } from '@/lib/exerciseMatch'
+import { belongsToProfile, loggedExercises } from '@/lib/workoutSession'
 import { cn } from '@/lib/utils'
 
 type Tab = 'other' | 'library' | 'custom'
@@ -23,10 +28,10 @@ interface Props {
 function makeExerciseState(
   name: string,
   addedFrom: ExerciseSessionState['addedFrom'],
-  opts?: { muscle?: string; target?: string }
+  opts?: { exerciseId?: string; muscle?: string; target?: string }
 ): ExerciseSessionState {
   return {
-    exerciseId: toExerciseId(name),
+    exerciseId: opts?.exerciseId ?? toExerciseId(name),
     name,
     muscle: opts?.muscle,
     target: opts?.target,
@@ -248,13 +253,35 @@ function LibraryTab({
 // Custom tab
 // ---------------------------------------------------------------------------
 
-function CustomTab({ onAdd }: { onAdd: (ex: ExerciseSessionState) => void }) {
+function CustomTab({
+  existingIds,
+  onAdd,
+}: { existingIds: string[]; onAdd: (ex: ExerciseSessionState) => void }) {
+  const activeId = useProfileStore(s => s.activeId)
   const [name, setName] = useState('')
   const [muscle, setMuscle] = useState<MuscleGroup>('legs')
 
+  // Movements added by hand before, so typing one again finds it.
+  const logged = useLiveQuery(async () => {
+    const sessions = await db.workoutDaySessions.toArray()
+    const known = sessions
+      .filter(s => belongsToProfile(s, activeId))
+      .flatMap(loggedExercises)
+      .flatMap((e): [string, KnownExercise][] => e.name && !libraryFor(e.exerciseId)
+        ? [[e.exerciseId, { exerciseId: e.exerciseId, name: e.name, muscle: e.muscle }]]
+        : [])
+    return [...new Map(known).values()]
+  }, [activeId])
+
+  const { match, suggestion } = matchExercise(name, logged ?? [])
+  const isOnDay = existingIds.includes(match?.exerciseId ?? toExerciseId(name.trim()))
+  const canAdd = name.trim() !== '' && !isOnDay
+
   const handleSubmit = () => {
-    if (!name.trim()) return
-    onAdd(makeExerciseState(name.trim(), 'custom', { muscle }))
+    if (!canAdd) return
+    onAdd(match
+      ? makeExerciseState(match.name, 'custom', { exerciseId: match.exerciseId, muscle: match.muscle ?? muscle })
+      : makeExerciseState(name.trim(), 'custom', { muscle }))
     setName('')
   }
 
@@ -272,9 +299,26 @@ function CustomTab({ onAdd }: { onAdd: (ex: ExerciseSessionState) => void }) {
           className="w-full rounded-[var(--r-control)] border px-3 py-2 text-[length:var(--text-md)] bg-transparent focus:outline-none"
           style={{ borderColor: 'var(--hairline)', color: 'var(--ink)' }}
         />
+        {/* A new spelling would start a second history, so say which one this
+            joins. A typo is only offered: it may well be a different lift. */}
+        <p role="status" className="text-[length:var(--text-sm)] mt-1.5" style={{ color: 'var(--ink-dim)' }}>
+          {isOnDay
+            ? `${match?.name ?? name.trim()} is already on this day.`
+            : match && `Same as ${match.name}, so it joins that history.`}
+        </p>
+        {suggestion && (
+          <button
+            onClick={() => setName(suggestion.name)}
+            className="text-[length:var(--text-sm)] py-1.5 underline"
+            style={{ color: 'var(--ink-2)' }}
+          >
+            Did you mean {suggestion.name}?
+          </button>
+        )}
       </div>
 
-      <div>
+      {/* A movement the app knows already has one. */}
+      {!match?.muscle && <div>
         <label className="text-[length:var(--text-2xs)] uppercase tracking-widest block mb-1" style={{ color: 'var(--ink-faint)' }}>
           Muscle Group
         </label>
@@ -294,11 +338,11 @@ function CustomTab({ onAdd }: { onAdd: (ex: ExerciseSessionState) => void }) {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       <button
         onClick={handleSubmit}
-        disabled={!name.trim()}
+        disabled={!canAdd}
         className="w-full py-2.5 rounded-[var(--r-control)] text-[length:var(--text-sm)] uppercase tracking-widest transition-opacity disabled:opacity-30"
         style={{ border: '1px solid var(--accent)', color: 'var(--ink)' }}
       >
@@ -353,7 +397,7 @@ export function AddExerciseSheet({ currentDay, existingIds, onAdd, onClose }: Pr
             <LibraryTab existingIds={existingIds} onAdd={handleAdd} />
           )}
           {tab === 'custom' && (
-            <CustomTab onAdd={handleAdd} />
+            <CustomTab existingIds={existingIds} onAdd={handleAdd} />
           )}
     </Sheet>
   )
