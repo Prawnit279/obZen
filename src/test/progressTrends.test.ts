@@ -6,7 +6,8 @@ import {
   STALL_WEEKS, TM_RESET_FRACTION, LAGGING_THRESHOLD, WEEK_COMPLETE_DAYS,
 } from '@/lib/progressTrends'
 import type { E1RMPoint } from '@/lib/progress'
-import { lbToKg } from '@/lib/progress'
+import { isoWeekKey, lbToKg } from '@/lib/progress'
+import { trainedDates } from '@/lib/trainingWeek'
 import { DEFAULT_BAR_LB } from '@/lib/barWeight'
 
 /** Deadlift is bar-loaded, so `set(100, 5)` is 100 in plates plus a bar. */
@@ -338,12 +339,12 @@ describe('adherence', () => {
   const TODAY = '2026-09-05' // a Saturday
   const on = (date: string) => session(date, 'deadlift', [set(100, 5)])
 
-  it('lays the window out oldest week first, Sunday to Saturday', () => {
+  it('lays the window out oldest week first, Monday to Sunday', () => {
     const a = adherence([], TODAY, 3)
     expect(a.weeks).toHaveLength(3)
     expect(a.weeks[0].days).toHaveLength(7)
-    expect(a.weeks[0].days[0].weekday).toBe(0)
-    expect(a.weeks[0].days[6].weekday).toBe(6)
+    expect(a.weeks[0].days[0].weekday).toBe(1)
+    expect(a.weeks[0].days[6].weekday).toBe(0)
     expect(a.weeks[0].startISO < a.weeks[2].startISO).toBe(true)
   })
 
@@ -351,6 +352,31 @@ describe('adherence', () => {
     const a = adherence([], TODAY, 2)
     const last = a.weeks[a.weeks.length - 1]
     expect(last.days.some(d => d.date === TODAY)).toBe(true)
+  })
+
+  it('puts a Sunday session in the week it closes, not the one after', () => {
+    const a = adherence([on('2026-08-30')], TODAY, 2)
+    expect(a.weeks.map(w => w.trained)).toEqual([1, 0])
+  })
+
+  it('keeps the week open through its Sunday, then judges it on Monday', () => {
+    const days = [on('2026-08-31'), on('2026-09-02')]
+    const sunday = adherence(days, '2026-09-06', 1)
+    expect(sunday.weeks[0].startISO).toBe('2026-08-31')
+    expect(sunday.weeks[0].state).toBe('in-progress')
+    expect(adherence(days, '2026-09-07', 2).weeks[0].state).toBe('incomplete')
+  })
+
+  it('counts every week as Home and Train do', () => {
+    // Every day for three weeks but one, so each boundary is crossed.
+    const logged = Array.from({ length: 20 }, (_, i) => {
+      const d = new Date('2026-08-16T12:00:00')
+      d.setDate(d.getDate() + i)
+      return on(d.toLocaleDateString('en-CA'))
+    })
+    for (const w of adherence(logged, TODAY, 4).weeks) {
+      expect(w.trained, w.startISO).toBe(trainedDates(logged, isoWeekKey(w.startISO)).length)
+    }
   })
 
   it('marks any day that was trained, whichever day it is', () => {
@@ -369,10 +395,10 @@ describe('adherence', () => {
   })
 
   it('leaves a day still to come as future', () => {
-    const a = adherence([], '2026-08-30', 1) // Sunday: the rest of the week is ahead
-    const monday = a.weeks[0].days.find(d => d.weekday === 1)!
-    expect(monday.date > '2026-08-30').toBe(true)
-    expect(monday.state).toBe('future')
+    const a = adherence([], '2026-08-31', 1) // Monday: the rest of the week is ahead
+    const tuesday = a.weeks[0].days.find(d => d.weekday === 2)!
+    expect(tuesday.date).toBe('2026-09-01')
+    expect(tuesday.state).toBe('future')
   })
 
   it('completes a finished week that reached the target', () => {
@@ -388,7 +414,7 @@ describe('adherence', () => {
   it('counts a week complete on any three days, not the scheduled ones', () => {
     // Tue, Sat, Sun — none of them the old Mon/Wed/Fri.
     const a = adherence(
-      [on('2026-08-25'), on('2026-08-29'), on('2026-08-23')],
+      [on('2026-08-25'), on('2026-08-29'), on('2026-08-30')],
       TODAY, 2,
     )
     expect(a.weeks[0].state).toBe('complete')
@@ -403,7 +429,7 @@ describe('adherence', () => {
   })
 
   it('leaves the week in progress alone until it ends', () => {
-    // Today is Saturday, so this week still has Saturday left to run.
+    // Today is Saturday, so this week still has today and Sunday to run.
     const a = adherence([on('2026-08-31')], TODAY, 2)
     const current = a.weeks[a.weeks.length - 1]
     expect(current.state).toBe('in-progress')

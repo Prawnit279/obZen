@@ -2,6 +2,7 @@ import type { WorkoutDaySession } from '@/db/dexie'
 import { trackingModeFor, exerciseNameFor } from '@/data/obzen-program'
 import { e1rmSeries, realSets, loadedWeightKg, bestE1RM } from '@/lib/progress'
 import type { E1RMPoint } from '@/lib/progress'
+import { mondayOf } from '@/lib/volumeWeeks'
 
 /**
  * Derived training signals — direction, staleness and records over time.
@@ -286,7 +287,7 @@ export interface AdherenceDay {
 export type WeekState = 'complete' | 'incomplete' | 'in-progress'
 
 export interface AdherenceWeek {
-  /** Sunday of this week, ISO. */
+  /** Monday of this week, ISO. */
   startISO: string
   days: AdherenceDay[]
   trained: number
@@ -294,7 +295,7 @@ export interface AdherenceWeek {
 }
 
 export interface Adherence {
-  /** Oldest week first; each row is Sunday-to-Saturday. */
+  /** Oldest week first; each row is Monday-to-Sunday. */
   weeks: AdherenceWeek[]
   /** Weeks that reached the target, out of those that have finished. */
   completeWeeks: number
@@ -332,11 +333,11 @@ export function adherence(
   weeksBack = 8
 ): Adherence {
   const trainedDates = new Set(sessions.map(s => s.date))
-  const today = new Date(`${todayISODate}T12:00:00`)
 
-  // Start on the Sunday `weeksBack - 1` weeks before this one.
-  const start = new Date(today)
-  start.setDate(start.getDate() - today.getDay() - (weeksBack - 1) * 7)
+  // Start on the Monday `weeksBack - 1` weeks before this one: the same week
+  // Home, Train and the volume history count.
+  const start = mondayOf(todayISODate)
+  start.setDate(start.getDate() - (weeksBack - 1) * 7)
 
   const weeks: AdherenceWeek[] = []
   let trained = 0
@@ -356,7 +357,7 @@ export function adherence(
       if (didTrain) { inWeek += 1; trained += 1 }
       // `>=`, not `>`: while today is still in this week the week is not over,
       // and there is a session that could yet be trained. Judging it on the
-      // Saturday — the last day — would call it short while it still runs.
+      // Sunday — the last day — would call it short while it still runs.
       if (iso >= todayISODate) unfinished = true
 
       days.push({ date: iso, weekday: cur.getDay(), state: didTrain ? 'trained' : isFuture ? 'future' : 'rest' })

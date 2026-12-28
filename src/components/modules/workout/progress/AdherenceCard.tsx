@@ -1,6 +1,7 @@
 import { Card } from '@/components/ui/Card'
 import { WEEK_COMPLETE_DAYS, type Adherence, type WeekState } from '@/lib/progressTrends'
 
+/** Indexed by `Date.getDay`, so Sunday first whatever day the week starts on. */
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 /** Each cell states its own meaning; colour alone never carries it. */
@@ -50,13 +51,13 @@ export function AdherenceCard({ data }: { data: Adherence }) {
       <div className="flex flex-col" style={{ gap: 3 }}>
         <div className="flex items-center" style={{ gap: 3 }}>
           <span style={{ width: 22 }} />
-          {WEEKDAY_INITIALS.map((d, i) => (
+          {data.weeks[0]?.days.map(({ weekday }) => (
             <span
-              key={i}
+              key={weekday}
               className="flex-1 text-center uppercase"
               style={{ fontSize: 'var(--text-xs)', fontWeight: 500, letterSpacing: '0.06em', color: 'var(--ink-faint)' }}
             >
-              {d}
+              {WEEKDAY_INITIALS[weekday]}
             </span>
           ))}
         </div>

@@ -211,8 +211,7 @@ export function WorkoutProgress() {
   // each other. Both read from what is already computed above.
   const attendance = adherence(mine, todayISO())
   const balance = liftBalance(total.lifts)
-  // Monday to Sunday, the count Home and Train show — not the last row of
-  // `attendance`, whose weeks start on Sunday and so disagree with both.
+  // Counted by the function Home and Train use, so the three always agree.
   const trainedThisWeek = trainedDates(mine, thisWeekKey).length
 
 

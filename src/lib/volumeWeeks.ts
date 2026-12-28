@@ -46,7 +46,7 @@ function iso(d: Date): string {
  * Noon local, matching `isoWeekKey`, so the two never disagree about which week
  * a date belongs to across a daylight-saving boundary.
  */
-function mondayOf(dateISO: string): Date {
+export function mondayOf(dateISO: string): Date {
   const d = new Date(`${dateISO}T12:00:00`)
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   return d

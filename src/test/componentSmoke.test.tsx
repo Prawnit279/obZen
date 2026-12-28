@@ -34,6 +34,8 @@ import { PROFILES } from '@/config/profiles'
 import { AmrapCard } from '@/components/modules/workout/progress/AmrapCard'
 import { MuscleVolumeCard } from '@/components/modules/workout/progress/MuscleVolumeCard'
 import type { TmAdvice } from '@/lib/amrap'
+import { AdherenceCard } from '@/components/modules/workout/progress/AdherenceCard'
+import { adherence } from '@/lib/progressTrends'
 import { muscleReadings, TRACKED_MUSCLES } from '@/lib/muscleVolume'
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
@@ -756,6 +758,18 @@ describe('AmrapCard — renders without crashing', () => {
 })
 
 // ── MuscleVolumeCard ─────────────────────────────────────────────────────────
+
+describe('AdherenceCard', () => {
+  it('heads each column with the day under it', () => {
+    const data = adherence([], '2026-09-05', 2)
+    const { container } = render(<AdherenceCard data={data} />)
+    const heads = [...container.querySelectorAll('span.uppercase.text-center')].map(s => s.textContent)
+    const days = data.weeks[0].days.map(d =>
+      new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'narrow' }))
+    expect(heads).toEqual(days)
+    expect(heads).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+  })
+})
 
 describe('MuscleVolumeCard — renders without crashing', () => {
   it('mounts every band without emitting NaN geometry', () => {
