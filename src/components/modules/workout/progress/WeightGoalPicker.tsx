@@ -154,7 +154,7 @@ function Choice({ checked, title, detail, onSelect }: {
       style={{
         gap: 2, padding: '9px 12px', borderRadius: 'var(--r-control)',
         border: `1px solid ${checked ? 'var(--violet-200)' : 'var(--hairline)'}`,
-        // Mixed from the theme's own accent, so Steel reads blue and Ember orange.
+        // Mixed from the theme's own accent, so it is blue in Carbon and orange in PIE.
         background: checked ? 'color-mix(in srgb, var(--violet-400) 14%, transparent)' : 'transparent',
       }}
     >

@@ -186,15 +186,15 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
           <p style={{ fontSize: 'var(--text-lg)', color: 'var(--ink-dim)' }}>
             No exercises yet — load the {dayLabel} template as a starting point, or add your own below.
           </p>
-          {/* The one primary action on this screen, so it takes the gradient. */}
+          {/* The one primary action on this screen, so it takes the primary fill. */}
           <button
             onClick={() => store.loadTemplate(dayLabel, sessionDate)}
             className="w-full transition-transform active:scale-[0.98]"
             style={{
               padding: '15px 0', border: 'none', cursor: 'pointer', borderRadius: 16,
-              background: 'linear-gradient(145deg, var(--violet-200), var(--violet-700))',
-              boxShadow: '0 8px 26px rgb(var(--accent-rgb) / 0.42)',
-              fontSize: 'var(--text-lg)', fontWeight: 700, letterSpacing: '0.02em', color: '#0A0810',
+              background: 'var(--primary-fill)',
+              boxShadow: 'var(--primary-shadow)',
+              fontSize: 'var(--text-lg)', fontWeight: 700, letterSpacing: '0.02em', color: 'var(--on-primary)',
             }}
           >
             Load {dayLabel} · {program.focus}

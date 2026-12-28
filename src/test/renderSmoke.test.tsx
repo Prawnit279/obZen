@@ -100,6 +100,23 @@ describe('WorkoutProgress — renders without crashing', () => {
   })
 })
 
+describe('WorkoutProgress — this week', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('counts the same Monday-to-Sunday week as Home and Train', async () => {
+    // A Sunday is where the two readings part: a week starting on it is empty,
+    // while Home still shows everything since Monday.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-27T12:00:00') })
+    for (const date of ['2026-12-20', '2026-12-21', '2026-12-26']) await seedSession('pronit', date)
+
+    renderView(<WorkoutProgress />)
+    await waitForData()
+
+    // Hidden until the Workload tab is opened, so asked for by label.
+    expect(screen.getByLabelText('2 of 3 training days this week')).toBeInTheDocument()
+  })
+})
+
 describe('WorkoutProgress — the three views', () => {
   it('opens on Strength, with the other two closed but still mounted', async () => {
     await seedSession('pronit', '2026-08-10')

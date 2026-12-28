@@ -28,13 +28,15 @@ import { WeeklyVolumeCard } from './WeeklyVolumeCard'
 import { VolumeHistoryCard } from './VolumeHistoryCard'
 import { LineChart, BarChart, ChartEmpty, liftHue } from './Charts'
 import {
-  liftSignals, prFeed, deloadAdvice, adherence, liftBalance,
+  liftSignals, prFeed, deloadAdvice, adherence, liftBalance, WEEK_COMPLETE_DAYS,
 } from '@/lib/progressTrends'
 import { tmAdvice } from '@/lib/amrap'
 import { muscleReadings } from '@/lib/muscleVolume'
 import { Stat } from './Stat'
 import { StallCard } from './TrendCards'
 import { AdherenceCard } from './AdherenceCard'
+import { WeekGauge } from './WeekGauge'
+import { trainedDates } from '@/lib/trainingWeek'
 import { BalanceCard } from './BalanceCard'
 import { ProgressionLadder } from './ProgressionLadder'
 import { AmrapCard } from './AmrapCard'
@@ -209,6 +211,9 @@ export function WorkoutProgress() {
   // each other. Both read from what is already computed above.
   const attendance = adherence(mine, todayISO())
   const balance = liftBalance(total.lifts)
+  // Monday to Sunday, the count Home and Train show — not the last row of
+  // `attendance`, whose weeks start on Sunday and so disagree with both.
+  const trainedThisWeek = trainedDates(mine, thisWeekKey).length
 
 
   // ── Bodyweight-mode movements this profile has actually logged ─────────────
@@ -553,6 +558,8 @@ export function WorkoutProgress() {
           </ul>
         </Card>
       )}
+
+      <WeekGauge trained={trainedThisWeek} target={WEEK_COMPLETE_DAYS} />
 
       {/* ── Sets per muscle ───────────────────────────────────────────── */}
       <MuscleVolumeCard readings={muscles} />

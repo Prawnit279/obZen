@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './styles/globals.css'
+import './styles/design-systems.css' // after globals: it wins on order
 import { applyStoredTheme } from './store/useThemeStore'
 import { requestPersistentStorage } from './lib/storage'
 import { watchForUpdates } from './lib/appUpdate'

@@ -62,7 +62,7 @@ export default function Settings() {
   // The folded Appearance card still answers its own question.
   const activeTheme = useThemeStore(s => s.activeTheme)
   const themeMeta = THEMES.find(t => t.id === activeTheme)
-  const themeSummary = themeMeta && `${themeMeta.name} · ${themeMeta.mode}`
+  const themeSummary = themeMeta?.name
   const { activeId } = useProfileStore()
   const { name, dosha, trainingDays, setName, setDosha, setTrainingDays } = useProfileSettingsStore()
   const intakeAnswers = useIntakeStore(st => st.answers)

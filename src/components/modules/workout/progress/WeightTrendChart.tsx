@@ -1,4 +1,7 @@
-import { monotoneCubic } from './Charts'
+import { useId } from 'react'
+import { monotoneCubic, useChartStyle } from './Charts'
+import { SeriesLine } from './SeriesLine'
+import type { Pt } from './SeriesLine'
 import { kgToLb } from '@/lib/progress'
 import type { TrendPoint } from '@/lib/bodyweight'
 
@@ -33,6 +36,8 @@ const tick = (lb: number) => String(Math.round(lb))
  * reads as a week — the gap is part of the record.
  */
 export function WeightTrendChart({ trend, ariaLabel }: Props) {
+  const id = useId().replace(/:/g, '')
+  const { width, glow, halo } = useChartStyle().line
   const raw = trend.map(p => kgToLb(p.kg))
   const smooth = trend.map(p => kgToLb(p.trendKg))
   const all = [...raw, ...smooth]
@@ -49,7 +54,7 @@ export function WeightTrendChart({ trend, ariaLabel }: Props) {
   const x = (iso: string) => ML + ((dayOf(iso) - d0) / span) * (W - ML - MR)
   const y = (lb: number) => MT + (1 - (lb - min) / (max - min)) * (H - MT - MB)
 
-  const line = monotoneCubic(trend.map((p, i) => [x(p.date), y(smooth[i])]))
+  const pts = trend.map((p, i): Pt => [x(p.date), y(smooth[i])])
   const end = trend[trend.length - 1]
   const endY = y(smooth[smooth.length - 1])
 
@@ -71,11 +76,9 @@ export function WeightTrendChart({ trend, ariaLabel }: Props) {
         />
       ))}
 
-      <path
-        d={line} fill="none" stroke="var(--violet-200)" strokeWidth="2.2"
-        strokeLinecap="round" strokeLinejoin="round"
-      />
-      <circle cx={x(end.date)} cy={endY} r="3.8" fill="var(--surface)" stroke="var(--violet-100)" strokeWidth="2" />
+      {/* Weight and glow only. Markers here already mean a raw reading. */}
+      <SeriesLine id={id} d={monotoneCubic(pts)} pts={pts} color="var(--chart-from)" style={{ width, glow, halo }} />
+      <circle cx={x(end.date)} cy={endY} r="3.8" fill="var(--chart-surface)" stroke="var(--chart-from)" strokeWidth="2" />
 
       <text x={ML} y={H - 6} style={{ fontSize: 'var(--text-base)' }} fill="var(--ink-faint)">{trend[0].date.slice(5)}</text>
       <text x={W - MR} y={H - 6} textAnchor="end" style={{ fontSize: 'var(--text-base)' }} fill="var(--ink-faint)">

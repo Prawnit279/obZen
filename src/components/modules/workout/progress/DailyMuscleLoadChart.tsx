@@ -8,6 +8,7 @@ import { useProgressStore } from '@/store/useProgressStore'
 import { PROFILES } from '@/config/profiles'
 import type { ProfileId } from '@/config/profiles'
 import { exerciseTonnage, kgToLb } from '@/lib/progress'
+import { useChartStyle } from './Charts'
 
 const EXERCISE_MUSCLE: Record<string, MuscleGroup> = {}
 for (const ex of EXERCISE_LIBRARY) {
@@ -40,6 +41,7 @@ function fmtVol(v: number): string {
 
 export function DailyMuscleLoadChart() {
   const days = getLast7Days()
+  const barStyle = useChartStyle().bar
   const { activeId } = useProfileStore()
   const latestBodyweight = useProgressStore(s => s.latestBodyweight)
   const bodyweightKg =
@@ -74,11 +76,12 @@ export function DailyMuscleLoadChart() {
 
   if (dayTotals.every(t => t === 0)) return <Empty text="No workout data this week" />
 
-  const W = 300; const H = 140
-  const ml = 28; const mr = 6; const mt = 10; const mb = 22
+  const W = 300; const H = 146
+  const ml = 28; const mr = 6; const mt = 16; const mb = 22
   const cw = W - ml - mr; const ch = H - mt - mb
   const colW = Math.floor(cw / 7)
-  const barW = Math.max(colW - 6, 8)
+  // Never thinner than 10: six stacked colours have to be told apart.
+  const barW = Math.max((colW - 6) * barStyle.width, 10)
 
   return (
     <div>
@@ -87,19 +90,19 @@ export function DailyMuscleLoadChart() {
           const y = mt + ch * (1 - t)
           return (
             <g key={t}>
-              <line x1={ml} y1={y} x2={W - mr} y2={y} stroke="var(--dim)" strokeWidth="1" />
+              <line x1={ml} y1={y} x2={W - mr} y2={y} stroke="var(--hairline)" strokeWidth="1" />
               {t > 0 && (
-                <text x={ml - 3} y={y + 3} style={{ fontSize: 'var(--text-xs)' }} fill="var(--dim)" textAnchor="end">
+                <text x={ml - 3} y={y + 3} style={{ fontSize: 'var(--text-xs)' }} fill="var(--ink-faint)" textAnchor="end">
                   {fmtVol(maxVol * t)}
                 </text>
               )}
             </g>
           )
         })}
-        <line x1={ml} y1={mt} x2={ml} y2={mt + ch} stroke="var(--dim)" strokeWidth="1" />
+        <line x1={ml} y1={mt} x2={ml} y2={mt + ch} stroke="var(--hairline)" strokeWidth="1" />
 
         {days.map((d, i) => {
-          const x = ml + i * colW + Math.floor((colW - barW) / 2)
+          const x = ml + i * colW + (colW - barW) / 2
           const total = dayTotals[i]
           const totalH = (total / maxVol) * ch
           let yOff = 0
@@ -115,7 +118,7 @@ export function DailyMuscleLoadChart() {
           return (
             <g key={d}>
               {segs.map(s => s && (
-                <rect key={s.muscle} x={x} y={s.y} width={barW} height={s.bh}
+                <rect key={s.muscle} x={x} y={s.y} width={barW} height={Math.max(s.bh - 1.5, 0.5)}
                   fill={MUSCLE_COLORS[s.muscle]} />
               ))}
               {total > 0 && (
@@ -124,7 +127,7 @@ export function DailyMuscleLoadChart() {
                   {fmtVol(total)}
                 </text>
               )}
-              <text x={x + barW / 2} y={H - mb + 13} style={{ fontSize: 'var(--text-xs)' }} fill="var(--dim)" textAnchor="middle">
+              <text x={x + barW / 2} y={H - mb + 13} style={{ fontSize: 'var(--text-xs)' }} fill="var(--ink-faint)" textAnchor="middle">
                 {dayLabel}
               </text>
             </g>

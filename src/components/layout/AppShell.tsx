@@ -8,7 +8,7 @@ interface Props {
 
 export function AppShell({ children }: Props) {
   return (
-    <div className="flex h-full overflow-hidden bg-noir-bg">
+    <div className="flex h-full overflow-hidden bg-noir-bg" style={{ backgroundImage: 'var(--page-wash)' }}>
       {/* Something behind the status bar.
           `apple-mobile-web-app-status-bar-style` is `black-translucent` and the
           viewport is `viewport-fit=cover`, so the clock and battery are painted

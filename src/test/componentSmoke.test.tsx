@@ -435,6 +435,22 @@ describe('ProgressOverloadChart — renders without crashing', () => {
     expect(screen.getByText(/bench press/i)).toBeInTheDocument()
   })
 
+  it('colours a lift by what it is, not where it sits in the list', async () => {
+    // Coloured by position, bench wore deadlift's colour here and nowhere else.
+    for (const [date, extra] of [['2026-08-10', 0], ['2026-08-17', 10]] as const) {
+      await seedSession('pronit', date, [
+        { exerciseId: 'bench-press', name: 'Bench Press', muscle: 'chest', weight: 155 + extra, reps: 5 },
+        { exerciseId: 'deadlift', name: 'Deadlift', muscle: 'back', weight: 275 + extra, reps: 5 },
+      ])
+    }
+    const { container } = render(<ProgressOverloadChart />)
+    await screen.findByText(/progressive overload/i)
+
+    const lines = [...container.querySelectorAll('path[stroke]')]
+    expect(lines.map(p => p.getAttribute('stroke'))).toEqual(['var(--lift-bench)', 'var(--lift-deadlift)'])
+    for (const line of lines) expect(line.getAttribute('d')).toContain('C')
+  })
+
   it('ignores another profile’s training', async () => {
     await seedSession('aishwarya', '2026-08-10', [
       { exerciseId: 'barbell-squat', name: 'Barbell Squat', muscle: 'legs', weight: 95, reps: 8 },

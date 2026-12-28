@@ -57,7 +57,7 @@
     --violet-900: #442656;   /* deep end of card + tab gradients */
     /* Text on the accent gradient. White in every theme: each theme remaps the
        violet scale but always to a saturated accent, so the gradient is dark
-       enough for it. Not `--white`, which is near-black in Daylight. */
+       enough for it. */
     --on-accent: #FFFFFF;
 
     /* ink — body copy sits at --ink-dim or lighter; --ink-off is for 10–11px
@@ -81,11 +81,15 @@
     --ink-ghost: #4B4757;
 
     /* per-lift hues — fixed assignment, kept wherever the lift appears */
-    --lift-squat:    #A78BFA;
-    --lift-deadlift: #6366F1;
-    --lift-bench:    #C084FC;
-    --lift-row:      #22D3EE;
-    --lift-core:     #F472B6;
+    /* Checked rather than chosen: every pair of the main three stays apart
+       under simulated colour blindness, and all of them clear 3:1 on every
+       dark ground below. The violet set these replaced put squat, bench and
+       deadlift within a few shades of one another. */
+    --lift-squat:    #338CED;
+    --lift-deadlift: #00A888;
+    --lift-bench:    #E76624;
+    --lift-row:      #D28E05;
+    --lift-core:     #E24D8B;
 
     /* semantic */
     --ok:  #86EFAC;
@@ -210,398 +214,35 @@
     --equip-iron:       #8B8F98;
     --equip-plate:      #6B7079;
 
-    /* Chart series — the per-lift hues, so a lift keeps its colour in every
-       chart it appears in. */
+    /* Chart series, for charts that are not about lifts. The order matters:
+       neighbours in a stack are the pairs that have to be told apart. */
     --series-1: var(--lift-squat);
-    --series-2: var(--lift-deadlift);
-    --series-3: var(--lift-bench);
+    --series-2: var(--lift-bench);
+    --series-3: var(--lift-deadlift);
     --series-4: var(--lift-row);
     --series-5: var(--lift-core);
-    --series-6: #FBBF24;
+    --series-6: #0AAC23;
+
+    /* What a chart is drawn with when it is not showing a lift. How it is
+       drawn is `config/chartStyles.ts`; these are only its colours. */
+    --chart-from:    var(--violet-200);
+    --chart-to:      var(--violet-700);
+    --chart-track:   color-mix(in srgb, var(--ink) 9%, transparent);
+    /* The card as one opaque colour, for anything that has to hide what is
+       behind it. */
+    --chart-surface: color-mix(in srgb, var(--ink) 4%, var(--bg));
+
+    /* The one filled button on a screen, and the text on it. */
+    --primary-fill:   linear-gradient(145deg, var(--violet-200), var(--violet-700));
+    --on-primary:     #0A0810;
+    --primary-shadow: 0 8px 26px rgb(var(--accent-rgb) / 0.42);
+
+    /* Laid over --bg behind every screen. */
+    --page-wash: none;
 
     --duration-fast:   var(--t-fast);
     --duration-normal: var(--t-base);
     --ease-out-expo:   var(--ease-out);
-
-    color-scheme: dark;
-  }
-
-  /* ── Light themes ───────────────────────────────────────────
-     A light theme is the only kind that has to restate the whole system: the
-     ink scale inverts, the card gradient tints dark instead of light, and the
-     status and lift hues darken so they still read on white. Leaving any of
-     these to the dark defaults puts near-white ink on a near-white ground.
-
-     Stated once for every light theme. Each one then overrides its accent ramp
-     below and nothing else — the same deal the dark themes get, where the
-     ground and six accent steps are the whole definition. `--bg` is the one
-     shared value a variant may also retint. */
-  [data-theme="light"],
-  [data-theme="amethyst-light"],
-  [data-theme="cobalt-light"],
-  [data-theme="raspberry-light"],
-  [data-theme="lagoon-light"] {
-    --bg:            #F4F4F7;
-    --surface:       #FFFFFF;
-    --card:          linear-gradient(155deg, rgba(22,18,31,0.045), rgba(22,18,31,0.015));
-    --hairline:      rgba(22,18,31,0.11);
-    --hairline-soft: rgba(22,18,31,0.06);
-
-    /* Same mix as the dark ground, over a dark tail rather than a light one. */
-    --card-accent: linear-gradient(160deg,
-      rgb(var(--accent-rgb) / 0.14) 0%,
-      rgb(var(--accent-deep-rgb) / 0.10) 40%,
-      rgba(22,18,31,0.02) 74%,
-      rgba(22,18,31,0.015) 100%);
-
-    --ink:       #16121F;
-    --ink-2:     #35304A;
-    --ink-dim:   #55506B;
-    /* 4.4:1 on a light card at #6E6885 — under AA, and it carries nav labels,
-       field labels and inactive options. Darkened to clear it. */
-    --ink-faint: #666078;
-    --ink-off:   #857FA0;
-    --ink-ghost: #B7B2C6;
-
-    /* Lift hues darken so they hold against white at 1.9px. */
-    --lift-squat:    #6D28D9;
-    --lift-deadlift: #3730A3;
-    --lift-bench:    #9333EA;
-    --lift-row:      #0E7490;
-    --lift-core:     #BE185D;
-
-    /* Status text sits on cards, and a Daylight card is a translucent dark wash
-       over the page — a shade darker than the page itself. Green-700 and
-       amber-700 cleared AA against white but fell to 4.2:1 on a card, so
-       these are the 800 steps: about 5.9:1 on the card surface. */
-    --ok:  #166534;
-    --red: #B91C1C;
-    --caution: #92400E;
-
-    --complete-border: #15803D;
-    --complete-text:   #14532D;
-    --complete-bg:     rgba(21,128,61,0.10);
-    --skip-border:     #B91C1C;
-    --skip-text:       #991B1B;
-    --skip-bg:         rgba(185,28,28,0.08);
-
-    --muscle-primary:   #6D28D9;
-    --muscle-secondary: #3730A3;
-    --muscle-body:      #D6D3DE;
-    --muscle-outline:   #9A94A8;
-    --equip-iron:       #6B7079;
-    --equip-plate:      #4B5058;
-
-    /* Legacy aliases that are literals rather than pointers in :root, so they
-       do not follow the ink scale on their own. --white keeps its role of
-       "strongest text", which on a light ground is the darkest value — an
-       active nav label was rendering pure white on white without this. */
-    --white:         #0A0A0D;
-    --elevated:      #ECECF0;
-    --border-strong: rgba(22,18,31,0.20);
-
-    color-scheme: light;
-  }
-
-  /* ── Light accent ramps ─────────────────────────────────────
-     On white the ramp is a V rather than a slope: --violet-100 marks live
-     values and has to be the *strongest* step, --violet-400 is the fill that
-     carries white text and so has to stay dark enough to hold it, and 600–900
-     descend again for the card and tab gradients.
-
-     Every 400 below clears 4.5:1 against white text. That is the constraint
-     that decides these values — a light theme cannot simply borrow the dark
-     one's accent, which is the mistake that makes an accent button unreadable
-     in daylight. */
-  [data-theme="light"] {
-    --accent-rgb:      124 58 237;    --accent-soft-rgb: 109 40 217;    --accent-deep-rgb: 76 29 149;    --violet-100: #5B21B6;
-    --violet-200: #6D28D9;
-    --violet-400: #7C3AED;
-    --violet-600: #6D28D9;
-    --violet-700: #5B21B6;
-    --violet-900: #4C1D95;
-  }
-
-  [data-theme="amethyst-light"] {
-    --bg: #F6F3F8;
-    --accent-rgb:      114 60 112;
-    --accent-soft-rgb: 91 27 118;
-    --accent-deep-rgb: 68 38 86;
-    --violet-100: #442656;
-    --violet-200: #5B1B76;
-    --violet-400: #723C70;   /* 7.9:1 with white */
-    --violet-600: #672185;
-    --violet-700: #5B1B76;
-    --violet-900: #442656;
-  }
-
-  [data-theme="cobalt-light"] {
-    --bg: #F3F4F8;
-    --accent-rgb:      45 54 168;
-    --accent-soft-rgb: 31 37 125;
-    --accent-deep-rgb: 22 26 50;
-    --violet-100: #161A32;
-    --violet-200: #1F257D;
-    --violet-400: #2D36A8;   /* 9.5:1 with white */
-    --violet-600: #1F257D;
-    --violet-700: #191F5E;
-    --violet-900: #161A32;
-  }
-
-  [data-theme="raspberry-light"] {
-    --bg: #F8F3F5;
-    --accent-rgb:      160 26 88;
-    --accent-soft-rgb: 137 43 100;
-    --accent-deep-rgb: 74 22 54;
-    --violet-100: #5A1B40;
-    --violet-200: #892B64;
-    --violet-400: #A01A58;   /* 7.5:1 with white */
-    --violet-600: #892B64;
-    --violet-700: #6E2251;
-    --violet-900: #4A1636;
-  }
-
-  /* Pacific cyan itself sits at 3.7:1 against white — too low to fill a button
-     and too pale for a 1.9px chart line on paper-white. The light Lagoon is
-     built from the darker end of the same hue instead; the supplied colour is
-     used undiluted in the dark theme, where it has a near-black to read on. */
-  [data-theme="lagoon-light"] {
-    --bg: #F1F6F8;
-    --accent-rgb:      2 121 143;
-    --accent-soft-rgb: 4 79 96;
-    --accent-deep-rgb: 6 51 62;
-    --violet-100: #06333E;
-    --violet-200: #044F60;
-    --violet-400: #02798F;   /* 5.1:1 with white */
-    --violet-600: #026E84;
-    --violet-700: #05596B;
-    --violet-900: #06333E;
-  }
-
-
-
-
-
-  /* ── Theme: Cobalt ──────────────────────────────────────────────────────
-     Deep indigo. Distinct from Steel Blue, which is a bright azure accent —
-     this one is navy, and reads as ink rather than as sky. */
-  [data-theme="cobalt"] {
-    --bg: #05070E;
-    --accent-rgb:      75 88 220;
-    --accent-soft-rgb: 155 166 250;
-    --accent-deep-rgb: 22 26 50;
-    --violet-100: #C3CAFF;
-    --violet-200: #9BA6FA;
-    --violet-400: #4B58DC;
-    --violet-600: #2B34A5;
-    --violet-700: #1F257D;
-    --violet-900: #161A32;
-    color-scheme: dark;
-  }
-
-  /* ── Theme: Raspberry ───────────────────────────────────────────────────
-     Pink-magenta, and deliberately not Crimson: that one is a true red. 600
-     and 700 are the supplied raspberry and plum, which sit at nearly the same
-     lightness and separate by hue instead. */
-  [data-theme="raspberry"] {
-    --bg: #0B0508;
-    --accent-rgb:      212 46 121;
-    --accent-soft-rgb: 245 140 188;
-    --accent-deep-rgb: 90 27 64;
-    --violet-100: #FBB8D6;
-    --violet-200: #F58CBC;
-    --violet-400: #D42E79;
-    --violet-600: #A01A58;
-    --violet-700: #892B64;
-    --violet-900: #5A1B40;
-    color-scheme: dark;
-  }
-
-  /* ── Theme: Lagoon ──────────────────────────────────────────────────────
-     The one cold, non-purple accent in the set. Pacific cyan sits at 200
-     rather than 400: as a chart line on near-black it is excellent, but white
-     text on it fails at 3.7:1, and 400 is the step that gets filled and
-     written on. Note the accent family shares a hue with --lift-row, so a row
-     line and the accent sit close in this theme — the per-lift hues are fixed
-     across themes by design. */
-  [data-theme="lagoon"] {
-    --bg: #03080A;
-    --accent-rgb:      6 126 150;
-    --accent-soft-rgb: 0 145 173;
-    --accent-deep-rgb: 6 51 62;
-    --violet-100: #7FE9F8;
-    --violet-200: #0091AD;
-    --violet-400: #067E96;
-    --violet-600: #05657A;
-    --violet-700: #044F60;
-    --violet-900: #06333E;
-    color-scheme: dark;
-  }
-
-  /* ── Theme: Ember ───────────────────────────────────────────────────────
-     The one warm theme, and the only one of the five that was registered in
-     the switcher without ever being given a block here: picking it set
-     `data-theme="ember"`, nothing matched, and the app stayed Amethyst.
-
-     Built the way Lagoon is, and for the same reason. Orange 500 is the
-     colour the theme is recognised by, but white on it is 2.8:1 and 400 is
-     the step that gets filled and written on, so the bright orange sits at
-     200 and 400 takes Orange 700 at 5.2:1. 100 is Orange 300, which is
-     11.2:1 on this ground and carries the text. */
-  [data-theme="ember"] {
-    --bg: #1C0E04;
-    --accent-rgb:      194 65 12;
-    --accent-soft-rgb: 249 115 22;
-    --accent-deep-rgb: 67 20 7;
-    --violet-100: #FDBA74;   /* 11.2:1 on --bg */
-    --violet-200: #F97316;   /* the swatch's orange, 6.7:1 on --bg */
-    --violet-400: #C2410C;   /* 5.2:1 with white */
-    --violet-600: #9A3412;
-    --violet-700: #7C2D12;
-    --violet-900: #431407;
-    color-scheme: dark;
-  }
-
-  /* ── Design-system themes ───────────────────────────────────────────────
-     The five above are accent families: a ground and six steps, everything
-     else shared. The three below change the shape of the app as well as its
-     colour — rhythm, radii, type scale, weight and depth — because that is
-     what separates one design system from another. A palette alone would
-     make them the same app in a different hue, which is the thing they are
-     meant to demonstrate.
-
-     Each is a reading of a public design system, not a copy of one: the
-     ratios and decisions, not anyone's assets. No logo, no proprietary
-     typeface, no claim of endorsement. The fonts named are either already
-     loaded here or free and open — where one is absent the stack falls back
-     and only the letterforms are lost, never the layout. */
-
-  /* ── Theme: Carbon ──────────────────────────────────────────────────────
-     After IBM's Carbon. The most opinionated of the three and the furthest
-     from obZen's own look: square, dense, engineered, high contrast.
-
-     Values from Carbon's published foundations — Gray 100 #161616 as the
-     ground, Gray 90 #262626 one layer up, Blue 60 #0f62fe as the interactive
-     colour, and the spacing scale 2/4/8/12/16/24/32/40/48/64/80 on its 8px
-     mini-unit grid. Radius is the one thing Carbon does not publish as a
-     token; square is its signature, so that is what this reads it as.
-
-     IBM Plex Sans is open source but is not bundled here, so it is asked for
-     first and falls back to the app's own stack. */
-  [data-theme="carbon"] {
-    --bg:            #161616;
-    --surface:       #161616;
-    --elevated:      #262626;
-    --hairline:      #393939;
-    --hairline-soft: #262626;
-    --border-strong: #525252;
-
-    --accent-rgb:      15 98 254;
-    --accent-soft-rgb: 120 169 255;
-    --accent-deep-rgb: 0 29 108;
-    --violet-100: #D0E2FF;
-    --violet-200: #78A9FF;
-    --violet-400: #0F62FE;
-    --violet-600: #0043CE;
-    --violet-700: #002D9C;
-    --violet-900: #001D6C;
-
-    --font-sans: 'IBM Plex Sans', 'Inter', system-ui, sans-serif;
-
-    /* Square. The whole of Carbon's shape language in five values. */
-    --r-card: 0px; --r-inset: 0px; --r-control: 0px; --r-bar: 0px;
-    --r-pill: 0px;
-
-    /* The 8px mini unit, so every edge lands on Carbon's grid. */
-    --space-0-5: 2px;  --space-1: 4px;   --space-1-5: 6px;  --space-2: 8px;
-    --space-2-5: 8px;  --space-3: 12px;  --space-3-5: 12px; --space-4: 16px;
-    --space-5: 16px;   --space-6: 24px;  --space-7: 24px;   --space-8: 32px;
-    --space-10: 40px;  --space-12: 48px; --space-16: 64px;  --space-20: 80px;
-
-    color-scheme: dark;
-  }
-
-  /* ── Theme: Ant ─────────────────────────────────────────────────────────
-     After Ant Design. Built for dense, information-heavy screens, which is
-     what a training log mostly is — the closest of the three to how obZen
-     already behaves, and the gentlest change.
-
-     Its seed tokens are published: #1677ff primary, 6px radius, 14px base
-     type, a 4px size unit. The radius is the tell — softer than Carbon's
-     square, tighter than obZen's 22px cards. System fonts throughout, which
-     is Ant's own choice and needs nothing loaded. */
-  [data-theme="ant"] {
-    --bg:            #000000;
-    --surface:       #141414;
-    --elevated:      #1F1F1F;
-    --hairline:      #303030;
-    --hairline-soft: #1F1F1F;
-    --border-strong: #434343;
-
-    --accent-rgb:      22 119 255;
-    --accent-soft-rgb: 105 177 255;
-    --accent-deep-rgb: 0 28 77;
-    --violet-100: #BAE0FF;
-    --violet-200: #69B1FF;
-    --violet-400: #1677FF;
-    --violet-600: #0958D9;
-    --violet-700: #003EB3;
-    --violet-900: #001C4D;
-
-    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-                 'Helvetica Neue', Arial, sans-serif;
-
-    /* 6px, Ant's own seed, with the inner radii stepping down from it. */
-    --r-card: 8px; --r-inset: 6px; --r-control: 6px; --r-bar: 4px;
-
-    /* The 4px size unit, a shade tighter than the default ramp. */
-    --space-2: 8px; --space-2-5: 8px; --space-3: 12px; --space-4: 12px;
-    --space-5: 16px; --space-6: 16px; --space-8: 24px; --space-10: 32px;
-    --space-12: 40px;
-
-    color-scheme: dark;
-  }
-
-  /* ── Theme: Shadcn ──────────────────────────────────────────────────────
-     After shadcn/ui. A neutral system: the accent is near-white rather than a
-     hue, and the work is done by the greys, the spacing and one generous
-     radius. The quietest of the three, and the one that looks least like a
-     product with an opinion about colour.
-
-     Its signature is zinc — #09090B ground, #18181B card — a 0.5rem radius,
-     and Inter, which this app already loads. The accent ramp runs through
-     grey so an accented surface reads as emphasis rather than as a colour. */
-  [data-theme="shadcn"] {
-    --bg:            #09090B;
-    --surface:       #09090B;
-    --elevated:      #18181B;
-    --hairline:      #27272A;
-    --hairline-soft: #1C1C1F;
-    --border-strong: #3F3F46;
-
-    --accent-rgb:      250 250 250;
-    --accent-soft-rgb: 161 161 170;
-    --accent-deep-rgb: 39 39 42;
-    --violet-100: #FAFAFA;
-    --violet-200: #E4E4E7;
-    --violet-400: #A1A1AA;
-    --violet-600: #52525B;
-    --violet-700: #3F3F46;
-    --violet-900: #27272A;
-
-    --font-sans: 'Inter', system-ui, sans-serif;
-
-    /* 0.5rem, and nothing sharper than 6px anywhere. */
-    --r-card: 8px; --r-inset: 8px; --r-control: 6px; --r-bar: 6px;
-
-    /* Roomier than the default ramp: shadcn's look is mostly air. */
-    --space-3: 14px; --space-4: 18px; --space-5: 22px; --space-6: 28px;
-    --space-8: 36px; --space-10: 44px;
-
-    /* The one theme of the three that uses depth at all, and barely. */
-    --shadow-sm:   0 1px 2px 0 rgba(0,0,0,0.45);
-    --shadow-card: 0 1px 3px 0 rgba(0,0,0,0.5), 0 1px 2px -1px rgba(0,0,0,0.5);
-    --shadow-lift: 0 4px 12px -2px rgba(0,0,0,0.6);
 
     color-scheme: dark;
   }
@@ -811,19 +452,28 @@
     --violet-100: #4C1D95;
     --violet-200: #5B21B6;
     --violet-400: #6D28D9;
+    --violet-700: #5B21B6;
+    --violet-900: #4C1D95;
+    --on-accent:  #FFFFFF;
+
+    --chart-from:    #5B21B6;
+    --chart-to:      #7C3AED;
+    --chart-track:   #E4E4E4;
+    --chart-surface: #FFFFFF;
 
     /* The page and the shell behind it. */
     --bg:       #FFFFFF;
     --surface:  #FFFFFF;
     --elevated: #FFFFFF;
 
-    /* Lift hues and state colours: the same values the Daylight theme uses,
-       because they were already chosen to hold against white. */
-    --lift-squat:    #6D28D9;
-    --lift-deadlift: #3730A3;
-    --lift-bench:    #9333EA;
-    --lift-row:      #0E7490;
-    --lift-core:     #BE185D;
+    /* Lift hues and state colours: darker than on screen, chosen to
+       hold against white. */
+    --lift-squat:    #1F6FCF;
+    --lift-deadlift: #00806A;
+    --lift-bench:    #C2500F;
+    --lift-row:      #946200;
+    --lift-core:     #C93A74;
+    --series-6:      #00800F;
 
     --ok:  #166534;
     --red: #B91C1C;

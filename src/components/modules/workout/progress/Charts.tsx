@@ -1,22 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { chartStyleFor } from '@/config/chartStyles'
+import type { BarStyle, ChartStyle } from '@/config/chartStyles'
+import { useThemeStore } from '@/store/useThemeStore'
+import { SeriesFill, SeriesLine } from './SeriesLine'
+import type { Pt } from './SeriesLine'
 
 /**
  * SVG chart primitives for the Progress view.
  *
- * Three forms, chosen by what the data is rather than by caller preference:
+ * Three forms, chosen by what the data is rather than by caller preference: one
+ * series gets an area, several lifts share one axis, and totals over time get
+ * bars. How each is drawn — glow, points, blocks — belongs to the theme and
+ * comes from `chartStyles.ts`; where each mark sits never does.
  *
- *  - One series gets an area chart with a glowing line and an emphasised end
- *    point. At most one of these per screen — glow is how the eye finds the
- *    live value, and used twice it stops meaning anything.
- *  - Several lifts get stacked lanes, each normalised to its own range. On one
- *    shared axis the heavy lifts compress the light ones into overlapping flat
- *    lines at the top, which hides exactly the per-lift progress the colours
- *    exist to show.
- *  - Totals over time get bars, with the readout in a fixed slot.
- *
- * A lift keeps one hue everywhere it appears — lane, end dot, legend chip — and
- * every series also carries a dash pattern, so nothing is distinguished by
- * colour alone.
+ * A lift keeps one hue everywhere it appears, and is named at the end of its
+ * line, so nothing is distinguished by colour alone.
  */
 
 const W = 300
@@ -28,9 +26,6 @@ const MB = 22
 
 const GRID = 'var(--hairline-soft)'
 const TICK = 'var(--ink-faint)'
-
-/** Dash patterns cycle so overlaid series stay distinguishable without colour. */
-export const SERIES_DASHES = ['none', '5 3', '2 3', '8 3 2 3']
 
 /**
  * Fixed hue per movement pattern, so a lift does not change colour when another
@@ -45,7 +40,7 @@ const LIFT_HUES: [RegExp, string][] = [
   [/plank|crunch|ab |dead bug|hollow|pallof|carry|twist|knee raise/, 'var(--lift-core)'],
 ]
 const HUE_CYCLE = [
-  'var(--lift-squat)', 'var(--lift-deadlift)', 'var(--lift-bench)',
+  'var(--lift-squat)', 'var(--lift-bench)', 'var(--lift-deadlift)',
   'var(--lift-row)', 'var(--lift-core)',
 ]
 
@@ -53,6 +48,55 @@ export function liftHue(name: string, fallbackIndex = 0): string {
   const k = name.toLowerCase()
   for (const [pattern, hue] of LIFT_HUES) if (pattern.test(k)) return hue
   return HUE_CYCLE[fallbackIndex % HUE_CYCLE.length]
+}
+
+/** 'Barbell Squat' → 'Squat': short enough to sit at the end of a line. */
+export function shortLiftName(name: string): string {
+  return name.replace(/^Barbell\s+/i, '').split(' ')[0]
+}
+
+/**
+ * Moves labels apart until none overlap, keeping their order and staying as
+ * near their lines as the room allows.
+ */
+export function spreadLabels(ys: number[], gap: number, min: number, max: number): number[] {
+  const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b])
+  const placed: number[] = []
+  order.forEach((_, k) => {
+    const want = Math.max(min, ys[order[k]])
+    placed.push(k === 0 ? want : Math.max(want, placed[k - 1] + gap))
+  })
+  // Anything pushed past the floor pushes back up through its neighbours.
+  for (let k = placed.length - 1; k >= 0; k--) {
+    const ceiling = k === placed.length - 1 ? max : placed[k + 1] - gap
+    placed[k] = Math.min(placed[k], ceiling)
+  }
+  const out: number[] = []
+  order.forEach((i, k) => { out[i] = placed[k] })
+  return out
+}
+
+/** The active theme's way of drawing charts. */
+export function useChartStyle(): ChartStyle {
+  return chartStyleFor(useThemeStore(s => s.activeTheme))
+}
+
+/** `useId` with the colons taken out, which `url(#…)` cannot carry. */
+function useSvgId(): string {
+  return useId().replace(/:/g, '')
+}
+
+const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000
+
+/**
+ * Where each date sits. By session, every column is the same width; by time, a
+ * fortnight off is drawn as a fortnight.
+ */
+function dateScale(dates: string[], left: number, right: number, byTime: boolean): (i: number) => number {
+  if (dates.length === 1) return () => left
+  const first = dayNumber(dates[0])
+  const span = dayNumber(dates[dates.length - 1]) - first
+  return i => left + (byTime ? (dayNumber(dates[i]) - first) / span : i / (dates.length - 1)) * (right - left)
 }
 
 export function ChartEmpty({ text }: { text: string }) {
@@ -150,7 +194,9 @@ export function monotoneCubic(pts: [number, number][]): string {
 
   // Tangent at each point: zero wherever the direction turns, so the curve
   // cannot overshoot; the weighted harmonic mean of the neighbours otherwise.
-  const t: number[] = [slope[0]]
+  // Two points alone have no neighbours to bend towards, so they ease out of
+  // one and into the other rather than being ruled straight across.
+  const t: number[] = [n === 2 ? 0 : slope[0]]
   for (let i = 1; i < n - 1; i++) {
     if (slope[i - 1] * slope[i] <= 0) {
       t[i] = 0
@@ -160,7 +206,7 @@ export function monotoneCubic(pts: [number, number][]): string {
       t[i] = (w1 + w2) / (w1 / slope[i - 1] + w2 / slope[i])
     }
   }
-  t[n - 1] = slope[n - 2]
+  t[n - 1] = n === 2 ? 0 : slope[n - 2]
 
   let d = `M${at(0)}`
   for (let i = 0; i < n - 1; i++) {
@@ -185,22 +231,26 @@ interface LineChartProps {
   /** Optional horizontal goal line, e.g. 0 kg assistance. */
   goal?: { value: number; label: string }
   yLabel?: string
+  /** Space sessions by date rather than evenly. */
+  byTime?: boolean
 }
 
 /** Picks the form the data calls for: one series reads as an area, several as lanes. */
-export function LineChart({ series, goal, yLabel }: LineChartProps) {
+export function LineChart({ series, goal, yLabel, byTime = false }: LineChartProps) {
   const withData = series.filter(s => s.points.length > 0)
   if (withData.length === 0) return <ChartEmpty text="No data logged yet." />
   return withData.length === 1
-    ? <AreaChart series={withData[0]} goal={goal} yLabel={yLabel} />
-    : <MultiLineChart series={withData} yLabel={yLabel} />
+    ? <AreaChart series={withData[0]} goal={goal} yLabel={yLabel} byTime={byTime} />
+    : <MultiLineChart series={withData} yLabel={yLabel} byTime={byTime} />
 }
 
 // ── Area chart — one series, the form that carries a screen ──────────────────
 
 function AreaChart({
-  series, goal, yLabel,
-}: { series: LineSeries; goal?: LineChartProps['goal']; yLabel?: string }) {
+  series, goal, yLabel, byTime,
+}: { series: LineSeries; goal?: LineChartProps['goal']; yLabel?: string; byTime: boolean }) {
+  const id = useSvgId()
+  const style = useChartStyle().line
   const values = series.points.map(p => p.value)
   if (goal) values.push(goal.value)
   const rawMin = Math.min(...values)
@@ -210,28 +260,19 @@ function AreaChart({
   const max = rawMax + pad
 
   const n = series.points.length
-  const x = (i: number) => (n === 1 ? ML : ML + (i / (n - 1)) * (W - ML - MR))
+  const dates = series.points.map(p => p.date)
+  const x = dateScale(dates, ML, W - MR, byTime)
   const y = (v: number) => MT + (1 - (v - min) / (max - min)) * (H - MT - MB)
 
-  const pts = series.points.map((p, i) => [x(i), y(p.value)] as [number, number])
+  const pts = series.points.map((p, i): Pt => [x(i), y(p.value)])
   const line = monotoneCubic(pts)
   const baseline = MT + (H - MT - MB)
-  const fill = `${line} L${x(n - 1).toFixed(1)},${baseline} L${x(0).toFixed(1)},${baseline} Z`
   const last = pts[pts.length - 1]
-  const dates = series.points.map(p => p.date)
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={yLabel ?? series.label}>
-      <defs>
-        <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="rgb(var(--accent-rgb))" stopOpacity="0" />
-        </linearGradient>
-        <filter id="lineGlow" x="-25%" y="-60%" width="150%" height="240%">
-          <feGaussianBlur stdDeviation="3" result="b" />
-          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-      </defs>
+      {/* One series always gets its area: it is the form, whatever the theme. */}
+      <SeriesFill id={`${id}f`} d={line} pts={pts} color="var(--chart-from)" fill={style.fill ?? [0.36, 0]} baseline={baseline} />
 
       {niceTicks(min, max).map(t => (
         <g key={t}>
@@ -252,13 +293,9 @@ function AreaChart({
         </g>
       )}
 
-      {n > 1 && <path d={fill} fill="url(#areaFill)" />}
-      <path
-        d={line} fill="none" stroke="var(--violet-200)" strokeWidth="2.25"
-        strokeLinecap="round" filter="url(#lineGlow)"
-      />
+      <SeriesLine id={`${id}l`} d={line} pts={pts} color="var(--chart-from)" style={style} />
       {/* The live value — where the eye should land. */}
-      <circle cx={last[0]} cy={last[1]} r="4" fill="var(--surface)" stroke="var(--violet-100)" strokeWidth="2.25" />
+      <circle cx={last[0]} cy={last[1]} r="4" fill="var(--chart-surface)" stroke="var(--chart-from)" strokeWidth="2.25" />
 
       <text x={ML} y={H - 6} style={{ fontSize: 'var(--text-lg)' }} fill={TICK}>{dates[0]?.slice(5)}</text>
       {n > 1 && (
@@ -270,10 +307,10 @@ function AreaChart({
   )
 }
 
-// ── Lane chart — several lifts, each normalised to its own range ─────────────
+// ── Multi-line chart — several lifts on one axis ─────────────────────────────
 
 /**
- * Every lift on one shared axis, distinguished by colour and dash.
+ * Every lift on one shared axis, each named at the end of its line.
  *
  * This replaced a per-lift lane chart. Lanes let a light movement and a heavy
  * one both fill their own strip, which reads well until you try to compare
@@ -286,7 +323,9 @@ function AreaChart({
  * comparable and the y-axis means one thing, which is what a reader assumes a
  * chart does anyway.
  */
-function MultiLineChart({ series, yLabel }: { series: LineSeries[]; yLabel?: string }) {
+function MultiLineChart({ series, yLabel, byTime }: { series: LineSeries[]; yLabel?: string; byTime: boolean }) {
+  const id = useSvgId()
+  const style = useChartStyle().line
   // Which session is being read, if any. Null means "show me the latest",
   // which is the question the chart answers when nobody has asked another.
   const [picked, setPicked] = useState<number | null>(null)
@@ -294,9 +333,9 @@ function MultiLineChart({ series, yLabel }: { series: LineSeries[]; yLabel?: str
   const height = 168
   const legendGap = 26              // room under the plot for dates
   const plotBottom = height - legendGap
-  // The right margin holds each line's current value, so the number can be
-  // read off the line itself rather than matched back to a key.
-  const valueGutter = 34
+  // The right margin holds each lift's name and current value, so a line is
+  // read where it ends rather than matched back to a key.
+  const valueGutter = 52
 
   const dates = [...new Set(series.flatMap(s => s.points.map(p => p.date)))].sort()
   const values = series.flatMap(s => s.points.map(p => p.value))
@@ -309,30 +348,44 @@ function MultiLineChart({ series, yLabel }: { series: LineSeries[]; yLabel?: str
   const max = rawMax + pad
 
   const plotRight = W - valueGutter
-  const xAt = (i: number) => dates.length === 1 ? ML : ML + (i / (dates.length - 1)) * (plotRight - ML)
+  const xAt = dateScale(dates, ML, plotRight, byTime)
   const x = (date: string) => xAt(dates.indexOf(date))
   const y = (v: number) => MT + (1 - (v - min) / (max - min)) * (plotBottom - MT)
 
   const lines = series.map((s, i) => {
-    const pts = s.points.map(p => [x(p.date), y(p.value)] as [number, number])
+    const pts = s.points.map((p): Pt => [x(p.date), y(p.value)])
     const vals = s.points.map(p => p.value)
     return {
       label: s.label,
       hue: liftHue(s.label, i),
-      dash: SERIES_DASHES[i % SERIES_DASHES.length],
+      pts,
       d: monotoneCubic(pts),
+      peak: Math.max(...vals),
       end: pts[pts.length - 1],
       latest: vals[vals.length - 1],
       /** The value on the session being read, if this lift was trained then. */
       at: (i: number) => s.points.find(p => p.date === dates[i])?.value ?? null,
-      single: s.points.length === 1,
       delta: s.points.length > 1 ? vals[vals.length - 1] - vals[0] : null,
     }
   })
+  const labelYs = spreadLabels(lines.map(l => l.end[1]), 25, MT + 8, plotBottom - 12)
 
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${height}`} className="w-full" role="img" aria-label={yLabel ?? 'Estimated 1RM per lift'}>
+        {/* Heaviest first, so a lighter lift's area lies in front of it. */}
+        {style.fill && [...lines].sort((a, b) => b.peak - a.peak).map((l, i) => (
+          <SeriesFill
+            key={l.label} id={`${id}f${i}`} d={l.d} pts={l.pts}
+            color={l.hue} fill={style.fill!} baseline={plotBottom}
+          />
+        ))}
+
+        {style.grid && [0.2, 0.4, 0.6, 0.8].map(t => {
+          const gx = ML + t * (plotRight - ML)
+          return <line key={t} x1={gx} y1={MT} x2={gx} y2={plotBottom} stroke="var(--border-strong)" strokeWidth="0.5" />
+        })}
+
         {/* Shared gridlines — one scale, so these mean the same for every lift. */}
         {niceTicks(min, max).map(t => (
           <g key={t}>
@@ -350,30 +403,24 @@ function MultiLineChart({ series, yLabel }: { series: LineSeries[]; yLabel?: str
           />
         )}
 
-        {lines.map(l => {
+        {lines.map((l, i) => {
           const readAt = picked === null ? null : l.at(picked)
           return (
           <g key={l.label}>
             {/* A lift with one session has no line to draw, only a point. */}
-            {!l.single && (
-              <path
-                d={l.d} fill="none" stroke={l.hue} strokeWidth="1.9"
-                strokeDasharray={l.dash} strokeLinecap="round" strokeLinejoin="round"
-              />
-            )}
-            {l.end && <circle cx={l.end[0]} cy={l.end[1]} r="2.8" fill={l.hue} />}
-            {/* Its current value, beside the line that reached it. */}
-            {l.end && (
-              <text
-                x={l.end[0] + 5} y={l.end[1] + 4} fill={l.hue}
-                style={{ fontSize: 'var(--text-sm)', fontWeight: 700 }}
-              >
-                {fmt(l.latest)}
-              </text>
-            )}
+            <SeriesLine id={`${id}l${i}`} d={l.d} pts={l.pts} color={l.hue} style={style} />
+            <circle cx={l.end[0]} cy={l.end[1]} r="3.4" fill={l.hue} stroke="var(--chart-surface)" strokeWidth="1.4" />
+            {/* Named in ink, not in the lift's hue: the dot carries the colour
+                and the words have to be readable. */}
+            <text x={plotRight + 7} y={labelYs[i] - 1} fill="var(--ink-dim)" style={{ fontSize: 'var(--text-2xs)' }}>
+              {shortLiftName(l.label)}
+            </text>
+            <text x={plotRight + 7} y={labelYs[i] + 11} fill="var(--ink)" style={{ fontSize: 'var(--text-sm)', fontWeight: 700 }}>
+              {fmt(l.latest)}
+            </text>
             {readAt !== null && (
               <circle cx={xAt(picked!)} cy={y(readAt)} r="3.4" fill={l.hue}
-                      stroke="var(--bg)" strokeWidth="1.2" />
+                      stroke="var(--chart-surface)" strokeWidth="1.2" />
             )}
           </g>
         )})}
@@ -381,12 +428,14 @@ function MultiLineChart({ series, yLabel }: { series: LineSeries[]; yLabel?: str
         {/* One tap target per session, the full height of the plot — a data
             point is a few pixels across and a finger is not. */}
         {dates.map((date, i) => {
-          const half = dates.length > 1 ? (plotRight - ML) / (dates.length - 1) / 2 : (plotRight - ML) / 2
+          // Each session owns the ground halfway to its neighbours.
+          const from = i === 0 ? ML : (xAt(i - 1) + xAt(i)) / 2
+          const to = i === dates.length - 1 ? plotRight : (xAt(i) + xAt(i + 1)) / 2
           return (
             <rect
               key={date}
-              x={Math.max(ML, xAt(i) - half)} y={MT}
-              width={Math.min(half * 2, plotRight - ML)} height={plotBottom - MT}
+              x={from} y={MT}
+              width={to - from} height={plotBottom - MT}
               fill="transparent" style={{ cursor: 'pointer' }}
               onClick={() => setPicked(picked === i ? null : i)}
             />
@@ -401,8 +450,8 @@ function MultiLineChart({ series, yLabel }: { series: LineSeries[]; yLabel?: str
         )}
       </svg>
 
-      {/* Key and readout in one. Colour and dash together, so nothing rests on
-          colour alone; and when a session is being read it shows that day's
+      {/* Key and readout in one. Each swatch sits beside its lift's name and value;
+          and when a session is being read it shows that day's
           numbers rather than the latest, so there is one place to look. */}
       <div style={{ marginTop: 8 }}>
         <div
@@ -428,13 +477,13 @@ function MultiLineChart({ series, yLabel }: { series: LineSeries[]; yLabel?: str
             return (
               <span key={l.label} className="flex items-baseline" style={{ gap: 6 }}>
                 <svg width="16" height="6" aria-hidden="true" style={{ alignSelf: 'center' }}>
-                  <line x1="0" y1="3" x2="16" y2="3" stroke={l.hue} strokeWidth="1.9" strokeDasharray={l.dash} />
+                  <line x1="0" y1="3" x2="16" y2="3" stroke={l.hue} strokeWidth="2.5" strokeLinecap="round" />
                 </svg>
                 <span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>{l.label}</span>
                 <span
                   style={{
                     fontSize: 'var(--text-md)', fontWeight: 700,
-                    color: readAt === null ? 'var(--ink-dim)' : l.hue,
+                    color: readAt === null ? 'var(--ink-dim)' : 'var(--ink)',
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
@@ -482,10 +531,45 @@ interface BarChartProps {
   onSelect?: (index: number) => void
 }
 
+const BAR_FILL: Record<BarStyle['fill'], string> = {
+  gradient: 'linear-gradient(180deg, var(--chart-from), var(--chart-to))',
+  solid: 'var(--chart-from)',
+  heat: 'linear-gradient(0deg, var(--chart-from), var(--chart-to))',
+  outline: 'color-mix(in srgb, var(--chart-from) 22%, transparent)',
+}
+
+/** 6px blocks with a 2px gap, cut from the floor up. */
+const BLOCK_MASK = 'repeating-linear-gradient(0deg, #000 0 6px, transparent 6px 8px)'
+
+/** One bar, `pct` of its column tall. Unlit bars are the same bar, quieter. */
+function Bar({ style, pct, on }: { style: BarStyle; pct: number; on: boolean }) {
+  return (
+    <span
+      data-bar
+      className="absolute bottom-0"
+      style={{
+        left: 0, right: 0, minHeight: 3, height: `${pct}%`,
+        borderRadius: style.blocks ? 0 : 'var(--r-bar)',
+        background: BAR_FILL[style.fill],
+        // Heat is read against the whole column: a short bar stays at the cool
+        // end instead of squeezing the full ramp into itself.
+        ...(style.fill === 'heat' ? { backgroundSize: `100% ${10000 / pct}%`, backgroundPosition: 'bottom' } : {}),
+        ...(style.blocks ? { maskImage: BLOCK_MASK, WebkitMaskImage: BLOCK_MASK } : {}),
+        boxShadow: style.fill === 'outline'
+          ? 'inset 0 0 0 1px var(--chart-from)'
+          : style.glow && on ? '0 0 16px rgb(var(--accent-soft-rgb) / 0.44)' : 'none',
+        opacity: on ? 1 : 0.45,
+        transition: 'opacity var(--t-fast) ease',
+      }}
+    />
+  )
+}
+
 /** Narrowest a bar can get before its week label stops being readable. */
 const BAR_MIN_WIDTH = 26
 
 export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
+  const style = useChartStyle().bar
   const [selected, setSelected] = useState<number | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
 
@@ -515,12 +599,12 @@ export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
           position: 'absolute', top: 0, left: 0, zIndex: 2, pointerEvents: 'none',
           display: 'flex', alignItems: 'center', gap: 6,
           padding: '4px 9px', borderRadius: 'var(--r-pill)',
-          background: 'rgba(10,8,16,0.92)', border: '1px solid rgba(255,255,255,0.12)',
+          background: 'var(--elevated)', border: '1px solid var(--border-strong)',
           opacity: pill ? 1 : 0,
           transition: 'opacity var(--t-fast) ease',
         }}
       >
-        <span style={{ width: 6, height: 6, borderRadius: 2, background: 'var(--violet-200)' }} />
+        <span style={{ width: 6, height: 6, borderRadius: 2, background: 'var(--chart-from)' }} />
         <span
           style={{
             fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--ink)',
@@ -546,7 +630,8 @@ export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
         <div
           data-bar-row
           className="flex items-end"
-          style={{ gap: 7, height: 104, paddingTop: 26, minWidth: '100%' }}
+          // The padding clears the readout, which would otherwise cover the first bar.
+          style={{ gap: 7, height: 134, paddingTop: 36, minWidth: '100%' }}
         >
         {data.map((d, i) => {
           const on = i === lit && d.value > 0
@@ -587,22 +672,26 @@ export function BarChart({ data, unit = '', onSelect }: BarChartProps) {
                 flex: `1 0 ${BAR_MIN_WIDTH}px`, minWidth: BAR_MIN_WIDTH,
               }}
             >
+              {/* The column the bar is measured against. It takes the room left
+                  above the label; sized against the whole button instead, any
+                  bar past two-thirds was squashed to one height. */}
               <span
+                className="relative flex-1"
                 style={{
-                  width: '100%', minHeight: 3,
-                  height: d.value > 0 ? `${pct}%` : 3,
+                  width: `${style.width * 100}%`, minHeight: 0,
                   borderRadius: 'var(--r-bar)',
+                  background: style.track ? 'var(--chart-track)' : 'transparent',
+                }}
+              >
+                {d.value > 0
+                  ? <Bar style={style} pct={pct} on={on} />
                   // An empty period is neutral, never a faint accent — absence
                   // should not read as a small amount of something.
-                  background: d.value === 0
-                    ? 'rgba(255,255,255,0.06)'
-                    : on
-                      ? 'linear-gradient(180deg, var(--violet-200), var(--violet-700))'
-                      : 'linear-gradient(180deg, rgb(var(--accent-soft-rgb) / 0.33), rgb(var(--accent-deep-rgb) / 0.40))',
-                  boxShadow: on ? '0 0 16px rgb(var(--accent-soft-rgb) / 0.44)' : 'none',
-                  transition: 'background var(--t-fast) ease',
-                }}
-              />
+                  : <span
+                      className="absolute inset-x-0 bottom-0"
+                      style={{ height: 3, borderRadius: 'var(--r-bar)', background: 'var(--ink-ghost)' }}
+                    />}
+              </span>
               <span
                 className="uppercase"
                 style={{

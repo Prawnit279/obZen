@@ -46,23 +46,21 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
 - Dexie v4 — 24 tables, schema version 4. Non-indexed fields (`rpe`, `isAmrap`,
   `isSupplemental`, `circuitId`, `circuits`) were added without a version bump;
   only indexes are versioned.
-- **10 themes**, five dark and five light. A dark theme is `--bg`, six accent
-  steps and three accent channels, nothing more; the light themes share one
-  restatement of the whole token set and add only their own ramp. Four
-  families — Amethyst, Cobalt, Raspberry, Lagoon — exist in both modes; Ember
-  and Daylight are one-offs.
-- **Amethyst is the default**, and so defines the base ramp in `:root` rather
-  than overriding it — its `[data-theme]` block only registers `color-scheme`.
-  Violet, Crimson, Void Purple and Steel Blue were retired. The choice is
-  persisted, so retiring one strands whoever had it selected: `RETIRED_THEMES`
-  in `useThemeStore` maps each to a survivor, and both the boot-time DOM apply
-  and the zustand `migrate` resolve through it so the two cannot disagree.
-  Violet was the default, so that migration is the one most devices take.
+- **12 themes**. Amethyst is the default and is what `:root` declares. The other
+  eleven, in `styles/design-systems.css`, change shape, type and charts as well as
+  colour — Carbon, Ant, Shadcn, Fluent, PIE, Porsche, Material, NVIDIA, Astro,
+  Gradient Dark, Fitness. How each draws lines, bars and the gauge is
+  `config/chartStyles.ts`. Names are placeholders until Pronit renames them:
+  change `name` in `useThemeStore`, never `id`. Gradient Dark and Fitness come
+  from Freepik, so the "Designed by Freepik" credit in the switcher has to stay.
+  The other colour families and every light theme were removed 2026-12-27 at
+  Pronit's request. A stored id that no longer exists becomes Amethyst; removing
+  another means raising the store's `version` so `migrate` runs.
 - Tinted surfaces mix from `--accent-rgb` / `--accent-soft-rgb` /
   `--accent-deep-rgb` rather than literal violet rgba. Until they did, every
   theme wore a violet wash: a selected day tab came out lavender in the blue
   theme. The only accent literals left are the switcher's own swatches, which
-  must stay literal: all fourteen render while one theme is active, so a var
+  must stay literal: they all render while one theme is active, so a var
   would paint them identically. A sweep that matches only `rgba(...)` misses
   bare hex — a chart fill survived the first pass that way.
 - PWA: service worker, manifest, offline-first
@@ -194,7 +192,7 @@ Meetings, Projects kanban.
 (Profile, then Appearance) come first, then the one you act on (Data), then the
 ones you only read. Everything in that last group folds — Appearance, Storage,
 Image Cache, Migration, App — and each closed header carries its own answer, so
-Appearance reads "Amethyst · dark" and Storage reads "24.8 KB" without opening.
+Appearance reads "Amethyst" and Storage reads "24.8 KB" without opening.
 A folded section that says nothing only costs a tap.
 
 ### Data

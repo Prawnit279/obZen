@@ -65,10 +65,15 @@ describe('monotoneCubic', () => {
     expect(monotoneCubic([])).toBe('')
   })
 
-  it('joins two points without inventing a curve between them', () => {
+  it('joins two points without leaving the space between them', () => {
     const ys = pathYs(monotoneCubic([[0, 0], [10, 20]]))
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(0)
     expect(Math.max(...ys)).toBeLessThanOrEqual(20)
+  })
+
+  it('eases between two points rather than ruling a line', () => {
+    // Control points level with their own ends: an S, not a diagonal.
+    expect(pathYs(monotoneCubic([[0, 0], [30, 20]]))).toEqual([0, 0, 20, 20])
   })
 
   it('survives points that share an x without emitting NaN', () => {
@@ -93,7 +98,8 @@ describe('LineChart — several lifts', () => {
   it('names every lift on the chart itself', () => {
     render(<LineChart series={[squat, bench, deadlift]} />)
     for (const name of ['Barbell Squat', 'Bench Press', 'Deadlift']) {
-      expect(screen.getByText(name)).toBeInTheDocument()
+      // 'Deadlift' is short enough to be both the line's end label and the key.
+      expect(screen.getAllByText(name).length).toBeGreaterThan(0)
     }
   })
 
@@ -212,7 +218,7 @@ describe('LineChart — one lift', () => {
   it('draws an area with a labelled axis', () => {
     const { container } = render(<LineChart series={[squat]} yLabel="Estimated 1RM" />)
 
-    expect(container.querySelector('path[fill="url(#areaFill)"]')).toBeTruthy()
+    expect(container.querySelector('path[fill^="url(#"]')).toBeTruthy()
     // Axis ticks are the point of this form: it has room for a real scale.
     expect(container.querySelectorAll('text').length).toBeGreaterThan(2)
   })

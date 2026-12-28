@@ -1,0 +1,669 @@
+/* ── Design-system themes ─────────────────────────────────────────────────
+   The accent families in globals.css are a ground and six steps, everything
+   else shared. These change the shape of the app as well as its colour —
+   rhythm, radii, type and depth — because that is what separates one design
+   system from another. Each also draws its charts its own way; that half is in
+   config/chartStyles.ts.
+
+   Each is a reading of a public design system, not a copy of one: the ratios
+   and decisions, not anyone's assets. No logo, no proprietary typeface, no
+   claim of endorsement. Fonts are asked for by name and none are bundled, so
+   where one is missing only the letterforms change, never the layout.
+
+   Outside `@layer`, and imported after globals.css: these tie with `:root` on
+   specificity and win on order. The print block in globals.css still beats
+   them, because it matches `:root[data-theme]`.
+
+   --violet-400 is the fill that carries --on-accent, and tabs run from it to
+   --violet-900. A system with flat fills sets both to the same colour. */
+
+/* ── Carbon ──
+   After IBM's Carbon: square, dense, engineered. Gray 100 ground, Gray 90 one
+   layer up, Blue 60 interactive, and the published 8px mini-unit spacing. */
+[data-theme="carbon"] {
+  --bg: #161616;
+  --surface: #161616;
+  --elevated: #262626;
+  --card: #262626;
+  --card-accent: #262626;
+  --chart-surface: #262626;
+  --hairline: #393939;
+  --hairline-soft: #333333;
+  --border-strong: #525252;
+
+  --ink: #F4F4F4;
+  --ink-2: #C6C6C6;
+  --ink-dim: #B5B5B5;
+  --ink-faint: #A8A8A8;
+  --ink-off: #8D8D8D;
+  --ink-ghost: #6F6F6F;
+
+  --accent-rgb: 15 98 254;
+  --accent-soft-rgb: 120 169 255;
+  --accent-deep-rgb: 0 45 156;
+  --violet-100: #D0E2FF;
+  --violet-200: #78A9FF;
+  --violet-400: #0F62FE;
+  --violet-600: #0043CE;
+  --violet-700: #002D9C;
+  --violet-900: #0F62FE;
+  --on-accent: #FFFFFF;
+
+  --primary-fill: #0F62FE;
+  --on-primary: #FFFFFF;
+  --primary-shadow: none;
+
+  --chart-from: #4589FF;
+  --chart-to: #0043CE;
+  --chart-track: #393939;
+
+  --font-sans: 'IBM Plex Sans', 'Inter', system-ui, sans-serif;
+
+  --r-card: 0px;
+  --r-inset: 0px;
+  --r-control: 0px;
+  --r-bar: 0px;
+  --r-pill: 0px;
+
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 8px;
+  --space-3: 12px;
+  --space-3-5: 12px;
+  --space-4: 16px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-7: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  --muscle-secondary: #009D9A;
+
+  color-scheme: dark;
+}
+
+/* ── Ant ──
+   After Ant Design, built for dense, information-heavy screens. Its published
+   seeds: #1677ff, a 6px radius, a 4px size unit, system fonts. */
+[data-theme="ant"] {
+  --bg: #000000;
+  --surface: #141414;
+  --elevated: #1F1F1F;
+  --card: #1F1F1F;
+  --card-accent: #1F1F1F;
+  --chart-surface: #1F1F1F;
+  --hairline: #303030;
+  --hairline-soft: #2A2A2A;
+  --border-strong: #434343;
+
+  --ink: #E6E6E6;
+  --ink-2: #C9C9C9;
+  --ink-dim: #ACACAC;
+  --ink-faint: #969696;
+  --ink-off: #7D7D7D;
+  --ink-ghost: #5A5A5A;
+
+  --accent-rgb: 9 88 217;
+  --accent-soft-rgb: 105 177 255;
+  --accent-deep-rgb: 0 62 179;
+  --violet-100: #BAE0FF;
+  --violet-200: #69B1FF;
+  --violet-400: #0958D9;
+  --violet-600: #0958D9;
+  --violet-700: #003EB3;
+  --violet-900: #0958D9;
+  --on-accent: #FFFFFF;
+
+  --primary-fill: #0958D9;
+  --on-primary: #FFFFFF;
+  --primary-shadow: none;
+
+  --chart-from: #1677FF;
+  --chart-to: #0958D9;
+  --chart-track: #303030;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --r-card: 8px;
+  --r-inset: 6px;
+  --r-control: 6px;
+  --r-bar: 4px;
+  --r-pill: 999px;
+
+  --space-2: 8px;
+  --space-2-5: 8px;
+  --space-3: 12px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 16px;
+  --space-8: 24px;
+  --space-10: 32px;
+  --space-12: 40px;
+
+  --muscle-secondary: #13A8A8;
+
+  color-scheme: dark;
+}
+
+/* ── Shadcn ──
+   After shadcn/ui. Neutral: the accent is near-white rather than a hue, and
+   the greys, the air and one 0.5rem radius do the work. Zinc throughout. */
+[data-theme="shadcn"] {
+  --bg: #09090B;
+  --surface: #09090B;
+  --elevated: #18181B;
+  --card: #18181B;
+  --card-accent: #18181B;
+  --chart-surface: #18181B;
+  --hairline: #27272A;
+  --hairline-soft: #222225;
+  --border-strong: #3F3F46;
+
+  --ink: #FAFAFA;
+  --ink-2: #D4D4D8;
+  --ink-dim: #A1A1AA;
+  --ink-faint: #93939D;
+  --ink-off: #71717A;
+  --ink-ghost: #52525B;
+
+  --accent-rgb: 228 228 231;
+  --accent-soft-rgb: 228 228 231;
+  --accent-deep-rgb: 63 63 70;
+  --violet-100: #FAFAFA;
+  --violet-200: #E4E4E7;
+  --violet-400: #E4E4E7;
+  --violet-600: #A1A1AA;
+  --violet-700: #3F3F46;
+  --violet-900: #E4E4E7;
+  --on-accent: #18181B;
+
+  --primary-fill: #FAFAFA;
+  --on-primary: #18181B;
+  --primary-shadow: none;
+
+  --chart-from: #E4E4E7;
+  --chart-to: #A1A1AA;
+  --chart-track: #27272A;
+
+  --font-sans: 'Inter', system-ui, sans-serif;
+
+  --r-card: 8px;
+  --r-inset: 8px;
+  --r-control: 6px;
+  --r-bar: 6px;
+  --r-pill: 999px;
+
+  --space-3: 14px;
+  --space-4: 18px;
+  --space-5: 22px;
+  --space-6: 28px;
+  --space-8: 36px;
+  --space-10: 44px;
+
+  color-scheme: dark;
+}
+
+/* ── Fluent ──
+   After Microsoft's Fluent 2, web dark: neutral greys in small steps, brand 70
+   for fills and brand 100 for marks, radii of 4, 6 and 8. */
+[data-theme="fluent"] {
+  --bg: #1F1F1F;
+  --surface: #141414;
+  --elevated: #292929;
+  --card: #292929;
+  --card-accent: #292929;
+  --chart-surface: #292929;
+  --hairline: #525252;
+  --hairline-soft: #3D3D3D;
+  --border-strong: #666666;
+
+  --ink: #FFFFFF;
+  --ink-2: #D6D6D6;
+  --ink-dim: #ADADAD;
+  --ink-faint: #A3A3A3;
+  --ink-off: #999999;
+  --ink-ghost: #666666;
+
+  --accent-rgb: 17 94 163;
+  --accent-soft-rgb: 98 171 245;
+  --accent-deep-rgb: 14 71 117;
+  --violet-100: #CFE4FA;
+  --violet-200: #62ABF5;
+  --violet-400: #115EA3;
+  --violet-600: #0F548C;
+  --violet-700: #0E4775;
+  --violet-900: #115EA3;
+  --on-accent: #FFFFFF;
+
+  --primary-fill: #115EA3;
+  --on-primary: #FFFFFF;
+  --primary-shadow: none;
+
+  --chart-from: #479EF5;
+  --chart-to: #115EA3;
+  --chart-track: #3D3D3D;
+
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --r-card: 8px;
+  --r-inset: 6px;
+  --r-control: 4px;
+  --r-bar: 2px;
+  --r-pill: 999px;
+
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 16px;
+  --space-6: 20px;
+  --space-8: 24px;
+  --space-10: 32px;
+
+  --muscle-secondary: #00A2AD;
+
+  color-scheme: dark;
+}
+
+/* ── PIE ──
+   After Just Eat Takeaway's PIE: warm truffle greys rather than neutral ones,
+   and the orange at full strength. White on that orange is only 3:1, so the
+   fill carries truffle text instead. */
+[data-theme="pie"] {
+  --bg: #1C1A17;
+  --surface: #1C1A17;
+  --elevated: #2B2A28;
+  --card: #2B2A28;
+  --card-accent: #2B2A28;
+  --chart-surface: #2B2A28;
+  --hairline: #3F3D39;
+  --hairline-soft: #353431;
+  --border-strong: #59564F;
+
+  --ink: #FDFDFB;
+  --ink-2: #E7E2DA;
+  --ink-dim: #BEB7AC;
+  --ink-faint: #A29C92;
+  --ink-off: #8C867E;
+  --ink-ghost: #59564F;
+
+  --accent-rgb: 243 104 5;
+  --accent-soft-rgb: 255 153 51;
+  --accent-deep-rgb: 148 70 0;
+  --violet-100: #FDDFC3;
+  --violet-200: #FF9933;
+  --violet-400: #F36805;
+  --violet-600: #B45512;
+  --violet-700: #944600;
+  --violet-900: #F36805;
+  --on-accent: #1C1A17;
+
+  --primary-fill: #F36805;
+  --on-primary: #1C1A17;
+  --primary-shadow: none;
+
+  --chart-from: #F36805;
+  --chart-to: #944600;
+  --chart-track: #3F3D39;
+
+  --font-sans: Arial, system-ui, sans-serif;
+
+  --r-card: 16px;
+  --r-inset: 12px;
+  --r-control: 12px;
+  --r-bar: 8px;
+  --r-pill: 999px;
+
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  color-scheme: dark;
+}
+
+/* ── Porsche ──
+   After the Porsche Design System: near-black canvas, near-white controls and
+   large radii, with its one blue kept for the instruments. */
+[data-theme="porsche"] {
+  --bg: #010205;
+  --surface: #010205;
+  --elevated: #19191A;
+  --card: #19191A;
+  --card-accent: #19191A;
+  --chart-surface: #19191A;
+  --hairline: #303032;
+  --hairline-soft: #262627;
+  --border-strong: #4C4C4F;
+
+  --ink: #FAFBFF;
+  --ink-2: #D9D9DD;
+  --ink-dim: #ABABB0;
+  --ink-faint: #97979C;
+  --ink-off: #7D7D82;
+  --ink-ghost: #4C4C4F;
+
+  --accent-rgb: 250 251 255;
+  --accent-soft-rgb: 227 228 232;
+  --accent-deep-rgb: 76 76 79;
+  --violet-100: #FAFBFF;
+  --violet-200: #E3E4E8;
+  --violet-400: #FAFBFF;
+  --violet-600: #97979C;
+  --violet-700: #4C4C4F;
+  --violet-900: #FAFBFF;
+  --on-accent: #010205;
+
+  --primary-fill: #FAFBFF;
+  --on-primary: #010205;
+  --primary-shadow: none;
+
+  --chart-from: #178BFF;
+  --chart-to: #0B4C8F;
+  --chart-track: #303032;
+
+  --font-sans: 'Helvetica Neue', Arial, sans-serif;
+
+  --r-card: 24px;
+  --r-inset: 16px;
+  --r-control: 8px;
+  --r-bar: 2px;
+  --r-pill: 999px;
+
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 28px;
+  --space-8: 36px;
+  --space-10: 48px;
+
+  color-scheme: dark;
+}
+
+/* ── Material ──
+   After Google's Material 3, the baseline dark scheme: tonal surfaces and a
+   pale primary that carries dark text. */
+[data-theme="material"] {
+  --bg: #141218;
+  --surface: #141218;
+  --elevated: #211F26;
+  --card: #211F26;
+  --card-accent: #211F26;
+  --chart-surface: #211F26;
+  --hairline: #49454F;
+  --hairline-soft: #36343B;
+  --border-strong: #938F99;
+
+  --ink: #E6E0E9;
+  --ink-2: #CAC4D0;
+  --ink-dim: #B8B2BE;
+  --ink-faint: #A39DA9;
+  --ink-off: #938F99;
+  --ink-ghost: #605D66;
+
+  --accent-rgb: 208 188 255;
+  --accent-soft-rgb: 208 188 255;
+  --accent-deep-rgb: 79 55 139;
+  --violet-100: #EADDFF;
+  --violet-200: #D0BCFF;
+  --violet-400: #D0BCFF;
+  --violet-600: #6750A4;
+  --violet-700: #4F378B;
+  --violet-900: #D0BCFF;
+  --on-accent: #381E72;
+
+  --primary-fill: #D0BCFF;
+  --on-primary: #381E72;
+  --primary-shadow: none;
+
+  --chart-from: #D0BCFF;
+  --chart-to: #6750A4;
+  --chart-track: #36343B;
+
+  --font-sans: Roboto, system-ui, sans-serif;
+
+  --r-card: 12px;
+  --r-inset: 12px;
+  --r-control: 20px;
+  --r-bar: 4px;
+  --r-pill: 999px;
+
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  color-scheme: dark;
+}
+
+/* ── NVIDIA ──
+   After NVIDIA Elements: a black shell, blue-grey containers and one green,
+   packed tight. */
+[data-theme="nvidia"] {
+  --bg: #000000;
+  --surface: #000000;
+  --elevated: #191A1F;
+  --card: #191A1F;
+  --card-accent: #191A1F;
+  --chart-surface: #191A1F;
+  --hairline: #2F333C;
+  --hairline-soft: #292B32;
+  --border-strong: #434753;
+
+  --ink: #E6EEFF;
+  --ink-2: #C6CDE2;
+  --ink-dim: #979EB2;
+  --ink-faint: #8D94A8;
+  --ink-off: #7A8194;
+  --ink-ghost: #5F636F;
+
+  --accent-rgb: 111 162 0;
+  --accent-soft-rgb: 137 191 40;
+  --accent-deep-rgb: 57 80 20;
+  --violet-100: #EDFBDE;
+  --violet-200: #89BF28;
+  --violet-400: #6FA200;
+  --violet-600: #588100;
+  --violet-700: #395014;
+  --violet-900: #6FA200;
+  --on-accent: #000000;
+
+  --primary-fill: #6FA200;
+  --on-primary: #000000;
+  --primary-shadow: none;
+
+  --chart-from: #7EB600;
+  --chart-to: #395014;
+  --chart-track: #2F333C;
+
+  --font-sans: 'Inter', system-ui, sans-serif;
+
+  --r-card: 8px;
+  --r-inset: 6px;
+  --r-control: 4px;
+  --r-bar: 1px;
+  --r-pill: 999px;
+
+  --space-2: 8px;
+  --space-2-5: 8px;
+  --space-3: 8px;
+  --space-3-5: 12px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 16px;
+  --space-8: 24px;
+  --space-10: 32px;
+  --space-12: 48px;
+
+  color-scheme: dark;
+}
+
+/* ── Astro ──
+   After Astro UXDS, made for spacecraft consoles: navy surfaces, 3px corners,
+   a light blue for anything that can be pressed. */
+[data-theme="astro"] {
+  --bg: #101923;
+  --surface: #172635;
+  --elevated: #1B2D3E;
+  --card: #1B2D3E;
+  --card-accent: #1B2D3E;
+  --chart-surface: #1B2D3E;
+  --hairline: #1C3F5E;
+  --hairline-soft: #203548;
+  --border-strong: #2B659B;
+
+  --ink: #FFFFFF;
+  --ink-2: #D4D8DD;
+  --ink-dim: #B0B7C1;
+  --ink-faint: #A4ABB6;
+  --ink-off: #8A94A2;
+  --ink-ghost: #56687A;
+
+  --accent-rgb: 77 172 255;
+  --accent-soft-rgb: 77 172 255;
+  --accent-deep-rgb: 28 63 94;
+  --violet-100: #92CBFF;
+  --violet-200: #4DACFF;
+  --violet-400: #4DACFF;
+  --violet-600: #2B659B;
+  --violet-700: #1C3F5E;
+  --violet-900: #4DACFF;
+  --on-accent: #080C11;
+
+  --primary-fill: #4DACFF;
+  --on-primary: #080C11;
+  --primary-shadow: none;
+
+  --chart-from: #00C7CB;
+  --chart-to: #4DACFF;
+  --chart-track: #101923;
+
+  --font-sans: Roboto, system-ui, sans-serif;
+
+  --r-card: 3px;
+  --r-inset: 3px;
+  --r-control: 3px;
+  --r-bar: 0px;
+  --r-pill: 999px;
+
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --muscle-secondary: #938BDB;
+
+  color-scheme: dark;
+}
+
+/* ── Gradient Dark ──
+   Not a design system: built from a set of Freepik chart boards, all violet
+   grounds and mint-to-teal marks. */
+[data-theme="gradient-dark"] {
+  --bg: #2A1445;
+  --surface: #2A1445;
+  --elevated: #1A1033;
+  --card: #1A1033;
+  --card-accent: #1A1033;
+  --chart-surface: #1A1033;
+  --hairline: #38285A;
+  --hairline-soft: #2C1F4A;
+  --border-strong: #5A3580;
+
+  --ink: #F3F0FF;
+  --ink-2: #D6CCF0;
+  --ink-dim: #B4A8D6;
+  --ink-faint: #A195C6;
+  --ink-off: #8A7DB0;
+  --ink-ghost: #5F5288;
+
+  --accent-rgb: 0 175 185;
+  --accent-soft-rgb: 127 220 214;
+  --accent-deep-rgb: 105 65 138;
+  --violet-100: #C9F2E6;
+  --violet-200: #7FDCD6;
+  --violet-400: #00AFB9;
+  --violet-600: #02808A;
+  --violet-700: #69418A;
+  --violet-900: #7FDCD6;
+  --on-accent: #0C0620;
+
+  --primary-fill: linear-gradient(145deg, #C9F2E6, #00AFB9);
+  --on-primary: #0C0620;
+  --primary-shadow: 0 8px 26px rgb(0 175 185 / 0.35);
+
+  --chart-from: #7FDCD6;
+  --chart-to: #00AFB9;
+  --chart-track: #5A3580;
+
+  --font-sans: 'Montserrat', 'Satoshi', system-ui, sans-serif;
+
+  --r-card: 12px;
+  --r-inset: 10px;
+  --r-control: 12px;
+  --r-bar: 6px;
+  --r-pill: 999px;
+
+  --page-wash: linear-gradient(180deg, #2A1445, #0C0620);
+
+  color-scheme: dark;
+}
+
+/* ── Fitness ──
+   Also from Freepik, a fitness-app board: coral into yellow on aubergine. */
+[data-theme="fitness"] {
+  --bg: #130C1F;
+  --surface: #130C1F;
+  --elevated: #1F172B;
+  --card: #1F172B;
+  --card-accent: #1F172B;
+  --chart-surface: #1F172B;
+  --hairline: #3A304B;
+  --hairline-soft: #2E253D;
+  --border-strong: #564A6B;
+
+  --ink: #FFFFFF;
+  --ink-2: #DDD7E6;
+  --ink-dim: #A79FB5;
+  --ink-faint: #9C93AB;
+  --ink-off: #857C95;
+  --ink-ghost: #5A506B;
+
+  --accent-rgb: 255 95 82;
+  --accent-soft-rgb: 255 138 127;
+  --accent-deep-rgb: 122 46 51;
+  --violet-100: #F2E055;
+  --violet-200: #FF8A7F;
+  --violet-400: #FF5F52;
+  --violet-600: #C9453B;
+  --violet-700: #7A2E33;
+  --violet-900: #F9A254;
+  --on-accent: #130C1F;
+
+  --primary-fill: linear-gradient(145deg, #F2E055, #FF5F52);
+  --on-primary: #130C1F;
+  --primary-shadow: none;
+
+  --chart-from: #F2E055;
+  --chart-to: #FF5F52;
+  --chart-track: #35294A;
+
+  --font-sans: 'Montserrat', 'Satoshi', system-ui, sans-serif;
+
+  --r-card: 14px;
+  --r-inset: 12px;
+  --r-control: 12px;
+  --r-bar: 3px;
+  --r-pill: 999px;
+
+  color-scheme: dark;
+}
