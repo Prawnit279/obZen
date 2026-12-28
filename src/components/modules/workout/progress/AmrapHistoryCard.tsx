@@ -91,12 +91,12 @@ function LiftHistory({ attempts }: { attempts: AmrapAttempt[] }) {
         <div
           key={`${a.date}-${i}`}
           className="flex items-baseline"
-          style={{ gap: 10, marginTop: 7, fontVariantNumeric: 'tabular-nums' }}
+          style={{ gap: 8, marginTop: 7, fontVariantNumeric: 'tabular-nums' }}
         >
-          <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', width: '3.6em', flexShrink: 0 }}>
+          <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', minWidth: '3em', flexShrink: 0, whiteSpace: 'nowrap' }}>
             {a.date.slice(5)}
           </span>
-          <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', width: '3.4em', flexShrink: 0 }}>
+          <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', minWidth: '3.1em', flexShrink: 0, whiteSpace: 'nowrap' }}>
             W{a.week}·c{a.cycle}
           </span>
           <span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-2)', flex: 1 }}>
@@ -107,7 +107,7 @@ function LiftHistory({ attempts }: { attempts: AmrapAttempt[] }) {
                 this the tally counted it as one with nothing on screen to say
                 so. Silent on the usual case, so the column stays readable. */}
             {offPrescription(a) && (
-              <span style={{ color: 'var(--ink-faint)' }}>
+              <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', whiteSpace: 'nowrap' }}>
                 {' '}· asked {a.prescribedWeightLb}
               </span>
             )}
