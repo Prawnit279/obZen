@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { programById } from '@/data/programs'
-import type { AcceptedSession } from '@/lib/liftWave'
+import type { AcceptedSession, TmEdit } from '@/lib/liftWave'
 
 /**
  * The training block currently being run.
@@ -40,13 +40,19 @@ export interface ActiveBlock {
    * Absent on a block that has never needed one.
    */
   countedAnyway?: AcceptedSession[]
+  /** Training maxes set by hand since the block began. Absent when there are none. */
+  tmEdits?: TmEdit[]
 }
 
 interface BlockState {
   block: ActiveBlock | null
   start: (block: ActiveBlock) => void
-  /** Corrects the training max a lift *starts* from, as a reset does. */
-  setTrainingMax: (exerciseId: string, lb: number) => void
+  /**
+   * Sets a lift's training max from its next session on. `after` is its last
+   * session's date. Changing the number the block began with instead would
+   * re-judge every session already logged. A lift with none yet begins from it.
+   */
+  setTrainingMax: (exerciseId: string, lb: number, after: string | null) => void
   /** Takes a session that fell short as that week's work regardless. */
   countAnyway: (exerciseId: string, date: string) => void
   end: () => void
@@ -63,6 +69,17 @@ function validAcceptances(raw: unknown): AcceptedSession[] | undefined {
   return kept.length > 0 ? kept : undefined
 }
 
+/** Hand-set training maxes that survived storage, on the same terms. */
+function validTmEdits(raw: unknown): TmEdit[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const kept = raw.filter((e): e is TmEdit =>
+    e != null
+    && typeof (e as TmEdit).exerciseId === 'string'
+    && Number.isFinite((e as TmEdit).lb) && (e as TmEdit).lb > 0
+    && ((e as TmEdit).after === null || /^\d{4}-\d{2}-\d{2}$/.test(String((e as TmEdit).after))))
+  return kept.length > 0 ? kept : undefined
+}
+
 export const useBlockStore = create<BlockState>()(
   persist(
     set => ({
@@ -70,10 +87,16 @@ export const useBlockStore = create<BlockState>()(
 
       start: (block) => set({ block }),
 
-      setTrainingMax: (exerciseId, lb) =>
-        set(s => (s.block === null || !(lb > 0) ? s : {
-          block: { ...s.block, trainingMaxLb: { ...s.block.trainingMaxLb, [exerciseId]: lb } },
-        })),
+      setTrainingMax: (exerciseId, lb, after) =>
+        set(s => {
+          if (s.block === null || !(lb > 0) || !Number.isFinite(lb)) return s
+          if (!(s.block.trainingMaxLb[exerciseId] > 0)) {
+            return { block: { ...s.block, trainingMaxLb: { ...s.block.trainingMaxLb, [exerciseId]: lb } } }
+          }
+          const others = (s.block.tmEdits ?? [])
+            .filter(e => e.exerciseId !== exerciseId || e.after !== after)
+          return { block: { ...s.block, tmEdits: [...others, { exerciseId, lb, after }] } }
+        }),
 
       countAnyway: (exerciseId, date) =>
         set(s => {
@@ -122,6 +145,7 @@ export const useBlockStore = create<BlockState>()(
                 // rather than carried into the walk, where it would silently
                 // advance a lift on a session nobody accepted.
                 countedAnyway: validAcceptances(b!.countedAnyway),
+                tmEdits: validTmEdits(b!.tmEdits),
               }
             : null,
         }

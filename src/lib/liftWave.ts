@@ -42,6 +42,19 @@ export interface AcceptedSession {
   date: string
 }
 
+/**
+ * A training max the lifter set by hand, part-way through a block.
+ *
+ * Pinned to the last session before it rather than to the day it was typed, so
+ * it is clear which side of the change a session logged that day falls on.
+ */
+export interface TmEdit {
+  exerciseId: string
+  lb: number
+  /** Date of the lift's last session at the time; null when there was none. */
+  after: string | null
+}
+
 /** One logged working day, and what the wave made of it. */
 export interface LiftStep {
   date: string
@@ -81,6 +94,7 @@ export interface WalkInput {
   exerciseId: string
   sessions: WorkoutDaySession[]
   accepted: AcceptedSession[]
+  edits?: TmEdit[]
 }
 
 /** A day this lift was trained, and what the day's working set moved. */
@@ -155,7 +169,21 @@ export function walkLift(input: WalkInput): LiftWalk {
   let verdict: TmVerdict | null = null
   let reason: string | null = null
 
+  let edits = (input.edits ?? [])
+    .filter(e => e.exerciseId === exerciseId)
+    .sort((a, b) => (a.after ?? '').localeCompare(b.after ?? ''))
+  /** Takes on every edit made before `date`. A number set by hand has no verdict. */
+  const applyEditsBefore = (date: string) => {
+    const due = edits.filter(e => (e.after ?? '') < date)
+    if (due.length === 0) return
+    edits = edits.slice(due.length)
+    tm = due[due.length - 1].lb
+    verdict = null
+    reason = null
+  }
+
   for (const day of days) {
+    applyEditsBefore(day.date)
     const week = perCycle > 0 ? (done % perCycle) + 1 : 1
     const cycle = perCycle > 0 ? Math.floor(done / perCycle) + 1 : 1
     const wave = fiveThreeOneWave(tm, waveWeekFor(week))
@@ -189,6 +217,8 @@ export function walkLift(input: WalkInput): LiftWalk {
       }
     }
   }
+
+  applyEditsBefore('9999-12-31')
 
   // A lighter day logged after the last one that counted is what a deload
   // looks like from the log, now that every trained day carries a working set.

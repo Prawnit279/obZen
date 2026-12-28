@@ -76,7 +76,7 @@ describe('BlockCard', () => {
   it('shows each lift on its own week, not one week for the block', () => {
     render(
       <BlockCard block={block} todayISO={wk(9)} sessions={onPlan(2, 'barbell-squat')}
-        onCountAnyway={noop} onEnd={noop} />
+        onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />
     )
     expect(within(liftRow(SQUAT)).getByText(/wk 3/)).toBeTruthy()
     expect(within(liftRow(BENCH)).getByText(/wk 1/)).toBeTruthy()
@@ -85,32 +85,35 @@ describe('BlockCard', () => {
   it('calls out the deload on the lift that owes one', () => {
     render(
       <BlockCard block={block} todayISO={wk(4)} sessions={onPlan(3, 'barbell-squat')}
-        onCountAnyway={noop} onEnd={noop} />
+        onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />
     )
     expect(within(liftRow(SQUAT)).getByText(/deload/)).toBeTruthy()
     expect(within(liftRow(BENCH)).queryByText(/deload/)).toBeNull()
   })
 
-  it('reads the block header as elapsed time, so it cannot pass for a prescription', () => {
-    render(<BlockCard block={block} todayISO={wk(3)} sessions={[]} onCountAnyway={noop} onEnd={noop} />)
-    expect(screen.getByText(/elapsed/)).toBeTruthy()
+  it('heads the block with the top sets made, which agree with the lifts below', () => {
+    render(<BlockCard block={block} todayISO={wk(9)} sessions={onPlan(2, SQUAT)}
+      onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
+    expect(screen.getByText(/2 of 6 top sets/)).toBeTruthy()
+    const bar = screen.getByRole('progressbar')
+    expect([bar.getAttribute('aria-valuenow'), bar.getAttribute('aria-valuemax')]).toEqual(['2', '6'])
   })
 
   it('advances on work that made the weight, flagged or not', () => {
     const unflagged = [day(wk(1), 'barbell-squat', asks(1, 'barbell-squat'), false)]
-    render(<BlockCard block={block} todayISO={wk(3)} sessions={unflagged} onCountAnyway={noop} onEnd={noop} />)
+    render(<BlockCard block={block} todayISO={wk(3)} sessions={unflagged} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
     expect(within(liftRow(SQUAT)).getByText(/wk 2/)).toBeTruthy()
   })
 
   it('still does not advance on work that came up short', () => {
     const light = [day(wk(1), 'barbell-squat', asks(1, 'barbell-squat') - 20, false)]
-    render(<BlockCard block={block} todayISO={wk(3)} sessions={light} onCountAnyway={noop} onEnd={noop} />)
+    render(<BlockCard block={block} todayISO={wk(3)} sessions={light} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
     expect(within(liftRow(SQUAT)).getByText(/wk 1/)).toBeTruthy()
   })
 
   it('says nothing at all before the block began', () => {
     const { container } = render(
-      <BlockCard block={block} todayISO="2026-09-01" sessions={[]} onCountAnyway={noop} onEnd={noop} />
+      <BlockCard block={block} todayISO="2026-09-01" sessions={[]} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />
     )
     expect(container.firstChild).toBeNull()
   })
@@ -120,12 +123,12 @@ describe('a lift held up by a session that fell short', () => {
   const short = [day(wk(1), 'barbell-squat', asks(1, 'barbell-squat') - 10)]
 
   it('does not advance it', () => {
-    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onEnd={noop} />)
+    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
     expect(within(liftRow(SQUAT)).getByText(/wk 1/)).toBeTruthy()
   })
 
   it('says which session, and what it was short of', () => {
-    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onEnd={noop} />)
+    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
     const row = liftRow(SQUAT)
     expect(within(row).getByText(/lifted 260/)).toBeTruthy()
     expect(within(row).getByText(/asked 270/)).toBeTruthy()
@@ -133,14 +136,14 @@ describe('a lift held up by a session that fell short', () => {
 
   it('offers to take it anyway, naming the lift and the day', () => {
     const onCountAnyway = vi.fn()
-    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={onCountAnyway} onEnd={noop} />)
+    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={onCountAnyway} onSetTrainingMax={noop} onEnd={noop} />)
     fireEvent.click(within(liftRow(SQUAT)).getByText(/Count it anyway/))
     expect(onCountAnyway).toHaveBeenCalledWith('barbell-squat', wk(1))
   })
 
   it('stops offering once the session has been accepted', () => {
     const accepted: ActiveBlock = { ...block, countedAnyway: [{ exerciseId: 'barbell-squat', date: wk(1) }] }
-    render(<BlockCard block={accepted} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onEnd={noop} />)
+    render(<BlockCard block={accepted} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
     const row = liftRow(SQUAT)
     expect(within(row).queryByText(/Count it anyway/)).toBeNull()
     expect(within(row).getByText(/wk 2/)).toBeTruthy()
@@ -149,12 +152,47 @@ describe('a lift held up by a session that fell short', () => {
   it('re-bases the training max onto what was accepted', () => {
     // 260 lb at week one's 85% means the lift is really running 305, not 315.
     const accepted: ActiveBlock = { ...block, countedAnyway: [{ exerciseId: 'barbell-squat', date: wk(1) }] }
-    render(<BlockCard block={accepted} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onEnd={noop} />)
+    render(<BlockCard block={accepted} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
     expect(within(liftRow(SQUAT)).getByText(/TM 305 lb/)).toBeTruthy()
   })
 
   it('leaves a lift alone that never logged anything', () => {
-    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onEnd={noop} />)
+    render(<BlockCard block={block} todayISO={wk(2)} sessions={short} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />)
     expect(within(liftRow(BENCH)).queryByText(/Count it anyway/)).toBeNull()
+  })
+})
+
+describe('changing a training max', () => {
+  const show = (sessions: WorkoutDaySession[] = []) => {
+    const onSet = vi.fn()
+    render(<BlockCard block={block} todayISO={wk(2)} sessions={sessions}
+      onCountAnyway={noop} onSetTrainingMax={onSet} onEnd={noop} />)
+    return onSet
+  }
+  const edit = (value: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /change training max for barbell squat/i }))
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  }
+
+  it('saves it from the last session on, so past ones keep their result', () => {
+    const onSet = show(onPlan(1, SQUAT))
+    edit('300')
+    expect(onSet).toHaveBeenCalledWith(SQUAT, 300, wk(1))
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+  })
+
+  it.each(['', '0', '-5'])('does not save "%s"', value => {
+    const onSet = show()
+    edit(value)
+    expect(onSet).not.toHaveBeenCalled()
+  })
+
+  it('lets a lift with none be given one', () => {
+    const onSet = show()
+    fireEvent.click(screen.getByRole('button', { name: /set training max for deadlift/i }))
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '400' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSet).toHaveBeenCalledWith('deadlift', 400, null)
   })
 })

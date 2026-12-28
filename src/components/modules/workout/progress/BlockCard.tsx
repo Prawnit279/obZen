@@ -2,7 +2,9 @@ import { Repeat, Info } from 'lucide-react'
 import { weekPrescription, blockProgress } from '@/lib/block'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import type { WorkoutDaySession } from '@/db/dexie'
+import { COMPETITION_LIFT_IDS, exerciseNameFor } from '@/data/obzen-program'
 import { Card } from '@/components/ui/Card'
+import { TrainingMaxEdit } from './TrainingMaxEdit'
 
 interface Props {
   block: ActiveBlock
@@ -11,6 +13,8 @@ interface Props {
   sessions: WorkoutDaySession[]
   /** Takes a session that fell short of its week as that week's work anyway. */
   onCountAnyway: (exerciseId: string, date: string) => void
+  /** Sets a training max by hand, from the session after `after` on. */
+  onSetTrainingMax: (exerciseId: string, lb: number, after: string | null) => void
   onEnd: () => void
 }
 
@@ -44,11 +48,16 @@ function shortDate(iso: string): string {
  * inferred from lighter numbers, because the whole point of one is that it is
  * deliberate.
  */
-export function BlockCard({ block, todayISO, sessions, onCountAnyway, onEnd }: Props) {
+export function BlockCard({ block, todayISO, sessions, onCountAnyway, onSetTrainingMax, onEnd }: Props) {
   const p = weekPrescription(block, todayISO, sessions)
   if (!p) return null
 
-  const fraction = blockProgress(block, todayISO)
+  // Counted from the lifts where there are any; the calendar is only what a
+  // programme with nothing to count has left.
+  const progress = blockProgress(p)
+  const done = progress?.done ?? p.week
+  const total = progress?.total ?? p.program.cycleWeeks
+  const withoutTm = COMPETITION_LIFT_IDS.filter(id => !(block.trainingMaxLb[id] > 0))
 
   return (
     <Card label="Current block">
@@ -61,8 +70,9 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onEnd }: P
             )}
           </div>
           <div style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)', marginTop: 2 }}>
-            Week {p.week} of {p.program.cycleWeeks} · cycle {p.cycle}
-            <span style={{ color: 'var(--ink-faint)' }}> elapsed</span>
+            {progress
+              ? <>Cycle {progress.cycle} · {done} of {total} top sets</>
+              : <>Week {p.week} of {p.program.cycleWeeks} · cycle {p.cycle}</>}
           </div>
         </div>
         <button onClick={onEnd} style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-dim)' }}>
@@ -70,18 +80,18 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onEnd }: P
         </button>
       </div>
 
-      {fraction !== null && (
+      {total > 0 && (
         <div
           role="progressbar"
-          aria-valuenow={p.week}
-          aria-valuemin={1}
-          aria-valuemax={p.program.cycleWeeks}
-          aria-label="Position in the block"
+          aria-valuenow={done}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-label="Position in the cycle"
           style={{ height: 4, borderRadius: 'var(--r-bar)', background: 'rgb(255 255 255 / 0.07)', marginTop: 12 }}
         >
           <div
             style={{
-              width: `${Math.min(100, fraction * 100)}%`, height: '100%',
+              width: `${Math.min(100, (done / total) * 100)}%`, height: '100%',
               borderRadius: 'var(--r-bar)',
               background: 'var(--violet-400)',
               transition: 'width var(--t-base) var(--ease-out)',
@@ -116,7 +126,7 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onEnd }: P
 
           {p.lifts.map(lift => (
             <div key={lift.exerciseId} data-lift={lift.exerciseId} style={{ marginBottom: 12 }}>
-              <div className="flex items-baseline justify-between" style={{ gap: 10 }}>
+              <div className="flex items-baseline justify-between" style={{ gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 'var(--text-lg)', color: 'var(--ink-2)' }}>
                   {lift.name}
                   <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>
@@ -126,14 +136,18 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onEnd }: P
                     <span style={{ fontSize: 'var(--text-sm)', color: 'var(--accent)' }}> · deload</span>
                   )}
                 </span>
-                <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', fontVariantNumeric: 'tabular-nums' }}>
+                <TrainingMaxEdit
+                  name={lift.name}
+                  currentLb={lift.trainingMaxLb}
+                  onSave={lb => onSetTrainingMax(lift.exerciseId, lb, lift.lastTrained)}
+                >
                   TM {lift.trainingMaxLb} lb
                   {lift.tmVerdict && TM_BADGE[lift.tmVerdict] && (
                     <span title={lift.tmReason ?? undefined} style={{ color: 'var(--accent)' }}>
                       {' · '}{TM_BADGE[lift.tmVerdict]}
                     </span>
                   )}
-                </span>
+                </TrainingMaxEdit>
               </div>
               {/* A lift that will not move says which session is holding it
                   and offers to take it. Silently declining to advance, with
@@ -182,6 +196,23 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onEnd }: P
           ))}
         </div>
       )}
+
+      {withoutTm.map(id => (
+        <div
+          key={id}
+          className="flex items-baseline justify-between"
+          style={{ gap: 10, flexWrap: 'wrap', marginTop: 12 }}
+        >
+          <span style={{ fontSize: 'var(--text-lg)', color: 'var(--ink-dim)' }}>{exerciseNameFor(id)}</span>
+          <TrainingMaxEdit
+            name={exerciseNameFor(id)}
+            currentLb={null}
+            onSave={lb => onSetTrainingMax(id, lb, null)}
+          >
+            Set training max
+          </TrainingMaxEdit>
+        </div>
+      ))}
 
       {p.supplemental && p.supplemental.length > 0 && (
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--hairline-soft)' }}>

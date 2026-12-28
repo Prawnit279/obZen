@@ -286,6 +286,18 @@ function validateBlock(raw: unknown): ActiveBlock | null {
     return { exerciseId: a.exerciseId, date: a.date }
   })
 
+  if (raw.tmEdits !== undefined && !Array.isArray(raw.tmEdits)) {
+    throw new Error('"personal.block.tmEdits" must be an array when present.')
+  }
+  const tmEdits = (raw.tmEdits ?? []).map((e: unknown, i: number) => {
+    if (!isPlainObject(e) || typeof e.exerciseId !== 'string'
+      || typeof e.lb !== 'number' || !Number.isFinite(e.lb) || e.lb <= 0
+      || !(e.after === null || (typeof e.after === 'string' && isCalendarDate(e.after)))) {
+      throw new Error(`"personal.block.tmEdits[${i}]" needs an exerciseId, a positive lb and a date or null.`)
+    }
+    return { exerciseId: e.exerciseId, lb: e.lb, after: e.after }
+  })
+
   return {
     programId: raw.programId,
     templateId: typeof raw.templateId === 'string' ? raw.templateId : null,
@@ -294,6 +306,7 @@ function validateBlock(raw: unknown): ActiveBlock | null {
     // Left off entirely when there are none, so a block that never needed one
     // round-trips byte-identical rather than growing an empty array.
     ...(accepted.length > 0 ? { countedAnyway: accepted } : {}),
+    ...(tmEdits.length > 0 ? { tmEdits } : {}),
   }
 }
 

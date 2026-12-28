@@ -388,6 +388,7 @@ describe('the questionnaire, the block, and the rest of the settings', () => {
     const block = {
       programId: 'five-three-one', templateId: null, startedOn: '2026-09-07',
       trainingMaxLb: { 'barbell-squat': 315 },
+      tmEdits: [{ exerciseId: 'barbell-squat', lb: 300, after: '2026-09-14' }, { exerciseId: 'deadlift', lb: 400, after: null }],
     }
     useBlockStore.setState({ block })
     expect(collectPersonal().block).toEqual(block)
@@ -395,6 +396,15 @@ describe('the questionnaire, the block, and the rest of the settings', () => {
     useBlockStore.setState({ block: null })
     restorePersonal(validatePersonal({ block }))
     expect(useBlockStore.getState().block).toEqual(block)
+  })
+
+  it('refuses a hand-set training max that is not one', () => {
+    const block = (edit: unknown) => ({
+      programId: 'five-three-one', templateId: null, startedOn: '2026-09-07', trainingMaxLb: {}, tmEdits: [edit],
+    })
+    for (const bad of [{ exerciseId: 'deadlift', lb: 0, after: null }, { exerciseId: 'deadlift', lb: 300, after: 'x' }, { lb: 300, after: null }]) {
+      expect(() => validatePersonal({ block: block(bad) })).toThrow(/tmEdits\[0\]/)
+    }
   })
 
   it('leaves a block already running alone', () => {

@@ -131,3 +131,42 @@ describe('accepting a session that fell short', () => {
     expect(walk([day(wk(1), topOf(315, 1) - 10)], accepted)).toMatchObject({ week: 1, sessionsDone: 0 })
   })
 })
+
+describe('a training max set by hand', () => {
+  const edited = (sessions: WorkoutDaySession[], after: string | null, lb = 200) => walkLift({
+    program: FTO, startedOn: START, baseTmLb: 315, exerciseId: 'barbell-squat', sessions, accepted: [],
+    edits: [{ exerciseId: 'barbell-squat', lb, after }],
+  })
+
+  it('applies from the next session, leaving what was already judged alone', () => {
+    const done = [day(wk(1), topOf(315, 1))]
+    const before = walk(done)
+    const now = edited(done, wk(1))
+    expect(now.steps).toEqual(before.steps)
+    expect(now).toMatchObject({ week: 2, trainingMaxLb: 200 })
+  })
+
+  it('judges the sessions after it by the new number', () => {
+    const w = edited([day(wk(1), topOf(315, 1)), day(wk(2), topOf(200, 2))], wk(1))
+    expect(w.steps[1]).toMatchObject({ askedLb: topOf(200, 2), counted: true })
+    expect(w.week).toBe(3)
+  })
+
+  it('applies from the start when nothing had been logged', () => {
+    expect(edited([day(wk(1), topOf(200, 1))], null).week).toBe(2)
+  })
+
+  it('stops showing why the old number was held or reset', () => {
+    const cycle = [day(wk(1), topOf(315, 1)), day(wk(2), topOf(315, 2)), day(wk(3), topOf(315, 3))]
+    expect(walk(cycle).tmVerdict).not.toBeNull()
+    expect(edited(cycle, wk(3))).toMatchObject({ trainingMaxLb: 200, tmVerdict: null, tmReason: null })
+  })
+
+  it('ignores one meant for another lift', () => {
+    const w = walkLift({
+      program: FTO, startedOn: START, baseTmLb: 315, exerciseId: 'barbell-squat', sessions: [], accepted: [],
+      edits: [{ exerciseId: 'deadlift', lb: 200, after: null }],
+    })
+    expect(w.trainingMaxLb).toBe(315)
+  })
+})

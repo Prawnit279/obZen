@@ -36,6 +36,7 @@ export default function Plan() {
   const block = useBlockStore(st => st.block)
   const endBlock = useBlockStore(st => st.end)
   const countAnyway = useBlockStore(st => st.countAnyway)
+  const setTrainingMax = useBlockStore(st => st.setTrainingMax)
   const answers = useIntakeStore(st => st.answers)
   const activeId = useProfileStore(st => st.activeId)
 
@@ -77,6 +78,7 @@ export default function Plan() {
           todayISO={todayISO()}
           sessions={mine}
           onCountAnyway={countAnyway}
+          onSetTrainingMax={setTrainingMax}
           onEnd={endBlock}
         />
       ) : (

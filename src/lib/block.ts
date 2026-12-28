@@ -12,7 +12,7 @@ import { programById, isTemplateReady } from '@/data/programs'
 import type { Program, ProgramTemplate } from '@/data/programs'
 import { cyclePosition } from '@/lib/programs'
 import { fiveThreeOneWave, bbbSet } from '@/lib/strengthTools'
-import { walkLift } from '@/lib/liftWave'
+import { walkLift, workingWeeksIn } from '@/lib/liftWave'
 import type { LiftStep } from '@/lib/liftWave'
 import type { WaveSet, WaveWeek, BBBPercent } from '@/lib/strengthTools'
 import { exerciseNameFor } from '@/data/obzen-program'
@@ -39,6 +39,8 @@ export interface LiftPrescription {
    * one that explains itself.
    */
   lastShort: LiftStep | null
+  /** The lift's newest session in the block, which a hand-set training max follows. */
+  lastTrained: string | null
   /** Where this lift stands on its own count — see `liftProgress`. */
   week: number
   cycle: number
@@ -152,6 +154,7 @@ export function weekPrescription(
         exerciseId,
         sessions,
         accepted: block.countedAnyway ?? [],
+        edits: block.tmEdits,
       })
       // Only a short session newer than the last one that counted is actually
       // holding the lift up; older ones have been walked past.
@@ -167,6 +170,7 @@ export function weekPrescription(
         week: at.week,
         cycle: at.cycle,
         isDeload: at.isDeload,
+        lastTrained: at.steps[at.steps.length - 1]?.date ?? null,
         lastShort: last && (!lastCounted || last.date > lastCounted.date) ? last : null,
         // A deload is owed before this week, so that is what it asks for. Skip
         // it and the next session that makes the weight becomes this week.
@@ -196,17 +200,27 @@ export function weekPrescription(
 }
 
 /**
- * How far through the block, as a fraction.
+ * How much of the cycle is done, in top sets made across the lifts.
  *
- * For a progress bar, and null when the block has not started or the programme
- * declares no cycle length to be a fraction of.
+ * Counted from the lifts' own positions, so it cannot disagree with them. A
+ * calendar week kept the bar moving through weeks nobody trained. The cycle is
+ * the one the slowest lift is on: a lift already past it has done its share.
+ *
+ * Null when there are no lifts to count.
  */
-export function blockProgress(block: ActiveBlock, todayISO: string): number | null {
-  const program = programById(block.programId)
-  if (!program || program.cycleWeeks <= 0) return null
-  const position = cyclePosition(program, block.startedOn, todayISO)
-  if (!position) return null
-  return position.week / program.cycleWeeks
+export function blockProgress(
+  p: WeekPrescription
+): { cycle: number; done: number; total: number } | null {
+  const perCycle = workingWeeksIn(p.program)
+  if (p.status !== 'ready' || p.lifts.length === 0 || perCycle <= 0) return null
+
+  const made = p.lifts.map(l => (l.cycle - 1) * perCycle + l.week - 1)
+  const finished = Math.floor(Math.min(...made) / perCycle)
+  return {
+    cycle: finished + 1,
+    done: made.reduce((n, m) => n + Math.min(m - finished * perCycle, perCycle), 0),
+    total: perCycle * p.lifts.length,
+  }
 }
 
 // ── What actually happened on the top set ────────────────────────────────────
@@ -286,6 +300,7 @@ export function amrapHistory(
     exerciseId,
     sessions,
     accepted: block.countedAnyway ?? [],
+    edits: block.tmEdits,
   })
   const stepFor = new Map(walked.steps.map(st => [st.date, st]))
 

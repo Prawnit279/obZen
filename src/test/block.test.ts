@@ -255,17 +255,36 @@ describe('a programme whose numbers were never supplied', () => {
 // ── Progress through the block ───────────────────────────────────────────────
 
 describe('blockProgress', () => {
-  it('runs from a quarter to the whole across a four-week cycle', () => {
-    expect(blockProgress(block(), wk(1))).toBeCloseTo(0.25, 5)
-    expect(blockProgress(block(), wk(4))).toBeCloseTo(1, 5)
+  const at = (b: ActiveBlock, today: string, sessions: WorkoutDaySession[]) =>
+    blockProgress(weekPrescription(b, today, sessions)!)
+  /** Three weeks made for each lift named. */
+  const cycleOf = (...ids: string[]) => ids.flatMap(id =>
+    ([1, 2, 3] as const).map(n => onPlan(n, wk(n), id)))
+
+  it('counts the top sets made, not the weeks gone by', () => {
+    const made = [onPlan(1, wk(1), 'barbell-squat')]
+    expect(at(block(), wk(1), made)).toEqual({ cycle: 1, done: 1, total: 6 })
+    expect(at(block(), wk(9), made)).toEqual({ cycle: 1, done: 1, total: 6 })
   })
 
-  it('starts over with the next cycle', () => {
-    expect(blockProgress(block(), wk(5))).toBeCloseTo(0.25, 5)
+  it('stays on a cycle until every lift has finished it', () => {
+    expect(at(block(), wk(4), cycleOf('barbell-squat'))).toEqual({ cycle: 1, done: 3, total: 6 })
+    expect(at(block(), wk(4), cycleOf('barbell-squat', 'bench-press'))).toEqual({ cycle: 2, done: 0, total: 6 })
   })
 
-  it('reports nothing before the block began', () => {
-    expect(blockProgress(block(), '2026-09-01')).toBeNull()
+  it('has nothing to count without lifts, or without a prescription', () => {
+    expect(at(block({ trainingMaxLb: {} }), wk(1), [])).toBeNull()
+    expect(at(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(2), [])).toBeNull()
+  })
+})
+
+describe('a training max set by hand', () => {
+  it('reaches the Plan card and the top-set history alike', () => {
+    const b = block({ tmEdits: [{ exerciseId: 'barbell-squat', lb: 200, after: null }] })
+    const log = [onPlan(1, wk(1), 'barbell-squat')]
+    const squat = weekPrescription(b, wk(1), log)!
+    expect(squat.status === 'ready' && squat.lifts.find(l => l.exerciseId === 'barbell-squat')!.trainingMaxLb).toBe(200)
+    expect(amrapHistory(b, log, 'barbell-squat')[0].prescribedWeightLb).toBe(fiveThreeOneWave(200, 1)[2].weight)
   })
 })
 
