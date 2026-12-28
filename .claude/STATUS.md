@@ -49,7 +49,8 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
 - **Dates are local.** `todayISO()` and `localISO(d)` in `lib/utils.ts` are the only
   way to get a day out of a `Date`. Slicing `toISOString` gives the UTC day, which
   from 7pm in Toronto is tomorrow; until 2026-12-28 the whole app did that, so rows
-  logged on an evening before then can be dated a day late. `localDate.test.tsx`
+  logged on an evening before then can be dated a day late. `lib/lateDates.ts` moves
+  the six Pronit reviewed, at launch and when an old backup is restored. `localDate.test.tsx`
   fails if the pattern comes back. Weeks run Monday to Sunday everywhere but the
   Calendar page's grid.
 - **12 themes**. Amethyst is the default and is what `:root` declares. The other

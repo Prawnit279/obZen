@@ -22,6 +22,7 @@ import { isRealSet } from '@/lib/progress'
 import { exerciseNameFor } from '@/data/obzen-program'
 import type { WorkoutDaySession } from '@/db/dexie'
 import { sessionProfile, sessionHasActivity } from '@/lib/workoutSession'
+import { onTrainedDate } from '@/lib/lateDates'
 import { collectPersonal, validatePersonal, restorePersonal } from '@/lib/personalBackup'
 import { PROFILE_ID } from '@/config/profiles'
 
@@ -381,11 +382,20 @@ export async function importAllDataFromJSON(file: File): Promise<ImportResult> {
 
   async function mergeDaySessions(rows: unknown[] | undefined): Promise<void> {
     if (!rows || rows.length === 0) return
-    const incoming = (rows as WorkoutDaySession[]).map(adopt)
     const local = await db.workoutDaySessions.toArray()
 
     const keyOf = (s: WorkoutDaySession) => `${sessionProfile(s)}::${s.date}::${s.dayLabel}`
     const localByKey = new Map(local.map(s => [keyOf(s), s]))
+
+    // A backup from before the evening-date fix still holds sessions a day
+    // late. Corrected here, they match the ones already moved on this device
+    // instead of landing beside them — unless that day holds a different
+    // session, which matching would drop.
+    const incoming = (rows as WorkoutDaySession[]).map(adopt).map(s => {
+      const moved = onTrainedDate(s)
+      const there = localByKey.get(keyOf(moved))
+      return there && there.completedAt !== s.completedAt ? s : moved
+    })
 
     for (const row of incoming) {
       const existing = localByKey.get(keyOf(row))

@@ -7,6 +7,7 @@ import './styles/design-systems.css' // after globals: it wins on order
 import { applyStoredTheme } from './store/useThemeStore'
 import { requestPersistentStorage } from './lib/storage'
 import { watchForUpdates } from './lib/appUpdate'
+import { moveLateSessions } from './lib/lateDates'
 
 // Apply saved theme before first paint — prevents flash
 applyStoredTheme()
@@ -18,6 +19,10 @@ void requestPersistentStorage()
 // Pick up a new build rather than going on running the old one. The service
 // worker takes control on its own; nothing was reloading the page to match.
 watchForUpdates()
+
+// Put sessions the UTC date filed a day late back on their day. A failure costs
+// nothing but the wait: it tries again next launch.
+moveLateSessions().catch(err => console.error('Late sessions not moved', err))
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element not found')
