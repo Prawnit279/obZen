@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, AlertTriangle, Zap } from 'lucide-react'
 import { getProgram, EXERCISE_LIBRARY, toExerciseId, PULL_HEAVY_EXERCISES, FOREARM_LOAD_EXERCISES } from '@/data/obzen-program'
 import type { ProgramExercise } from '@/data/obzen-program'
@@ -300,6 +300,7 @@ export default function Workout() {
   // "Edit sets for this day" in a past session links here with the date and day,
   // so editing a finished workout lands on the right session.
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const linkedDate = searchParams.get('date')
   const linkedDay = searchParams.get('day') as DayLabel | null
 
@@ -343,30 +344,29 @@ export default function Workout() {
   const slots = weekSlots(thisWeek ?? [], isoWeekKey(today), trainingDays, today)
 
   /**
-   * The session a slot opens.
+   * What tapping a slot does. It never changes the date being logged: only the
+   * date box does that. A tab that moved it meant looking back at Monday and
+   * then logging today's sets to Monday.
    *
-   * A slot that has been trained opens that session by the key it was already
-   * stored under — the stored label is an identity, not the number on screen,
-   * so nothing has to be rewritten for the numbering to change. An untrained
-   * slot opens today, and every untrained slot opens the *same* today, because
-   * today can only be one training day however far down the list it is tapped.
+   * So a session trained on another day opens on its own page, which has its
+   * own way into editing. An untrained slot is the week's next day on whichever
+   * date is set, and all of them are the *same* one, because a date can only be
+   * one training day however far down the list it is tapped.
    */
   const openSlot = (slot: DaySlot) => {
-    if (slot.session) {
-      setSelectedDay(slot.session.dayLabel)
-      setSessionDate(slot.session.date)
+    if (slot.session && slot.session.date !== sessionDate) {
+      navigate(`/workout/session/${slot.session.id}`)
       return
     }
     const next = Math.min(slots.filter(x => x.session).length + 1, ALL_DAYS.length)
-    setSelectedDay(`Day ${next}` as DayLabel)
-    setSessionDate(today)
+    setSelectedDay(slot.session?.dayLabel ?? `Day ${next}` as DayLabel)
   }
 
+  const holds = (slot: DaySlot) =>
+    slot.session?.dayLabel === selectedDay && slot.session.date === sessionDate
+  const nextSlot = slots.find(x => !x.session)
   const isOpen = (slot: DaySlot) =>
-    slot.session
-      ? selectedDay === slot.session.dayLabel && sessionDate === slot.session.date
-      : slot.isToday && sessionDate === today
-        && !slots.some(x => x.session?.dayLabel === selectedDay && x.session?.date === today)
+    holds(slot) || (slot === nextSlot && selectedDay !== 'Rest' && !slots.some(holds))
 
   const todayCheckIn = useLiveQuery(
     () => db.checkIns.where('date').equals(today).first(),
