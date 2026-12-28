@@ -1,6 +1,6 @@
 import { db } from '@/db/dexie'
 import type { DrumSession, RudimentLog, Song } from '@/db/dexie'
-import { todayISO } from '@/lib/utils'
+import { localDateFromISO, todayISO } from '@/lib/utils'
 
 export async function startDrumSession(focusArea: string, bookRef?: string): Promise<number> {
   const id = await db.drumSessions.add({
@@ -73,8 +73,7 @@ export function calcDrumStreak(sessions: DrumSession[]): number {
   let cursor = new Date(today)
 
   for (const dateStr of completed) {
-    const d = new Date(dateStr)
-    d.setHours(0, 0, 0, 0)
+    const d = localDateFromISO(dateStr)
     if (d.getTime() === cursor.getTime()) {
       streak++
       cursor.setDate(cursor.getDate() - 1)

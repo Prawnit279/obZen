@@ -9,6 +9,7 @@ import { PROFILES } from '@/config/profiles'
 import type { ProfileId } from '@/config/profiles'
 import { exerciseTonnage, kgToLb } from '@/lib/progress'
 import { useChartStyle } from './Charts'
+import { localISO } from '@/lib/utils'
 
 const EXERCISE_MUSCLE: Record<string, MuscleGroup> = {}
 for (const ex of EXERCISE_LIBRARY) {
@@ -30,7 +31,7 @@ function getLast7Days(): string[] {
   for (let i = 6; i >= 0; i--) {
     const d = new Date()
     d.setDate(d.getDate() - i)
-    days.push(d.toISOString().slice(0, 10))
+    days.push(localISO(d))
   }
   return days
 }

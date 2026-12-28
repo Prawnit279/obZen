@@ -7,7 +7,7 @@ import { useProfileStore } from '@/store/useProfileStore'
 import { SHOW_ASTROLOGY } from '@/config/features'
 import { belongsToProfile, sessionHasActivity } from '@/lib/workoutSession'
 import { Card } from '@/components/ui/Card'
-import { cn, getMoonPhaseName } from '@/lib/utils'
+import { cn, getMoonPhaseName, todayISO, localISO } from '@/lib/utils'
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { db } from '@/db/dexie'
 import { SegmentedPill } from '@/components/ui/SegmentedPill'
@@ -46,19 +46,16 @@ const CATEGORY_COLOR: Record<Category, string> = {
   ayurveda:  'var(--lift-deadlift)',
 }
 
-function isoDate(d: Date): string {
-  return d.toISOString().split('T')[0]
-}
 function addDays(dateStr: string, n: number): string {
   const d = new Date(dateStr + 'T12:00:00')
   d.setDate(d.getDate() + n)
-  return isoDate(d)
+  return localISO(d)
 }
 function getWeekStart(dateStr: string): string {
   const d = new Date(dateStr + 'T12:00:00')
   const day = d.getDay() // 0=Sun
   d.setDate(d.getDate() - day)
-  return isoDate(d)
+  return localISO(d)
 }
 
 // ── Add Event Sheet ────────────────────────────────────────────────────────────
@@ -246,7 +243,7 @@ interface WeekViewProps {
 }
 
 function WeekView({ selectedDate, setSelectedDate, onAdd }: WeekViewProps) {
-  const today = new Date().toISOString().split('T')[0]
+  const today = todayISO()
   const weekStart = getWeekStart(selectedDate)
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   const weekEnd = days[6]
@@ -342,7 +339,7 @@ interface DayViewProps {
 }
 
 function DayView({ selectedDate, setSelectedDate, onAdd }: DayViewProps) {
-  const today = new Date().toISOString().split('T')[0]
+  const today = todayISO()
 
   const events = useLiveQuery(
     () => db.calendarEvents.where('date').equals(selectedDate).toArray(),
@@ -407,10 +404,10 @@ export default function Calendar() {
   const { view, setView, selectedDate, setSelectedDate } = useCalendarStore()
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [showAdd, setShowAdd]   = useState(false)
-  const [addDate, setAddDate]   = useState(new Date().toISOString().split('T')[0])
+  const [addDate, setAddDate]   = useState(todayISO())
   const [showDay, setShowDay]   = useState(false)
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = todayISO()
   const year  = currentMonth.getFullYear()
   const month = currentMonth.getMonth()
 

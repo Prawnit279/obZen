@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { VEDIC_REMEDIES, PLANETARY_DAYS, RAHU_MAHADASHA } from '@/data/vedic-remedies'
 import { Card, CardHeader } from '@/components/ui/Card'
-import { getPlanetaryDay } from '@/lib/utils'
+import { getPlanetaryDay, todayISO } from '@/lib/utils'
 import { ChevronDown, ChevronRight, Plus, X, Trash2 } from 'lucide-react'
 import { db } from '@/db/dexie'
 import type { VedicLog } from '@/db/dexie'
@@ -15,7 +15,7 @@ function AddLogForm({ onClose }: { onClose: () => void }) {
   const [mantra, setMantra]   = useState('')
   const [count, setCount]     = useState('')
   const [notes, setNotes]     = useState('')
-  const [date, setDate]       = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate]       = useState(todayISO())
   const [saving, setSaving]   = useState(false)
 
   const handleSave = async () => {

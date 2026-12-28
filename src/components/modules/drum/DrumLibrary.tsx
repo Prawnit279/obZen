@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { db } from '@/db/dexie'
 import type { DrumBook, DrumBookCategory } from '@/db/dexie'
-import { cn } from '@/lib/utils'
+import { cn, todayISO, localDateFromISO } from '@/lib/utils'
 import { importDrumBooks } from '@/utils/importDrumBooks'
 
 const MAX_BOOKS = 100
@@ -27,7 +27,7 @@ function formatBytes(bytes: number): string {
 }
 
 function formatDate(iso: string): string {
-  const d = new Date(iso)
+  const d = localDateFromISO(iso)
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
@@ -256,7 +256,7 @@ function AddBookSheet({ onClose, onSaved }: AddBookSheetProps) {
         author: author.trim(),
         category,
         tags: tags.split(',').map(t => t.trim()).filter(Boolean),
-        dateAdded: new Date().toISOString().slice(0, 10),
+        dateAdded: todayISO(),
         pageCount,
         fileSize,
         type: 'uploaded',

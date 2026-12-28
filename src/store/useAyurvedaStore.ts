@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { todayISO } from '@/lib/utils'
 
 export type AyurvedaState = {
   todayCompleted: string[]
@@ -23,7 +24,7 @@ export const useAyurvedaStore = create<AyurvedaState>()(
         })),
 
       resetForDay: () =>
-        set({ todayCompleted: [], lastResetDate: new Date().toISOString().split('T')[0] }),
+        set({ todayCompleted: [], lastResetDate: todayISO() }),
 
       checkAndReset: (todayISO) => {
         const { lastResetDate } = get()

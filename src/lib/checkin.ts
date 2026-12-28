@@ -1,6 +1,6 @@
 import { db } from '@/db/dexie'
 import type { CheckIn } from '@/db/dexie'
-import { todayISO } from '@/lib/utils'
+import { todayISO, localISO } from '@/lib/utils'
 
 export async function saveCheckIn(data: Omit<CheckIn, 'id'>): Promise<number> {
   const existing = await db.checkIns.where('date').equals(data.date).first()
@@ -18,7 +18,7 @@ export async function getTodayCheckIn(): Promise<CheckIn | undefined> {
 export async function getRecentCheckIns(days = 7): Promise<CheckIn[]> {
   const cutoff = new Date()
   cutoff.setDate(cutoff.getDate() - days)
-  const cutoffISO = cutoff.toISOString().split('T')[0]
+  const cutoffISO = localISO(cutoff)
   return db.checkIns.where('date').aboveOrEqual(cutoffISO).toArray()
 }
 
@@ -29,7 +29,7 @@ export function calcWorkoutStreak(sessions: { date: string; completedAt?: string
   let streak = 0
   const d = new Date()
   while (true) {
-    const iso = d.toISOString().split('T')[0]
+    const iso = localISO(d)
     if (completedDates.has(iso)) {
       streak++
       d.setDate(d.getDate() - 1)

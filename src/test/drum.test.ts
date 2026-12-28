@@ -6,7 +6,7 @@ import {
   addSong, updateSong, deleteSong,
   getRecentDrumSessions, getRudimentLogsForSession, calcDrumStreak,
 } from '@/lib/drum'
-import { todayISO } from '@/lib/utils'
+import { localISO, todayISO } from '@/lib/utils'
 
 beforeEach(async () => {
   await db.delete()
@@ -25,35 +25,11 @@ function song(over: Partial<Omit<Song, 'id' | 'addedAt'>> = {}): Omit<Song, 'id'
   }
 }
 
-/**
- * The date string `calcDrumStreak` will read as N days before today.
- *
- * The function parses 'YYYY-MM-DD' with `new Date(...)`, which is UTC midnight,
- * and then compares against a *local* midnight. West of Greenwich those are
- * different days, so a plain local date string would make these tests pass only
- * east of UTC. Searching for the string the function actually resolves to the
- * wanted day keeps them meaningful everywhere — and documents the mismatch
- * rather than hiding it.
- */
+/** N days before today, by the local calendar. */
 function drumDate(daysAgo: number): string {
-  const target = new Date()
-  target.setHours(0, 0, 0, 0)
-  target.setDate(target.getDate() - daysAgo)
-
-  for (let shift = -1; shift <= 1; shift++) {
-    const candidate = new Date(target)
-    candidate.setDate(candidate.getDate() + shift)
-    const iso = [
-      candidate.getFullYear(),
-      String(candidate.getMonth() + 1).padStart(2, '0'),
-      String(candidate.getDate()).padStart(2, '0'),
-    ].join('-')
-
-    const asRead = new Date(iso)
-    asRead.setHours(0, 0, 0, 0)
-    if (asRead.getTime() === target.getTime()) return iso
-  }
-  throw new Error(`no date string resolves to ${daysAgo} days ago`)
+  const d = new Date()
+  d.setDate(d.getDate() - daysAgo)
+  return localISO(d)
 }
 
 // ── Sessions ─────────────────────────────────────────────────────────────────

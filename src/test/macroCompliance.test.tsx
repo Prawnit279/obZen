@@ -14,6 +14,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import { MacroComplianceChart } from '@/components/modules/nutrition/MacroComplianceChart'
 import { db } from '@/db/dexie'
 import { PITTA_NUTRITION } from '@/data/ayurveda'
+import { localISO } from '@/lib/utils'
 
 const COLORS = { protein: 'var(--ok)', carbs: 'var(--ink-2)', fat: 'var(--ink-dim)' }
 
@@ -22,7 +23,7 @@ async function logDay(daysAgo: number, isTrainingDay: boolean, carbs: number) {
   const d = new Date()
   d.setDate(d.getDate() - daysAgo)
   await db.nutritionLogs.add({
-    date: d.toISOString().slice(0, 10),
+    date: localISO(d),
     isTrainingDay,
     meals: [],
     totalProtein: 140,

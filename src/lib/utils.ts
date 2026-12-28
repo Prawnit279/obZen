@@ -24,8 +24,18 @@ export function formatDateFull(date: Date | string): string {
   return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
 
+/**
+ * The 'YYYY-MM-DD' a date falls on by the clock on the wall.
+ *
+ * Never slice `toISOString` for this: that is UTC, which from 7pm in Toronto is
+ * already tomorrow.
+ */
+export function localISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function todayISO(): string {
-  return new Date().toISOString().split('T')[0]
+  return localISO(new Date())
 }
 
 export function dayOfWeek(): string {

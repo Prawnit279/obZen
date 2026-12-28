@@ -3,7 +3,7 @@ import { CheckCircle, X } from 'lucide-react'
 import { YOGA_POSES } from '@/data/yoga-poses'
 import type { YogaPose } from '@/data/yoga-poses'
 import { AnimatedPose, hasPoseAnim } from '@/components/modules/yoga/AnimatedPose'
-import { cn } from '@/lib/utils'
+import { cn, todayISO } from '@/lib/utils'
 
 // ---------------------------------------------------------------------------
 // Storage
@@ -317,7 +317,7 @@ export function ChallengeTracker() {
 
   function startChallenge(): void {
     const data: ChallengeData = {
-      startDate: new Date().toISOString().slice(0, 10),
+      startDate: todayISO(),
       completedDays: [],
     }
     saveChallenge(data)

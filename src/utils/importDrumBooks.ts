@@ -15,6 +15,7 @@
 
 import { db } from '@/db/dexie'
 import type { DrumBookCategory } from '@/db/dexie'
+import { todayISO } from '@/lib/utils'
 
 interface ManifestEntry {
   /** Filename under /public/drum-import */
@@ -103,7 +104,7 @@ export async function importDrumBooks(): Promise<ImportDrumBooksResult> {
       if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${entry.file}`)
       const buf = await res.arrayBuffer()
       const pageCount = await detectPageCount(buf)
-      const today = new Date().toISOString().slice(0, 10)
+      const today = todayISO()
 
       // Write the book, its PDF, and the sentinel atomically. If any step
       // fails the whole book rolls back, so a re-sync never finds an

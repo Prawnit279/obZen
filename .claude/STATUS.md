@@ -46,6 +46,12 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
 - Dexie v4 — 24 tables, schema version 4. Non-indexed fields (`rpe`, `isAmrap`,
   `isSupplemental`, `circuitId`, `circuits`) were added without a version bump;
   only indexes are versioned.
+- **Dates are local.** `todayISO()` and `localISO(d)` in `lib/utils.ts` are the only
+  way to get a day out of a `Date`. Slicing `toISOString` gives the UTC day, which
+  from 7pm in Toronto is tomorrow; until 2026-12-28 the whole app did that, so rows
+  logged on an evening before then can be dated a day late. `localDate.test.tsx`
+  fails if the pattern comes back. Weeks run Monday to Sunday everywhere but the
+  Calendar page's grid.
 - **12 themes**. Amethyst is the default and is what `:root` declares. The other
   eleven, in `styles/design-systems.css`, change shape, type and charts as well as
   colour — Carbon, Ant, Shadcn, Fluent, PIE, Porsche, Material, NVIDIA, Astro,

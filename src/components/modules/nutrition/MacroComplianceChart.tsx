@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/dexie'
+import { localISO } from '@/lib/utils'
 
 const MACROS = ['protein', 'carbs', 'fat'] as const
 type Macro = typeof MACROS[number]
@@ -23,7 +24,7 @@ function getLast7Days(): string[] {
   for (let i = 6; i >= 0; i--) {
     const d = new Date()
     d.setDate(d.getDate() - i)
-    days.push(d.toISOString().slice(0, 10))
+    days.push(localISO(d))
   }
   return days
 }

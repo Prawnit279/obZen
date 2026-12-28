@@ -36,7 +36,6 @@ import { StrengthTools } from '@/components/modules/workout/tools/StrengthTools'
 type Tab = 'program' | 'history' | 'tools'
 
 const ALL_DAYS: DayLabel[] = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6']
-const TODAY = todayISO()
 
 /**
  * exerciseId → ProgramExercise for the active profile's days, with the shared
@@ -295,6 +294,9 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
 const TABS: Tab[] = ['program', 'history', 'tools']
 
 export default function Workout() {
+  // Read on each render, not once per load: an app left open overnight would
+  // otherwise go on logging to yesterday.
+  const today = todayISO()
   // "Edit sets for this day" in a past session links here with the date and day,
   // so editing a finished workout lands on the right session.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -326,7 +328,7 @@ export default function Workout() {
     linkedDay && ALL_DAYS.includes(linkedDay) ? linkedDay : 'Day 1'
   )
   // Which date is being logged — today unless the user backdates a session.
-  const [sessionDate, setSessionDate] = useState<string>(linkedDate ?? TODAY)
+  const [sessionDate, setSessionDate] = useState<string>(linkedDate ?? today)
   const activeProfileId = useProfileStore(s => s.activeId)
   const trainingDays = useProfileSettingsStore(s => s.trainingDays)
 
@@ -334,11 +336,11 @@ export default function Workout() {
   // actually trained.
   const thisWeek = useLiveQuery(
     () => db.workoutDaySessions
-      .filter(s => belongsToProfile(s, activeProfileId) && isoWeekKey(s.date) === isoWeekKey(TODAY))
+      .filter(s => belongsToProfile(s, activeProfileId) && isoWeekKey(s.date) === isoWeekKey(today))
       .toArray(),
-    [activeProfileId]
+    [activeProfileId, today]
   )
-  const slots = weekSlots(thisWeek ?? [], isoWeekKey(TODAY), trainingDays, TODAY)
+  const slots = weekSlots(thisWeek ?? [], isoWeekKey(today), trainingDays, today)
 
   /**
    * The session a slot opens.
@@ -357,18 +359,18 @@ export default function Workout() {
     }
     const next = Math.min(slots.filter(x => x.session).length + 1, ALL_DAYS.length)
     setSelectedDay(`Day ${next}` as DayLabel)
-    setSessionDate(TODAY)
+    setSessionDate(today)
   }
 
   const isOpen = (slot: DaySlot) =>
     slot.session
       ? selectedDay === slot.session.dayLabel && sessionDate === slot.session.date
-      : slot.isToday && sessionDate === TODAY
-        && !slots.some(x => x.session?.dayLabel === selectedDay && x.session?.date === TODAY)
+      : slot.isToday && sessionDate === today
+        && !slots.some(x => x.session?.dayLabel === selectedDay && x.session?.date === today)
 
   const todayCheckIn = useLiveQuery(
-    () => db.checkIns.where('date').equals(TODAY).first(),
-    []
+    () => db.checkIns.where('date').equals(today).first(),
+    [today]
   )
   const forearmFatigue = todayCheckIn?.forearmFatigue ?? false
   const lowEnergy = (todayCheckIn?.energy ?? 5) <= 2
@@ -383,9 +385,9 @@ export default function Workout() {
   const weekSessions = useLiveQuery(
     async () => {
       const all = await db.workoutDaySessions.toArray()
-      return trainedDates(all.filter(s => belongsToProfile(s, activeProfileId)), isoWeekKey(TODAY)).length
+      return trainedDates(all.filter(s => belongsToProfile(s, activeProfileId)), isoWeekKey(today)).length
     },
-    [activeProfileId]
+    [activeProfileId, today]
   )
 
   return (
@@ -483,7 +485,7 @@ export default function Workout() {
                 background: 'var(--card)',
                 // A past date is a deliberate, easy-to-miss state — the accent
                 // border is what makes it obvious the log is not for today.
-                border: `1px solid ${sessionDate === TODAY ? 'var(--hairline)' : 'rgb(var(--accent-soft-rgb) / 0.45)'}`,
+                border: `1px solid ${sessionDate === today ? 'var(--hairline)' : 'rgb(var(--accent-soft-rgb) / 0.45)'}`,
               }}
             >
               <label
@@ -491,12 +493,12 @@ export default function Workout() {
                 className="uppercase shrink-0"
                 style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--ink-dim)' }}
               >
-                {sessionDate === TODAY ? 'Logging today' : 'Logging past date'}
+                {sessionDate === today ? 'Logging today' : 'Logging past date'}
               </label>
               <div className="flex items-center gap-2">
-                {sessionDate !== TODAY && (
+                {sessionDate !== today && (
                   <button
-                    onClick={() => setSessionDate(TODAY)}
+                    onClick={() => setSessionDate(today)}
                     className="uppercase transition-opacity hover:opacity-70"
                     style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--violet-100)' }}
                   >
@@ -507,8 +509,8 @@ export default function Workout() {
                   id="session-date"
                   type="date"
                   value={sessionDate}
-                  max={TODAY}
-                  onChange={e => setSessionDate(e.target.value || TODAY)}
+                  max={today}
+                  onChange={e => setSessionDate(e.target.value || today)}
                   className="bg-transparent focus:outline-none"
                   style={{
                     padding: '5px 8px', borderRadius: 'var(--r-control)',

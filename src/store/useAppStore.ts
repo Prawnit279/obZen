@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { todayISO } from '@/lib/utils'
+import { localDateFromISO, todayISO } from '@/lib/utils'
 
 export type ActiveStreak = {
   workout: number
@@ -39,7 +39,7 @@ export const useAppStore = create<AppState>()(
       resetStreakIfMissed: () => {
         const { lastCheckInDate } = get()
         if (!lastCheckInDate) return
-        const last = new Date(lastCheckInDate)
+        const last = localDateFromISO(lastCheckInDate)
         const today = new Date()
         const diff = Math.floor((today.getTime() - last.getTime()) / (1000 * 60 * 60 * 24))
         if (diff > 1) {

@@ -4,7 +4,7 @@ import type { CheckIn } from '@/db/dexie'
 import {
   saveCheckIn, getTodayCheckIn, getRecentCheckIns, calcWorkoutStreak,
 } from '@/lib/checkin'
-import { todayISO } from '@/lib/utils'
+import { localISO, todayISO } from '@/lib/utils'
 
 beforeEach(async () => {
   await db.delete()
@@ -24,15 +24,11 @@ function checkIn(over: Partial<Omit<CheckIn, 'id'>> = {}): Omit<CheckIn, 'id'> {
   }
 }
 
-/**
- * N days before today as the module reads dates.
- *
- * `todayISO` and `calcWorkoutStreak` both format through `toISOString`, so the
- * whole module works in UTC days; stepping by whole days here keeps these
- * fixtures aligned with it in any timezone.
- */
-function utcDaysAgo(n: number): string {
-  return new Date(Date.now() - n * 86_400_000).toISOString().split('T')[0]
+/** N days before today, by the local calendar. */
+function daysAgo(n: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return localISO(d)
 }
 
 // ── saveCheckIn ──────────────────────────────────────────────────────────────
@@ -59,8 +55,8 @@ describe('saveCheckIn', () => {
   })
 
   it('keeps different days apart', async () => {
-    await saveCheckIn(checkIn({ date: utcDaysAgo(0) }))
-    await saveCheckIn(checkIn({ date: utcDaysAgo(1) }))
+    await saveCheckIn(checkIn({ date: daysAgo(0) }))
+    await saveCheckIn(checkIn({ date: daysAgo(1) }))
     expect(await db.checkIns.count()).toBe(2)
   })
 
@@ -96,7 +92,7 @@ describe('getTodayCheckIn', () => {
 
   it('does not return yesterday’s entry', async () => {
     // A stale check-in shown as today's would misreport how you feel now.
-    await saveCheckIn(checkIn({ date: utcDaysAgo(1), mood: 5 }))
+    await saveCheckIn(checkIn({ date: daysAgo(1), mood: 5 }))
     expect(await getTodayCheckIn()).toBeUndefined()
   })
 })
@@ -105,31 +101,31 @@ describe('getTodayCheckIn', () => {
 
 describe('getRecentCheckIns', () => {
   it('returns entries inside the window', async () => {
-    await saveCheckIn(checkIn({ date: utcDaysAgo(0) }))
-    await saveCheckIn(checkIn({ date: utcDaysAgo(2) }))
-    await saveCheckIn(checkIn({ date: utcDaysAgo(5) }))
+    await saveCheckIn(checkIn({ date: daysAgo(0) }))
+    await saveCheckIn(checkIn({ date: daysAgo(2) }))
+    await saveCheckIn(checkIn({ date: daysAgo(5) }))
 
     expect(await getRecentCheckIns(7)).toHaveLength(3)
   })
 
   it('drops anything older than the window', async () => {
-    await saveCheckIn(checkIn({ date: utcDaysAgo(1) }))
-    await saveCheckIn(checkIn({ date: utcDaysAgo(40) }))
+    await saveCheckIn(checkIn({ date: daysAgo(1) }))
+    await saveCheckIn(checkIn({ date: daysAgo(40) }))
 
     const recent = await getRecentCheckIns(7)
     expect(recent).toHaveLength(1)
-    expect(recent[0].date).toBe(utcDaysAgo(1))
+    expect(recent[0].date).toBe(daysAgo(1))
   })
 
   it('defaults to a week', async () => {
-    await saveCheckIn(checkIn({ date: utcDaysAgo(3) }))
-    await saveCheckIn(checkIn({ date: utcDaysAgo(20) }))
+    await saveCheckIn(checkIn({ date: daysAgo(3) }))
+    await saveCheckIn(checkIn({ date: daysAgo(20) }))
     expect(await getRecentCheckIns()).toHaveLength(1)
   })
 
   it('honours a wider window', async () => {
-    await saveCheckIn(checkIn({ date: utcDaysAgo(3) }))
-    await saveCheckIn(checkIn({ date: utcDaysAgo(20) }))
+    await saveCheckIn(checkIn({ date: daysAgo(3) }))
+    await saveCheckIn(checkIn({ date: daysAgo(20) }))
     expect(await getRecentCheckIns(30)).toHaveLength(2)
   })
 
@@ -144,35 +140,35 @@ describe('calcWorkoutStreak', () => {
   const done = (date: string) => ({ date, completedAt: `${date}T18:00:00.000Z` })
 
   it('counts consecutive completed days back from today', () => {
-    expect(calcWorkoutStreak([done(utcDaysAgo(0)), done(utcDaysAgo(1)), done(utcDaysAgo(2))]))
+    expect(calcWorkoutStreak([done(daysAgo(0)), done(daysAgo(1)), done(daysAgo(2))]))
       .toBe(3)
   })
 
   it('stops at the first gap', () => {
-    expect(calcWorkoutStreak([done(utcDaysAgo(0)), done(utcDaysAgo(1)), done(utcDaysAgo(3))]))
+    expect(calcWorkoutStreak([done(daysAgo(0)), done(daysAgo(1)), done(daysAgo(3))]))
       .toBe(2)
   })
 
   it('is zero when today is missing, however long the run before it', () => {
     // The streak is anchored to today, so yesterday's run does not carry.
-    expect(calcWorkoutStreak([done(utcDaysAgo(1)), done(utcDaysAgo(2)), done(utcDaysAgo(3))]))
+    expect(calcWorkoutStreak([done(daysAgo(1)), done(daysAgo(2)), done(daysAgo(3))]))
       .toBe(0)
   })
 
   it('ignores sessions that were started but never completed', () => {
     expect(calcWorkoutStreak([
-      { date: utcDaysAgo(0) },              // no completedAt
-      done(utcDaysAgo(1)),
+      { date: daysAgo(0) },              // no completedAt
+      done(daysAgo(1)),
     ])).toBe(0)
   })
 
   it('counts a day once even when it holds several sessions', () => {
-    expect(calcWorkoutStreak([done(utcDaysAgo(0)), done(utcDaysAgo(0)), done(utcDaysAgo(1))]))
+    expect(calcWorkoutStreak([done(daysAgo(0)), done(daysAgo(0)), done(daysAgo(1))]))
       .toBe(2)
   })
 
   it('does not care what order the sessions arrive in', () => {
-    expect(calcWorkoutStreak([done(utcDaysAgo(2)), done(utcDaysAgo(0)), done(utcDaysAgo(1))]))
+    expect(calcWorkoutStreak([done(daysAgo(2)), done(daysAgo(0)), done(daysAgo(1))]))
       .toBe(3)
   })
 
@@ -181,6 +177,6 @@ describe('calcWorkoutStreak', () => {
   })
 
   it('is not thrown off by future-dated rows', () => {
-    expect(calcWorkoutStreak([done(utcDaysAgo(-1)), done(utcDaysAgo(0))])).toBe(1)
+    expect(calcWorkoutStreak([done(daysAgo(-1)), done(daysAgo(0))])).toBe(1)
   })
 })

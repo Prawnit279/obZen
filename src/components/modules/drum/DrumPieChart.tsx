@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/dexie'
 import { RUDIMENTS } from '@/data/rudiments'
+import { localISO } from '@/lib/utils'
 
 const RUDIMENT_NAMES = new Set(RUDIMENTS.map(r => r.name))
 
@@ -53,7 +54,7 @@ function fmtMin(min: number): string {
 export function DrumPieChart() {
   const cutoff = new Date()
   cutoff.setDate(cutoff.getDate() - 30)
-  const startDate = cutoff.toISOString().slice(0, 10)
+  const startDate = localISO(cutoff)
 
   const sessions = useLiveQuery(
     () => db.drumSessions.where('date').aboveOrEqual(startDate).toArray(),

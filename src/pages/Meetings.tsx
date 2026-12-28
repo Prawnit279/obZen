@@ -4,11 +4,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/dexie'
 import type { Meeting, ActionItem } from '@/db/dexie'
 import { Plus, X, ChevronDown, ChevronUp, Trash2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, todayISO } from '@/lib/utils'
 
 function AddMeetingSheet({ onClose }: { onClose: () => void }) {
   const [title, setTitle]          = useState('')
-  const [date, setDate]            = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate]            = useState(todayISO())
   const [time, setTime]            = useState('')
   const [notes, setNotes]          = useState('')
   const [agendaInput, setAgendaInput] = useState('')
@@ -131,7 +131,7 @@ function MeetingCard({ meeting }: { meeting: Meeting }) {
     [meeting.id]
   ) ?? []
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = todayISO()
   const openCount = actions.filter(a => a.status !== 'done').length
 
   const cycleStatus = () => {
@@ -219,7 +219,7 @@ function ActionsTab() {
   const actions  = useLiveQuery(() => db.actionItems.toArray(), []) ?? []
   const meetings = useLiveQuery(() => db.meetings.toArray(), []) ?? []
   const meetingMap = Object.fromEntries(meetings.map(m => [m.id!, m.title]))
-  const today = new Date().toISOString().split('T')[0]
+  const today = todayISO()
 
   const open = [...actions.filter(a => a.status !== 'done')]
     .sort((a, b) => (a.dueDate ?? '9999') < (b.dueDate ?? '9999') ? -1 : 1)

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { todayISO } from '@/lib/utils'
 
 export type CalendarView = 'month' | 'week' | 'day'
 
@@ -14,7 +15,7 @@ export const useCalendarStore = create<CalendarState>()(
   persist(
     (set) => ({
       view: 'month',
-      selectedDate: new Date().toISOString().split('T')[0],
+      selectedDate: todayISO(),
       setView: (view) => set({ view }),
       setSelectedDate: (selectedDate) => set({ selectedDate }),
     }),

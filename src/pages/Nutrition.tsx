@@ -4,7 +4,7 @@ import { useNutritionStore } from '@/store/useNutritionStore'
 import { PITTA_NUTRITION } from '@/data/ayurveda'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { MacroComplianceChart } from '@/components/modules/nutrition/MacroComplianceChart'
-import { cn } from '@/lib/utils'
+import { cn, todayISO, localISO } from '@/lib/utils'
 import { Plus, X, Trash2, ChevronLeft, ChevronRight, Star } from 'lucide-react'
 import { db } from '@/db/dexie'
 import type { MealEntry, SavedMeal } from '@/db/dexie'
@@ -18,7 +18,7 @@ const MACRO_CLR = { protein: 'var(--complete-text)', carbs: '#fbbf24', fat: '#a7
 function shiftDate(dateStr: string, n: number): string {
   const d = new Date(dateStr + 'T00:00:00')
   d.setDate(d.getDate() + n)
-  return d.toISOString().split('T')[0]
+  return localISO(d)
 }
 
 function sumMacros(meals: TypedEntry[]) {
@@ -380,7 +380,7 @@ export default function Nutrition() {
   const { isTrainingDay, toggleTrainingDay } = useNutritionStore()
   const targets = isTrainingDay ? PITTA_NUTRITION.trainingDay : PITTA_NUTRITION.restDay
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = todayISO()
   const [date, setDate] = useState(today)
   const [sheetMealType, setSheetMealType] = useState<MealType>('breakfast')
   const [showSheet, setShowSheet] = useState(false)
