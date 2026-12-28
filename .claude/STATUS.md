@@ -50,9 +50,14 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   way to get a day out of a `Date`. Slicing `toISOString` gives the UTC day, which
   from 7pm in Toronto is tomorrow; until 2026-12-28 the whole app did that, so rows
   logged on an evening before then can be dated a day late. `lib/lateDates.ts` moves
-  the six Pronit reviewed, at launch and when an old backup is restored. `localDate.test.tsx`
+  the eight Pronit reviewed, at launch and when an old backup is restored; one never
+  marked finished is judged by its first set. `localDate.test.tsx`
   fails if the pattern comes back. Weeks run Monday to Sunday everywhere but the
   Calendar page's grid.
+- **Empty days are gone.** Opening a day used to save its template. `lib/emptyDays.ts`
+  removes the ones with nothing entered, up to the date Pronit reviewed, at launch and
+  on restore, and keeps a copy in `meta` under `removed-empty-days`. A day with a
+  skipped exercise or a note is kept. `meta` restores by `key`, not id.
 - **12 themes**. Amethyst is the default and is what `:root` declares. The other
   eleven, in `styles/design-systems.css`, change shape, type and charts as well as
   colour — Carbon, Ant, Shadcn, Fluent, PIE, Porsche, Material, NVIDIA, Astro,
@@ -88,6 +93,14 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   the number is derived from the date every time — backdating a session
   renumbers the week rather than leaving two claiming the same number. The
   stored `dayLabel` is an opaque key, not the number on screen.
+- Only the date box changes the date being logged. A day tab for a session trained
+  on another date opens that session's page instead.
+- A typed exercise is matched to the catalog and to earlier hand-added ones
+  (`lib/exerciseMatch.ts`); a typo is offered, never assumed. Every swap can be
+  undone: `buildLibrary` adds the way back.
+- The Plan card's bar counts top sets made across the lifts, for the cycle the slowest
+  lift is on. A training max set by hand is kept in the block's `tmEdits`, pinned to
+  the lift's last session, so sessions already judged keep their result.
 - Three day templates (Pull/Legs/Arms, Zercher/Quad/Shoulders, Posterior/Delts)
   load as a starting point; slots beyond them start empty.
 - Set-by-set logging, drag-to-reorder, swap, add from a **121-exercise
