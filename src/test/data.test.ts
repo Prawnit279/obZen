@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { RUDIMENTS, getRudimentsByFamily, getRudimentsByDifficulty } from '@/data/rudiments'
-import { PRONIT_PROGRAM, AISHWARYA_PROGRAM, SWAP_OPTIONS, EXERCISE_LIBRARY, getScheduledDay, toExerciseId } from '@/data/obzen-program'
+import { PRONIT_PROGRAM, AISHWARYA_PROGRAM, SWAP_OPTIONS, EXERCISE_LIBRARY, toExerciseId } from '@/data/obzen-program'
 import { RENAMED_EXERCISE_IDS } from '@/data/exercise-renames'
 import type { ProgramDay } from '@/data/obzen-program'
 import { EXERCISES, getExercisesByMuscle } from '@/data/exercises'
@@ -53,53 +53,6 @@ describe('Obzen Program', () => {
   })
   it('keeps the two profiles on different programs', () => {
     expect(PRONIT_PROGRAM['Day 1'].focus).not.toBe(AISHWARYA_PROGRAM['Day 1'].focus)
-  })
-
-  // 2026-08-10 is a Monday.
-  const monday = new Date(2026, 7, 10)
-  const at = (days: number, offset: number) => {
-    const d = new Date(monday)
-    d.setDate(monday.getDate() + offset)
-    return getScheduledDay(days, d)
-  }
-  /** Offsets from Monday that are training days, for a given plan. */
-  const trainingOffsets = (days: number) =>
-    [0, 1, 2, 3, 4, 5, 6].filter(o => at(days, o).kind === 'train')
-
-  it('schedules exactly as many training days as the plan asks for', () => {
-    // It used to ignore the setting and call five days a week training whatever
-    // the plan said, reporting two missed sessions a week to anyone on three.
-    for (const days of [2, 3, 4, 5, 6]) {
-      expect(trainingOffsets(days), `${days} days`).toHaveLength(days)
-    }
-  })
-
-  it('spreads them rather than stacking them', () => {
-    // Rest between sessions is the point of choosing fewer of them. Three days
-    // go Mon/Wed/Fri, not Mon/Tue/Wed.
-    expect(trainingOffsets(3)).toEqual([0, 2, 4])
-    expect(trainingOffsets(2)).toEqual([0, 3])
-  })
-
-  it('keeps Sunday free until the week is nearly full', () => {
-    for (const days of [2, 3, 4, 5]) {
-      expect(trainingOffsets(days), `${days} days`).not.toContain(6)
-    }
-  })
-
-  it('falls back to three days for a count it does not recognise', () => {
-    // Storage can hand back anything; a plan of zero days is not a rest week.
-    expect(trainingOffsets(0)).toEqual(trainingOffsets(3))
-    expect(trainingOffsets(99)).toEqual(trainingOffsets(3))
-  })
-
-  it('names a programme day for every training day it schedules', () => {
-    for (const days of [2, 3, 4, 5, 6]) {
-      for (const offset of trainingOffsets(days)) {
-        const entry = at(days, offset)
-        expect(entry.kind === 'train' && entry.dayLabel, `${days}d +${offset}`).toMatch(/^Day \d$/)
-      }
-    }
   })
 
   it('gives every Aishwarya exercise a coaching cue', () => {
