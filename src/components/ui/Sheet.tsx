@@ -77,7 +77,7 @@ export function Sheet({
                 borderRadius: '26px 26px 0 0',
                 borderTop: '1px solid rgb(var(--accent-soft-rgb) / 0.22)',
               }),
-          background: 'linear-gradient(170deg, #191428 0%, #0D0B14 100%)',
+          background: 'var(--elevated)',
           boxShadow: '0 -20px 60px rgba(0,0,0,0.6)',
         }}
       >
@@ -87,7 +87,7 @@ export function Sheet({
             aria-hidden="true"
             style={{
               width: 38, height: 4, borderRadius: 2, margin: '10px auto 2px',
-              background: 'rgba(255,255,255,0.18)', flexShrink: 0,
+              background: 'var(--border-strong)', flexShrink: 0,
             }}
           />
         )}

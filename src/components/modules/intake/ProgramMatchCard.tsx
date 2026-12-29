@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, AlertCircle, Lock } from 'lucide-react'
 import { recommendProgram } from '@/lib/programs'
 import type { ProgramMatch } from '@/lib/programs'
@@ -22,8 +22,9 @@ interface Props {
  * answers is a different thing from one drawn from seven, and the reader is
  * the only one who can decide whether that is good enough.
  */
-export function ProgramMatchCard({ answers }: Props) {
+export function ProgramMatch({ answers }: Props) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { matches, missing, undecidable } = recommendProgram(answers)
   const running = useBlockStore(st => st.block)
   const startBlock = useBlockStore(st => st.start)
@@ -31,13 +32,14 @@ export function ProgramMatchCard({ answers }: Props) {
 
   if (undecidable) {
     return (
-      <Card label="Your programme">
+      <>
         <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
           Nothing that decides this has been answered yet, so there is no
           recommendation to make. Answering the goal, experience and schedule
           questions is enough to produce one.
         </p>
-      </Card>
+        {pathname !== '/intake' && <Button fullWidth onClick={() => navigate('/intake')}>Open the questionnaire</Button>}
+      </>
     )
   }
 
@@ -46,7 +48,7 @@ export function ProgramMatchCard({ answers }: Props) {
   const blocked = matches.filter(m => m.program.status === 'needs-source')
 
   return (
-    <Card label="Your programme">
+    <>
       <Recommendation match={best} lead />
 
       {best.program.status === 'available' && (
@@ -155,8 +157,13 @@ export function ProgramMatchCard({ answers }: Props) {
           ))}
         </div>
       )}
-    </Card>
+    </>
   )
+}
+
+/** The same, as a card of its own under the questions. */
+export function ProgramMatchCard({ answers }: Props) {
+  return <Card label="Your programme"><ProgramMatch answers={answers} /></Card>
 }
 
 function Recommendation({ match, lead }: { match: ProgramMatch; lead?: boolean }) {

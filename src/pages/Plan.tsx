@@ -1,21 +1,16 @@
-import { useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { ClipboardList, ChevronRight } from 'lucide-react'
-import { db } from '@/db/dexie'
-import type { WorkoutDaySession } from '@/db/dexie'
-import { belongsToProfile } from '@/lib/workoutSession'
-import { useProfileStore } from '@/store/useProfileStore'
+import { useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
 import { useBlockStore } from '@/store/useBlockStore'
 import { useIntakeStore } from '@/store/useIntakeStore'
-import { answeredCount } from '@/lib/intake'
-import { INTAKE_QUESTIONS } from '@/data/intake-questions'
+import { useCoach } from '@/hooks/useCoach'
 import { todayISO } from '@/lib/utils'
+import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import { coachTips, soreAreas } from '@/lib/coach'
-import { weekPrescription } from '@/lib/block'
+import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
+import { Sheet } from '@/components/ui/Sheet'
 import { CoachCard } from '@/components/modules/workout/progress/CoachCard'
 import { BlockCard } from '@/components/modules/workout/progress/BlockCard'
-import { ProgramMatchCard } from '@/components/modules/intake/ProgramMatchCard'
+import { ProgramMatch } from '@/components/modules/intake/ProgramMatchCard'
 
 /**
  * What the training is meant to be, as opposed to what it has been.
@@ -35,63 +30,48 @@ import { ProgramMatchCard } from '@/components/modules/intake/ProgramMatchCard'
  * from what it is.
  */
 export default function Plan() {
-  const navigate = useNavigate()
-  const block = useBlockStore(st => st.block)
-  const endBlock = useBlockStore(st => st.end)
-  const countAnyway = useBlockStore(st => st.countAnyway)
-  const setTrainingMax = useBlockStore(st => st.setTrainingMax)
-  const addBbb = useBlockStore(st => st.addBbb)
-  const removeBbb = useBlockStore(st => st.removeBbb)
+  const { sessions, block, plan, next, tips, sore, setSore, acceptTrainingMax } = useCoach()
+  const { end, countAnyway, setTrainingMax, addBbb, removeBbb } = useBlockStore()
   const answers = useIntakeStore(st => st.answers)
-  const setAnswer = useIntakeStore(st => st.setAnswer)
-  const activeId = useProfileStore(st => st.activeId)
-
-  // Only the block's own span is read: `liftProgress` discards anything older,
-  // and `date` is indexed, so the whole history never has to be deserialized to
-  // count four lifts' sessions. No block, no query — nothing would read it.
-  //
-  // Undefined on the first render, before Dexie answers. An empty log is the
-  // honest stand-in: every lift reads as being on its first session, which is
-  // what an empty log actually means.
-  const sessions = useLiveQuery<WorkoutDaySession[]>(
-    () => block
-      ? db.workoutDaySessions.where('date').aboveOrEqual(block.startedOn).toArray()
-      : Promise.resolve([]),
-    [block?.startedOn]
-  )
-  const mine = (sessions ?? []).filter(s => belongsToProfile(s, activeId))
-
-  const sore = soreAreas(answers)
-  const today = todayISO()
-
-  const answered = answeredCount(answers)
-  const total = INTAKE_QUESTIONS.length
+  const [menuOpen, setMenuOpen] = useState(false)
 
   return (
     <div className="page-container space-y-4">
-      <div className="pt-2">
-        <div
-          className="uppercase text-[length:var(--text-sm)] tracking-widest"
-          style={{ color: 'var(--ink-dim)' }}
-        >
-          This block
+      <div className="flex items-end justify-between pt-2">
+        <div>
+          <div
+            className="uppercase text-[length:var(--text-sm)] tracking-widest"
+            style={{ color: 'var(--ink-dim)' }}
+          >
+            This block
+          </div>
+          <h1 style={{ fontSize: 'var(--text-6xl)', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--ink)' }}>
+            Plan
+          </h1>
         </div>
-        <h1 style={{ fontSize: 'var(--text-6xl)', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--ink)' }}>
-          Plan
-        </h1>
+        {block && (
+          <button
+            onClick={() => setMenuOpen(true)}
+            aria-label="Block options" aria-haspopup="dialog"
+            className="flex items-center justify-center transition-opacity hover:opacity-70"
+            style={{ width: 44, height: 44, color: 'var(--ink-dim)' }}
+          >
+            <MoreHorizontal size={20} aria-hidden />
+          </button>
+        )}
       </div>
 
       {block ? (
         <BlockCard
           block={block}
-          todayISO={today}
+          todayISO={todayISO()}
           sore={sore}
-          sessions={mine}
+          sessions={sessions ?? []}
+          nextId={next?.exerciseId}
           onCountAnyway={countAnyway}
           onSetTrainingMax={setTrainingMax}
           onAddBbb={addBbb}
           onRemoveBbb={removeBbb}
-          onEnd={endBlock}
         />
       ) : (
         // No block is a real state, not an empty one — the app trained fine
@@ -106,46 +86,22 @@ export default function Plan() {
         </Card>
       )}
 
-      {block && (
-        <CoachCard
-          tips={coachTips({
-            block, sessions: mine, sore, todayISO: today,
-            prescription: weekPrescription(block, today, mine),
-          })}
-          sore={sore}
-          onSoreChange={values => setAnswer('injuries', { ...answers.injuries, kind: 'multi', values })}
-          onSetTrainingMax={e => setTrainingMax(e.exerciseId, e.lb, e.after)}
-        />
-      )}
+      <CoachCard tips={tips} sore={sore} onSoreChange={setSore} onSetTrainingMax={acceptTrainingMax} />
 
-      {/* The recommendation, and the way to start or switch a block. Absent
-          until the questionnaire has been started, since it has nothing to go
-          on before that. */}
-      {answered > 0 && <ProgramMatchCard answers={answers} />}
+      <CollapsibleCard label={block ? 'Change program' : 'Choose a program'} summary={plan?.program.name}>
+        <ProgramMatch answers={answers} />
+      </CollapsibleCard>
 
-      <button
-        onClick={() => navigate('/intake')}
-        className="w-full text-left transition-opacity hover:opacity-80"
-      >
-        <Card>
-          <div className="flex items-center" style={{ gap: 12 }}>
-            <ClipboardList size={18} style={{ flexShrink: 0, color: 'var(--accent)' }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 'var(--text-xl)', fontWeight: 500, color: 'var(--ink)' }}>
-                Questionnaire
-              </div>
-              <div style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
-                {answered === 0
-                  ? `${total} questions — what you are training for, and what you have to train with`
-                  : answered < total
-                    ? `${answered} of ${total} answered`
-                    : 'All answered — revisit when things change'}
-              </div>
-            </div>
-            <ChevronRight size={16} style={{ flexShrink: 0, color: 'var(--ink-faint)' }} />
+      {menuOpen && (
+        <Sheet title="Block options" onClose={() => setMenuOpen(false)}>
+          <div className="flex flex-col" style={{ gap: 12, paddingBottom: 'var(--inset-bottom)' }}>
+            <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
+              Ending the block clears its training maxes and where each lift is in the cycle. Everything you logged stays.
+            </p>
+            <Button variant="danger" size="lg" fullWidth onClick={() => { end(); setMenuOpen(false) }}>End block</Button>
           </div>
-        </Card>
-      </button>
+        </Sheet>
+      )}
     </div>
   )
 }

@@ -146,8 +146,8 @@ describe('sore areas', () => {
     const done = bbbDay(START, SQUAT, 200, 60)
     const log = [day(START, SQUAT, Array.from({ length: 5 }, () => set(75, 10, { isSupplemental: true })))]
     render(<BlockCard block={block({ bbb: [done] })} todayISO={date(1)} sessions={log} sore={['knee']}
-      onCountAnyway={() => {}} onSetTrainingMax={() => {}} onAddBbb={() => {}} onRemoveBbb={() => {}} onEnd={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Add to today' }))
+      onCountAnyway={() => {}} onSetTrainingMax={() => {}} onAddBbb={() => {}} onRemoveBbb={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Boring But Big today' }))
     expect(screen.getByText(/Suggested 50%\. Your knee is marked as sore/)).toBeInTheDocument()
   })
 })

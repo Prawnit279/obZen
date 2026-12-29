@@ -6,7 +6,7 @@
  * failed week or a lift getting weaker.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { bbbDay, finishedBbb, suggestBbb } from '@/lib/bbb'
 import type { BbbDay } from '@/lib/bbb'
 import { weekPrescription } from '@/lib/block'
@@ -87,15 +87,15 @@ describe('adding it from the Plan card', () => {
   const show = (b: ActiveBlock, onAddBbb = vi.fn(), onRemoveBbb = vi.fn()) => {
     render(
       <BlockCard block={b} todayISO={D1} sessions={[]} onCountAnyway={() => {}} onSetTrainingMax={() => {}}
-        onAddBbb={onAddBbb} onRemoveBbb={onRemoveBbb} onEnd={() => {}} />
+        onAddBbb={onAddBbb} onRemoveBbb={onRemoveBbb} />
     )
     return { onAddBbb, onRemoveBbb }
   }
 
-  it('adds the picked lift at the picked share of its own training max', () => {
+  it('adds the lift it sits under at the picked share of its own training max', () => {
     const { onAddBbb } = show(block)
-    fireEvent.click(screen.getByRole('button', { name: 'Add to today' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Barbell Squat' }))
+    const squat = within(document.querySelector(`[data-lift="${SQUAT}"]`) as HTMLElement)
+    fireEvent.click(squat.getByRole('button', { name: 'Add Boring But Big today' }))
     fireEvent.click(screen.getByRole('button', { name: '60%' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(onAddBbb).toHaveBeenCalledWith({ date: D1, exerciseId: SQUAT, pct: 60, weightLb: 190 })
@@ -104,14 +104,14 @@ describe('adding it from the Plan card', () => {
   it('shows what was added today and takes it off again', () => {
     const added = bbbDay(D1, SQUAT, 315, 50)
     const { onRemoveBbb } = show({ ...block, bbb: [added] })
-    expect(screen.getByText(/160 lb × 5×10/)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'BBB' }).textContent).toMatch(/50%5 × 10.*160 lb/)
     fireEvent.click(screen.getByRole('button', { name: /Remove Boring But Big/ }))
     expect(onRemoveBbb).toHaveBeenCalledWith(added)
   })
 
   it('is not offered on a block that already has it every session', () => {
     show({ ...block, programId: 'bbb' })
-    expect(screen.queryByRole('button', { name: 'Add to today' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add Boring But Big today' })).toBeNull()
   })
 })
 

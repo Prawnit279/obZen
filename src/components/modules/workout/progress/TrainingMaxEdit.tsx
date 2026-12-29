@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 
 interface Props {
@@ -22,13 +23,14 @@ export function TrainingMaxEdit({ name, currentLb, onSave, children }: Props) {
         aria-label={currentLb === null
           ? `Set training max for ${name}`
           : `Change training max for ${name}, ${currentLb} lb`}
+        className="flex items-center self-start transition-opacity hover:opacity-70"
         style={{
-          flexShrink: 0, padding: '6px 0', margin: '-6px 0',
-          fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', fontVariantNumeric: 'tabular-nums',
-          textDecoration: 'underline dotted', textUnderlineOffset: 3,
+          flexShrink: 0, gap: 8, minHeight: 44,
+          fontSize: 'var(--text-md)', color: 'var(--ink-dim)', fontVariantNumeric: 'tabular-nums',
         }}
       >
-        {children}
+        <span>{children}</span>
+        <Pencil size={13} aria-hidden style={{ color: 'var(--ink-faint)' }} />
       </button>
     )
   }
