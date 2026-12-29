@@ -15,6 +15,11 @@
      ground — the aliases are what keep it so. They go when the last screen
      lands. */
   :root {
+    /* Room to leave for the home indicator. Less whatever strip iOS already left
+       under the page, but only when the page also runs under the status bar:
+       otherwise the missing height is at the top. `lib/viewport.ts` measures it. */
+    --inset-bottom: max(0px, calc(env(safe-area-inset-bottom) - min(var(--page-shortfall, 0px), env(safe-area-inset-top))));
+
     /* ground */
     --bg:            #0A0611;
     --surface:       #0A0810;

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
+import { watchPageShortfall } from '@/lib/viewport'
 import App from './App'
 import './styles/globals.css'
 import './styles/design-systems.css' // after globals: it wins on order
@@ -12,6 +13,7 @@ import { removeEmptyDays } from './lib/emptyDays'
 
 // Apply saved theme before first paint — prevents flash
 applyStoredTheme()
+watchPageShortfall()
 
 // Ask the browser not to evict our IndexedDB/localStorage. Fire-and-forget:
 // nothing blocks on the answer, and the app works either way.

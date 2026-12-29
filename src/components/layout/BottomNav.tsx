@@ -36,7 +36,7 @@ export function BottomNav() {
       style={{
         background: 'var(--bg)',
         borderTop: '1px solid var(--hairline)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
+        paddingBottom: 'var(--inset-bottom)',
       }}
       aria-label="Main navigation"
     >

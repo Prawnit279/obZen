@@ -70,7 +70,7 @@ export function Sheet({
             ? {
                 height: '100dvh',
                 paddingTop: 'env(safe-area-inset-top)',
-                paddingBottom: 'env(safe-area-inset-bottom)',
+                paddingBottom: 'var(--inset-bottom)',
               }
             : {
                 maxHeight,
