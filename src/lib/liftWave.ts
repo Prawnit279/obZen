@@ -67,6 +67,9 @@ export interface LiftStep {
   askedReps: string
   /** What the flagged top set actually moved, bar included. */
   liftedLb: number
+  reps: number
+  /** The training max in force that day. */
+  tmLb: number
   counted: boolean
   /** True only when it counted because the lifter accepted it, not on merit. */
   accepted: boolean
@@ -101,6 +104,7 @@ export interface WalkInput {
 interface TrainedDay {
   date: string
   topLb: number
+  reps: number
 }
 
 /**
@@ -126,7 +130,7 @@ function trainedDays(
   startedOn: string,
   exerciseId: string
 ): TrainedDay[] {
-  const byDate = new Map<string, number>()
+  const byDate = new Map<string, TrainedDay>()
   for (const s of sessions) {
     // Lexicographic on ISO dates, which is chronological.
     if (s.date < startedOn) continue
@@ -135,12 +139,10 @@ function trainedDays(
       const top = workingSetFor(ex)
       if (top === undefined) continue
       const lb = loadedWeightLb(exerciseId, top)
-      byDate.set(s.date, Math.max(byDate.get(s.date) ?? 0, lb))
+      if (lb > (byDate.get(s.date)?.topLb ?? -1)) byDate.set(s.date, { date: s.date, topLb: lb, reps: top.reps })
     }
   }
-  return [...byDate]
-    .map(([date, topLb]) => ({ date, topLb }))
-    .sort((a, b) => a.date.localeCompare(b.date))
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /**
@@ -196,6 +198,7 @@ export function walkLift(input: WalkInput): LiftWalk {
     steps.push({
       date: day.date, week, cycle,
       askedLb: top.weight, askedReps: top.reps, liftedLb: day.topLb,
+      reps: day.reps, tmLb: tm,
       counted, accepted: takenAnyway,
     })
 

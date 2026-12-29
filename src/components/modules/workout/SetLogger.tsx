@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils'
 import { setUnitsFor } from '@/lib/setUnits'
 import { barWeightLbFor } from '@/lib/barWeight'
 import { roundLabels } from '@/lib/circuits'
+import { BBB_REPS, BBB_SETS } from '@/lib/bbb'
+import type { BbbDay } from '@/lib/bbb'
 import type { SetUnits } from '@/lib/setUnits'
 
 const MAX_SETS = 10
@@ -36,7 +38,7 @@ function withFlag(base: LoggedSet, flag: SetFlag, on: boolean): LoggedSet {
 }
 
 function SetRow({ set, label, units, onSave, onDelete, saved }: SetRowProps) {
-  const [weight, setWeight] = useState(set.weight > 0 ? String(set.weight) : '')
+  const [weight, setWeight] = useState(set.weight > 0 || set.isSupplemental ? String(set.weight) : '')
   const [reps, setReps] = useState(set.reps > 0 ? String(set.reps) : '')
   const [unit, setUnit] = useState<'lbs' | 'kg'>(set.unit)
   const [isAmrap, setIsAmrap] = useState(set.isAmrap === true)
@@ -195,12 +197,14 @@ interface Props {
    * anything is logged. Absent for an ordinary exercise, which keeps its sets.
    */
   circuit?: Circuit | null
+  /** Boring But Big added to this day: its unlogged sets are offered filled in. */
+  bbb?: BbbDay
   onAddSet: (set: LoggedSet) => void
   onUpdateSet: (index: number, set: LoggedSet) => void
   onRemoveSet: (index: number) => void
 }
 
-export function SetLogger({ exerciseId, sets, circuit, onAddSet, onUpdateSet, onRemoveSet }: Props) {
+export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSet, onRemoveSet }: Props) {
   // A plank logs seconds and an assisted pull-up logs assistance; the inputs
   // say so, because `lib/progress.ts` reads them that way.
   const units = setUnitsFor(exerciseId)
@@ -217,8 +221,12 @@ export function SetLogger({ exerciseId, sets, circuit, onAddSet, onUpdateSet, on
     }
   }
 
+  // Assistance has its own five sets, so it does not use up the main work's rows.
+  const supplementalDone = sets.filter(s => s.isSupplemental).length
+  const canAddRow = sets.length - supplementalDone < MAX_SETS
+
   const handleAddRow = () => {
-    if (sets.length >= MAX_SETS) return
+    if (!canAddRow) return
     const newSet: LoggedSet = {
       setNumber: sets.length + 1,
       weight: 0,
@@ -229,8 +237,8 @@ export function SetLogger({ exerciseId, sets, circuit, onAddSet, onUpdateSet, on
     onAddSet(newSet)
   }
 
-  const blank = (n: number) => ({
-    setNumber: n, weight: 0, reps: 0, unit: 'lbs' as const, timestamp: '',
+  const blank = (n: number): LoggedSet => ({
+    setNumber: n, weight: 0, reps: 0, unit: 'lbs', timestamp: '',
   })
   // A circuit says how many times through, so that many rows are offered from
   // the start — otherwise every round after the first is a tap on "add set"
@@ -239,6 +247,15 @@ export function SetLogger({ exerciseId, sets, circuit, onAddSet, onUpdateSet, on
   const rows = sets.length > 0
     ? sets
     : Array.from({ length: circuit ? circuit.rounds : 1 }, (_, i) => blank(i + 1))
+
+  const planned: LoggedSet[] = bbb
+    ? Array.from({ length: Math.max(0, (bbb.sets ?? BBB_SETS) - supplementalDone) }, (_, i) => ({
+        ...blank(sets.length + i + 1),
+        weight: Math.max(0, bbb.weightLb - barLb),
+        reps: BBB_REPS,
+        isSupplemental: true,
+      }))
+    : []
 
   // Rows are rounds inside a circuit and sets outside one.
   const labels = circuit
@@ -285,7 +302,9 @@ export function SetLogger({ exerciseId, sets, circuit, onAddSet, onUpdateSet, on
       <div className="space-y-1">
         {rows.map((s, i) => (
           <SetRow
-            key={i}
+            // Kind first: the first set logged may be assistance, which must not
+            // inherit the blank main row's typed values.
+            key={`${s.isSupplemental ? 'supp' : 'set'}-${i}`}
             set={s}
             label={labels[i]}
             units={units}
@@ -296,7 +315,7 @@ export function SetLogger({ exerciseId, sets, circuit, onAddSet, onUpdateSet, on
         ))}
       </div>
 
-      {sets.length < MAX_SETS && (
+      {canAddRow && (
         <button
           onClick={handleAddRow}
           className="mt-2 flex items-center gap-1.5 text-[length:var(--text-sm)] uppercase tracking-widest transition-opacity hover:opacity-70"
@@ -305,6 +324,30 @@ export function SetLogger({ exerciseId, sets, circuit, onAddSet, onUpdateSet, on
           <Plus size={12} />
           Add Set
         </button>
+      )}
+
+      {bbb && planned.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div
+            className="uppercase"
+            style={{ fontSize: 'var(--text-sm)', letterSpacing: '0.12em', color: 'var(--ink-faint)', marginBottom: 4 }}
+          >
+            Boring But Big · {bbb.pct}%
+          </div>
+          <div className="space-y-1">
+            {planned.map((s, i) => (
+              <SetRow
+                key={`${supplementalDone + i}`}
+                set={s}
+                label={`BBB ${supplementalDone + i + 1}`}
+                units={units}
+                saved={false}
+                onSave={onAddSet}
+                onDelete={() => {}}
+              />
+            ))}
+          </div>
+        </div>
       )}
     </div>
   )

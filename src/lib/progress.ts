@@ -119,6 +119,11 @@ export function realSets(ex: ExerciseSessionState): LoggedSet[] {
   return ex.sets.filter(isRealSet)
 }
 
+/** Real sets that were not assistance volume: the ones that say how strong a lift is. */
+export function mainSets(ex: ExerciseSessionState): LoggedSet[] {
+  return realSets(ex).filter(s => s.isSupplemental !== true)
+}
+
 // ── e1RM ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -143,7 +148,7 @@ export function bestE1RM(
   bodyweightKg = 0,
   barMode: BarMode = 'with-bar'
 ): number {
-  return realSets(ex).reduce((best, s) => {
+  return mainSets(ex).reduce((best, s) => {
     const e1rm = epley1RM(setLoadKg(ex.exerciseId, s, bodyweightKg, barMode), s.reps)
     return e1rm > best ? e1rm : best
   }, 0)
@@ -695,7 +700,7 @@ export function suggestProgression(
 
   // Most recent sessions containing this exercise, newest first.
   const history = sessions
-    .filter(s => s.exercises.some(e => e.exerciseId === exerciseId && realSets(e).length > 0))
+    .filter(s => s.exercises.some(e => e.exerciseId === exerciseId && mainSets(e).length > 0))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 2)
 
@@ -704,7 +709,7 @@ export function suggestProgression(
   let heaviest = 0
   for (const session of history) {
     const ex = session.exercises.find(e => e.exerciseId === exerciseId)!
-    const sets = realSets(ex)
+    const sets = mainSets(ex)
     // Every working set must have reached the top of the range.
     if (!sets.every(s => s.reps >= top)) return undefined
     // `setLoadKg` rather than the raw weight, so an assisted movement scores 0

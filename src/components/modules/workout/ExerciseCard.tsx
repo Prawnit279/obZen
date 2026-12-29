@@ -9,6 +9,7 @@ import { PULL_HEAVY_EXERCISES, FOREARM_LOAD_EXERCISES } from '@/data/obzen-progr
 import { ExerciseHistory } from './ExerciseHistory'
 import { SetLogger } from './SetLogger'
 import { ExerciseDetailSheet } from './ExerciseDetailSheet'
+import type { BbbDay } from '@/lib/bbb'
 import { displayLb } from '@/lib/progress'
 import type { ProgressionSuggestion } from '@/lib/progress'
 
@@ -43,6 +44,8 @@ interface Props {
   progression?: ProgressionSuggestion
   /** The circuit this exercise sits in, when it sits in one. */
   circuit?: Circuit | null
+  /** Boring But Big on this lift, when it was added to the day. */
+  bbb?: BbbDay
 }
 
 export function ExerciseCard({
@@ -59,6 +62,7 @@ export function ExerciseCard({
   onSwapExercise,
   presentExerciseIds,
   progression,
+  bbb,
 }: Props) {
   const [showHistory, setShowHistory] = useState(false)
   const [showDetail, setShowDetail] = useState(false)
@@ -337,6 +341,7 @@ export function ExerciseCard({
       {status !== 'skipped' && (
         <SetLogger
           circuit={circuit}
+          bbb={bbb}
           exerciseId={exerciseState.exerciseId}
           sets={exerciseState.sets}
           onAddSet={onAddSet}

@@ -30,10 +30,11 @@ function heavier(best: LoggedSet | undefined, s: LoggedSet): LoggedSet {
  *
  * Flagged sets win where they exist, heaviest first. Otherwise the heaviest
  * set actually performed. Sets with no reps are prescriptions sitting in the
- * logger rather than work, and never count either way.
+ * logger rather than work, and never count either way. Nor do assistance sets:
+ * a day of nothing but light fives of ten is not an attempt at the week.
  */
 export function workingSetFor(ex: ExerciseSessionState): LoggedSet | undefined {
-  const performed = (ex.sets ?? []).filter(isRealSet)
+  const performed = (ex.sets ?? []).filter(s => isRealSet(s) && s.isSupplemental !== true)
   if (performed.length === 0) return undefined
 
   const flagged = performed.filter(s => s.isAmrap === true)

@@ -26,6 +26,7 @@ import type { IntakeAnswers } from '@/lib/intake'
 import { isTrainingDays } from '@/lib/trainingWeek'
 import type { TrainingDays } from '@/lib/trainingWeek'
 import type { BarMode } from '@/lib/barWeight'
+import { isBbbDay } from '@/lib/bbb'
 
 export interface PersonalSection {
   bodyweight?: WeighIn[]
@@ -298,6 +299,11 @@ function validateBlock(raw: unknown): ActiveBlock | null {
     return { exerciseId: e.exerciseId, lb: e.lb, after: e.after }
   })
 
+  if (raw.bbb !== undefined && !(Array.isArray(raw.bbb) && raw.bbb.every(isBbbDay))) {
+    throw new Error('"personal.block.bbb" must be a list of days, each with an exerciseId, date, pct and weightLb.')
+  }
+  const bbb = raw.bbb ?? []
+
   return {
     programId: raw.programId,
     templateId: typeof raw.templateId === 'string' ? raw.templateId : null,
@@ -307,6 +313,7 @@ function validateBlock(raw: unknown): ActiveBlock | null {
     // round-trips byte-identical rather than growing an empty array.
     ...(accepted.length > 0 ? { countedAnyway: accepted } : {}),
     ...(tmEdits.length > 0 ? { tmEdits } : {}),
+    ...(bbb.length > 0 ? { bbb } : {}),
   }
 }
 

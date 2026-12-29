@@ -37,3 +37,18 @@ describe('setTrainingMax', () => {
     expect(store().block!.tmEdits).toEqual([{ exerciseId: 'deadlift', lb: 280, after: null }])
   })
 })
+
+describe('Boring But Big days', () => {
+  const day = (pct: 50 | 60, exerciseId = 'deadlift') => ({ date: '2026-09-14', exerciseId, pct, weightLb: 150 })
+  const store = () => useBlockStore.getState()
+
+  it('holds one per lift per day, the latest winning, and removes just that one', () => {
+    store().addBbb(day(50))
+    store().addBbb(day(60))
+    store().addBbb(day(50, 'bench-press'))
+    expect(store().block?.bbb).toEqual([day(60), day(50, 'bench-press')])
+
+    store().removeBbb(day(60))
+    expect(store().block?.bbb).toEqual([day(50, 'bench-press')])
+  })
+})

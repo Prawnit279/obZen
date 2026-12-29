@@ -14,6 +14,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import type { ExerciseSessionState, LoggedSet, DayLabel, WorkoutDaySession } from '@/db/dexie'
+import type { BbbDay } from '@/lib/bbb'
 import { circuitFor } from '@/lib/circuits'
 import type { ProgressionSuggestion } from '@/lib/progress'
 import type { ProgramExercise } from '@/data/obzen-program'
@@ -32,6 +33,8 @@ interface Props {
   onRemoveExercise: (exerciseId: string) => void
   onSwapExercise?: (exerciseId: string, toName: string) => void
   progressions?: Record<string, ProgressionSuggestion>
+  /** Boring But Big added to this date. */
+  bbb?: BbbDay[]
   /**
    * The day itself, for resolving which circuit an exercise is in.
    *
@@ -56,6 +59,7 @@ export function SortableExerciseList({
   onRemoveExercise,
   onSwapExercise,
   progressions,
+  bbb,
 }: Props) {
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -116,6 +120,7 @@ export function SortableExerciseList({
               onSwapExercise={onSwapExercise && (toName => onSwapExercise(ex.exerciseId, toName))}
               presentExerciseIds={ids}
               progression={progressions?.[ex.exerciseId]}
+              bbb={bbb?.find(d => d.exerciseId === ex.exerciseId)}
             />
           ))}
         </div>

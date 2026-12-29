@@ -1,10 +1,7 @@
 import { AlertTriangle, Lightbulb, Info } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { Tip, TipTone } from '@/lib/guidance'
 import { Card } from '@/components/ui/Card'
-
-interface Props {
-  tips: Tip[]
-}
 
 const ICON: Record<TipTone, typeof Info> = {
   watch: AlertTriangle,
@@ -30,18 +27,10 @@ const COLOR: Record<TipTone, string> = {
   note: 'var(--ink-faint)',
 }
 
-/**
- * What is worth knowing about the training, read from what is already recorded.
- *
- * Absent entirely when there is nothing to say, which is the usual state and
- * the intended one. A card that always has advice is a card that has learned to
- * fill itself, and the reader stops believing the times it is right.
- */
-export function GuidanceCard({ tips }: Props) {
-  if (tips.length === 0) return null
-
+/** The tips themselves, for any card that gives them. `action` adds a control under one. */
+export function TipList<T extends Tip>({ tips, action }: { tips: T[]; action?: (tip: T) => ReactNode }) {
   return (
-    <Card label="Worth knowing">
+    <>
       {tips.map((tip, i) => {
         const Icon = ICON[tip.tone]
         return (
@@ -72,10 +61,28 @@ export function GuidanceCard({ tips }: Props) {
               <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginTop: 4 }}>
                 {tip.basis}
               </p>
+              {action?.(tip)}
             </div>
           </div>
         )
       })}
+    </>
+  )
+}
+
+/**
+ * What is worth knowing about the training, read from what is already recorded.
+ *
+ * Absent entirely when there is nothing to say, which is the usual state and
+ * the intended one. A card that always has advice is a card that has learned to
+ * fill itself, and the reader stops believing the times it is right.
+ */
+export function GuidanceCard({ tips }: { tips: Tip[] }) {
+  if (tips.length === 0) return null
+
+  return (
+    <Card label="Worth knowing">
+      <TipList tips={tips} />
     </Card>
   )
 }

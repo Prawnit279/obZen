@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { programById } from '@/data/programs'
 import type { AcceptedSession, TmEdit } from '@/lib/liftWave'
+import { isBbbDay } from '@/lib/bbb'
+import type { BbbDay } from '@/lib/bbb'
 
 /**
  * The training block currently being run.
@@ -42,6 +44,8 @@ export interface ActiveBlock {
   countedAnyway?: AcceptedSession[]
   /** Training maxes set by hand since the block began. Absent when there are none. */
   tmEdits?: TmEdit[]
+  /** Days Boring But Big was added to. Absent when there are none. */
+  bbb?: BbbDay[]
 }
 
 interface BlockState {
@@ -55,6 +59,9 @@ interface BlockState {
   setTrainingMax: (exerciseId: string, lb: number, after: string | null) => void
   /** Takes a session that fell short as that week's work regardless. */
   countAnyway: (exerciseId: string, date: string) => void
+  /** Adds Boring But Big to a day, replacing that lift's on the same day. */
+  addBbb: (day: BbbDay) => void
+  removeBbb: (day: BbbDay) => void
   end: () => void
 }
 
@@ -78,6 +85,10 @@ function validTmEdits(raw: unknown): TmEdit[] | undefined {
     && Number.isFinite((e as TmEdit).lb) && (e as TmEdit).lb > 0
     && ((e as TmEdit).after === null || /^\d{4}-\d{2}-\d{2}$/.test(String((e as TmEdit).after))))
   return kept.length > 0 ? kept : undefined
+}
+
+function withoutDay(days: BbbDay[] | undefined, day: BbbDay): BbbDay[] {
+  return (days ?? []).filter(d => d.date !== day.date || d.exerciseId !== day.exerciseId)
 }
 
 export const useBlockStore = create<BlockState>()(
@@ -110,6 +121,16 @@ export const useBlockStore = create<BlockState>()(
               countedAnyway: [...(s.block.countedAnyway ?? []), { exerciseId, date }],
             },
           }
+        }),
+
+      addBbb: (day) =>
+        set(s => s.block === null ? s : {
+          block: { ...s.block, bbb: [...withoutDay(s.block.bbb, day), day] },
+        }),
+
+      removeBbb: (day) =>
+        set(s => s.block === null ? s : {
+          block: { ...s.block, bbb: withoutDay(s.block.bbb, day) },
         }),
 
       end: () => set({ block: null }),
@@ -146,6 +167,7 @@ export const useBlockStore = create<BlockState>()(
                 // advance a lift on a session nobody accepted.
                 countedAnyway: validAcceptances(b!.countedAnyway),
                 tmEdits: validTmEdits(b!.tmEdits),
+                bbb: Array.isArray(b!.bbb) ? b!.bbb.filter(isBbbDay) : undefined,
               }
             : null,
         }

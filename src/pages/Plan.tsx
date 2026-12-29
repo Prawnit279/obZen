@@ -11,6 +11,9 @@ import { answeredCount } from '@/lib/intake'
 import { INTAKE_QUESTIONS } from '@/data/intake-questions'
 import { todayISO } from '@/lib/utils'
 import { Card } from '@/components/ui/Card'
+import { coachTips, soreAreas } from '@/lib/coach'
+import { weekPrescription } from '@/lib/block'
+import { CoachCard } from '@/components/modules/workout/progress/CoachCard'
 import { BlockCard } from '@/components/modules/workout/progress/BlockCard'
 import { ProgramMatchCard } from '@/components/modules/intake/ProgramMatchCard'
 
@@ -37,7 +40,10 @@ export default function Plan() {
   const endBlock = useBlockStore(st => st.end)
   const countAnyway = useBlockStore(st => st.countAnyway)
   const setTrainingMax = useBlockStore(st => st.setTrainingMax)
+  const addBbb = useBlockStore(st => st.addBbb)
+  const removeBbb = useBlockStore(st => st.removeBbb)
   const answers = useIntakeStore(st => st.answers)
+  const setAnswer = useIntakeStore(st => st.setAnswer)
   const activeId = useProfileStore(st => st.activeId)
 
   // Only the block's own span is read: `liftProgress` discards anything older,
@@ -54,6 +60,9 @@ export default function Plan() {
     [block?.startedOn]
   )
   const mine = (sessions ?? []).filter(s => belongsToProfile(s, activeId))
+
+  const sore = soreAreas(answers)
+  const today = todayISO()
 
   const answered = answeredCount(answers)
   const total = INTAKE_QUESTIONS.length
@@ -75,10 +84,13 @@ export default function Plan() {
       {block ? (
         <BlockCard
           block={block}
-          todayISO={todayISO()}
+          todayISO={today}
+          sore={sore}
           sessions={mine}
           onCountAnyway={countAnyway}
           onSetTrainingMax={setTrainingMax}
+          onAddBbb={addBbb}
+          onRemoveBbb={removeBbb}
           onEnd={endBlock}
         />
       ) : (
@@ -92,6 +104,18 @@ export default function Plan() {
             measured against.
           </p>
         </Card>
+      )}
+
+      {block && (
+        <CoachCard
+          tips={coachTips({
+            block, sessions: mine, sore, todayISO: today,
+            prescription: weekPrescription(block, today, mine),
+          })}
+          sore={sore}
+          onSoreChange={values => setAnswer('injuries', { ...answers.injuries, kind: 'multi', values })}
+          onSetTrainingMax={e => setTrainingMax(e.exerciseId, e.lb, e.after)}
+        />
       )}
 
       {/* The recommendation, and the way to start or switch a block. Absent

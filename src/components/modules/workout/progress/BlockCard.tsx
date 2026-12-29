@@ -5,7 +5,10 @@ import type { WorkoutDaySession } from '@/db/dexie'
 import { COMPETITION_LIFT_IDS, exerciseNameFor } from '@/data/obzen-program'
 import { platesLabel } from '@/lib/barWeight'
 import { Card } from '@/components/ui/Card'
+import type { BbbDay } from '@/lib/bbb'
+import type { SoreArea } from '@/lib/coach'
 import { TrainingMaxEdit } from './TrainingMaxEdit'
+import { BbbPicker } from './BbbPicker'
 
 interface Props {
   block: ActiveBlock
@@ -16,6 +19,10 @@ interface Props {
   onCountAnyway: (exerciseId: string, date: string) => void
   /** Sets a training max by hand, from the session after `after` on. */
   onSetTrainingMax: (exerciseId: string, lb: number, after: string | null) => void
+  /** Areas marked as sore, which Boring But Big is kept light for. */
+  sore?: SoreArea[]
+  onAddBbb: (day: BbbDay) => void
+  onRemoveBbb: (day: BbbDay) => void
   onEnd: () => void
 }
 
@@ -60,7 +67,7 @@ function Plates({ exerciseId, loadedLb }: { exerciseId: string; loadedLb: number
  * inferred from lighter numbers, because the whole point of one is that it is
  * deliberate.
  */
-export function BlockCard({ block, todayISO, sessions, onCountAnyway, onSetTrainingMax, onEnd }: Props) {
+export function BlockCard({ block, todayISO, sessions, onCountAnyway, onSetTrainingMax, sore = [], onAddBbb, onRemoveBbb, onEnd }: Props) {
   const p = weekPrescription(block, todayISO, sessions)
   if (!p) return null
 
@@ -226,6 +233,14 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onSetTrain
           </TrainingMaxEdit>
         </div>
       ))}
+
+      {/* A block that already is Boring But Big has these sets every session. */}
+      {p.program.id === 'five-three-one' && p.lifts.length > 0 && (
+        <BbbPicker
+          lifts={p.lifts} days={block.bbb ?? []} sessions={sessions} todayISO={todayISO} sore={sore}
+          onAdd={onAddBbb} onRemove={onRemoveBbb}
+        />
+      )}
 
       {p.supplemental && p.supplemental.length > 0 && (
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--hairline-soft)' }}>

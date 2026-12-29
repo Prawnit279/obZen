@@ -14,6 +14,10 @@ import { isoWeekKey } from '@/lib/progress'
 import { weekSlots, trainedDates } from '@/lib/trainingWeek'
 import { WEEK_COMPLETE_DAYS } from '@/lib/progressTrends'
 import type { DaySlot } from '@/lib/trainingWeek'
+import { soreAreas, soreFor } from '@/lib/coach'
+import { useIntakeStore } from '@/store/useIntakeStore'
+import { useBlockStore } from '@/store/useBlockStore'
+import { exerciseNameFor, LIBRARY_BY_ID } from '@/data/obzen-program'
 import { useProfileSettingsStore } from '@/store/useProfileSettingsStore'
 import type { DayLabel } from '@/db/dexie'
 import { todayISO } from '@/lib/utils'
@@ -102,21 +106,30 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
     store.loadSession(dayLabel, sessionDate)
   }, [dayLabel, activeId, sessionDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const block = useBlockStore(s => s.block)
+  const bbb = (block?.bbb ?? []).filter(d => d.date === sessionDate)
+  const bbbNotInDay = bbb.filter(d => !session?.exercises.some(e => e.exerciseId === d.exerciseId))
+
   const program = getProgram(activeId)[dayLabel]
   const programMap = useMemo(() => buildProgramMap(activeId), [activeId])
 
-  // Add-load suggestions come from this profile's own logged history.
+  const answers = useIntakeStore(s => s.answers)
+
+  // Add-load suggestions come from this profile's own logged history, and are
+  // held back on anything that loads a sore area.
   const allSessions = useLiveQuery(() => db.workoutDaySessions.toArray(), []) ?? []
   const progressions = useMemo(() => {
     const mine = allSessions.filter(s => belongsToProfile(s, activeId) && s.date < sessionDate)
     const out: Record<string, ProgressionSuggestion> = {}
+    const sore = soreAreas(answers)
     for (const ex of session?.exercises ?? []) {
+      if (soreFor(ex.exerciseId, sore).length > 0) continue
       const prog = programMap[ex.exerciseId]
       const s = suggestProgression(mine, ex.exerciseId, prog?.reps, prog?.muscle)
       if (s) out[ex.exerciseId] = s
     }
     return out
-  }, [allSessions, activeId, sessionDate, session, programMap])
+  }, [allSessions, activeId, sessionDate, session, programMap, answers])
 
   // Derive ordered exercises
   const orderedExercises = useMemo(() => {
@@ -217,8 +230,30 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
           onRemoveExercise={exerciseId => store.removeExercise(dayLabel, exerciseId, sessionDate)}
           onSwapExercise={(exerciseId, toName) => store.swapExercise(dayLabel, exerciseId, toName, sessionDate)}
           progressions={progressions}
+          bbb={bbb}
         />
       )}
+
+      {/* Boring But Big on a lift this day does not hold. Offered once the day
+          has something in it, so it does not take the template's place. */}
+      {orderedExercises.length > 0 && bbbNotInDay.map(d => (
+        <button
+          key={d.exerciseId}
+          onClick={() => store.addExercise(dayLabel, {
+            exerciseId: d.exerciseId,
+            name: exerciseNameFor(d.exerciseId),
+            muscle: LIBRARY_BY_ID[d.exerciseId]?.muscle,
+            status: 'pending',
+            sets: [],
+            addedFrom: 'library',
+          }, sessionDate)}
+          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[var(--r-control)] text-[length:var(--text-md)] transition-opacity hover:opacity-70"
+          style={{ border: '1px solid rgb(var(--accent-soft-rgb) / 0.45)', color: 'var(--ink-2)' }}
+        >
+          <Plus size={14} />
+          Add {exerciseNameFor(d.exerciseId)} for Boring But Big
+        </button>
+      ))}
 
       {/* Circuits, built from what is already in the day. */}
       <CircuitsCard

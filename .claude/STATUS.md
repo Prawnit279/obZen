@@ -69,6 +69,17 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   The other colour families and every light theme were removed 2026-12-27 at
   Pronit's request. A stored id that no longer exists becomes Amethyst; removing
   another means raising the store's `version` so `migrate` runs.
+- **Boring But Big is added a day at a time** on a 5/3/1 block (`lib/bbb.ts`,
+  `BbbPicker`): the lifter picks the lift, the app suggests 50, 60 or 70% and
+  steps up once five sets of ten are logged. Days live in the block (`bbb`), the
+  sets are logged as supplemental, and supplemental sets are ignored by
+  `workingSetFor` and every strength reading, so a light day never holds a lift
+  back or dents its trend.
+- **The coach** (`lib/coach.ts`, `CoachCard`, on Plan) gives tips from rules
+  Pronit approved, each with its source in a comment. Sore areas are the
+  questionnaire's `injuries` answer, so they stay on the device: anything that
+  loads one gets no nudge to do more, there or in Train. Front lever and pistol
+  squat steps are approved but not built: they need new exercises.
 - Tinted surfaces mix from `--accent-rgb` / `--accent-soft-rgb` /
   `--accent-deep-rgb` rather than literal violet rgba. Until they did, every
   theme wore a violet wash: a selected day tab came out lavender in the blue
@@ -78,7 +89,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   bare hex — a chart fill survived the first pass that way.
 - PWA: service worker, manifest, offline-first
 - GitHub Pages deploy on every push to main, with the tests gating it
-- **1,228 tests**, `src/lib` at 96% of statements
+- **1,260 tests**, `src/lib` at 96% of statements
 - All type sizes come from `--text-*` tokens (globals.css) — no hardcoded
   `fontSize`/`text-[Npx]` anywhere, including SVG (which needs
   `style={{ fontSize: 'var(...)' }}`, not the `fontSize="N"` attribute — a

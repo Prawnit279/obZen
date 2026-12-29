@@ -389,6 +389,7 @@ describe('the questionnaire, the block, and the rest of the settings', () => {
       programId: 'five-three-one', templateId: null, startedOn: '2026-09-07',
       trainingMaxLb: { 'barbell-squat': 315 },
       tmEdits: [{ exerciseId: 'barbell-squat', lb: 300, after: '2026-09-14' }, { exerciseId: 'deadlift', lb: 400, after: null }],
+      bbb: [{ date: '2026-09-14', exerciseId: 'barbell-squat', pct: 50 as const, weightLb: 160 }],
     }
     useBlockStore.setState({ block })
     expect(collectPersonal().block).toEqual(block)
@@ -405,6 +406,14 @@ describe('the questionnaire, the block, and the rest of the settings', () => {
     for (const bad of [{ exerciseId: 'deadlift', lb: 0, after: null }, { exerciseId: 'deadlift', lb: 300, after: 'x' }, { lb: 300, after: null }]) {
       expect(() => validatePersonal({ block: block(bad) })).toThrow(/tmEdits\[0\]/)
     }
+  })
+
+  it('refuses a Boring But Big day that is not one', () => {
+    const block = {
+      programId: 'five-three-one', templateId: null, startedOn: '2026-09-07', trainingMaxLb: {},
+      bbb: [{ date: '2026-09-14', exerciseId: 'deadlift', pct: 55, weightLb: 160 }],
+    }
+    expect(() => validatePersonal({ block })).toThrow(/block\.bbb/)
   })
 
   it('leaves a block already running alone', () => {

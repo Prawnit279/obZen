@@ -12,7 +12,7 @@
  */
 
 import type { WorkoutDaySession } from '@/db/dexie'
-import { realSets, loadedWeightKg, bestE1RM, kgToLb } from '@/lib/progress'
+import { mainSets, loadedWeightKg, bestE1RM, kgToLb } from '@/lib/progress'
 import type { BarMode } from '@/lib/barWeight'
 import type { TrendPoint } from '@/lib/bodyweight'
 
@@ -97,12 +97,12 @@ export function liftPoints(
     .filter(s => (from === null || s.date >= from) && s.date <= todayISO)
     .flatMap(s => {
       const ex = s.exercises.find(e => e.exerciseId === exerciseId)
-      if (!ex || realSets(ex).length === 0) return []
+      if (!ex || mainSets(ex).length === 0) return []
       const bodyweightKg = trendAt(trend, s.date)
 
       if (measure === 'topSet') {
         // What actually went on the bar — no bodyweight, no rep estimate.
-        const heaviest = Math.max(...realSets(ex).map(set => loadedWeightKg(exerciseId, set, barMode)))
+        const heaviest = Math.max(...mainSets(ex).map(set => loadedWeightKg(exerciseId, set, barMode)))
         return heaviest > 0 ? [{ date: s.date, value: kgToLb(heaviest) }] : []
       }
 

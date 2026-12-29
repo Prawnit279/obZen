@@ -41,6 +41,7 @@ export interface LiftPrescription {
   lastShort: LiftStep | null
   /** The lift's newest session in the block, which a hand-set training max follows. */
   lastTrained: string | null
+  lastStep: LiftStep | null
   /** Where this lift stands on its own count — see `liftProgress`. */
   week: number
   cycle: number
@@ -172,6 +173,7 @@ export function weekPrescription(
         cycle: at.cycle,
         isDeload: at.isDeload,
         lastTrained: at.steps[at.steps.length - 1]?.date ?? null,
+        lastStep: at.steps[at.steps.length - 1] ?? null,
         lastShort: last && (!lastCounted || last.date > lastCounted.date) ? last : null,
         // A deload is owed before this week, so that is what it asks for. Skip
         // it and the next session that makes the weight becomes this week.

@@ -108,6 +108,15 @@ export function fiveThreeOneWave(tm: number, week: WaveWeek): WaveSet[] {
   }))
 }
 
+/**
+ * The sets that check a Training Max is not too high. The last one is for three
+ * to five reps. Source: thefitness.wiki/5-3-1-primer
+ */
+export function tmTestSets(tm: number): { weight: number; reps: string }[] {
+  return [[70, '5'], [80, '5'], [90, '3'], [100, '3–5']]
+    .map(([pct, reps]) => ({ weight: roundTo5((tm * Number(pct)) / 100), reps: String(reps) }))
+}
+
 // ── Joker sets ───────────────────────────────────────────────────────────────
 
 export interface JokerSet {
