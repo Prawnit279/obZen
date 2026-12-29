@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -13,7 +14,7 @@ import {
   verticalListSortingStrategy,
   arrayMove,
 } from '@dnd-kit/sortable'
-import type { ExerciseSessionState, LoggedSet, DayLabel, WorkoutDaySession } from '@/db/dexie'
+import type { ExerciseSessionState, LoggedSet, WorkoutDaySession } from '@/db/dexie'
 import type { BbbDay } from '@/lib/bbb'
 import { circuitFor } from '@/lib/circuits'
 import type { ProgressionSuggestion } from '@/lib/progress'
@@ -24,7 +25,6 @@ interface Props {
   exercises: ExerciseSessionState[]
   programMap: Record<string, ProgramExercise>
   forearmFatigue: boolean
-  dayLabel: DayLabel
   onReorder: (newOrder: string[]) => void
   onStatusChange: (exerciseId: string, status: ExerciseSessionState['status']) => void
   onAddSet: (exerciseId: string, set: LoggedSet) => void
@@ -50,7 +50,6 @@ export function SortableExerciseList({
   session,
   programMap,
   forearmFatigue,
-  dayLabel,
   onReorder,
   onStatusChange,
   onAddSet,
@@ -61,6 +60,13 @@ export function SortableExerciseList({
   progressions,
   bbb,
 }: Props) {
+  // The first unfinished exercise is open until another is tapped. Finishing one
+  // hands the turn back, so the next opens by itself.
+  const [tapped, setTapped] = useState<string | null | undefined>(undefined)
+  const openId = tapped === undefined
+    ? exercises.find(e => e.status === 'pending')?.exerciseId
+    : tapped
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { delay: 250, tolerance: 5 },
@@ -108,11 +114,15 @@ export function SortableExerciseList({
             <ExerciseCard
               circuit={session ? circuitFor(session, ex.exerciseId) : null}
               key={ex.exerciseId}
+              open={ex.exerciseId === openId}
+              onToggle={() => setTapped(ex.exerciseId === openId ? null : ex.exerciseId)}
               exerciseState={ex}
               programExercise={programMap[ex.exerciseId]}
               forearmFatigue={forearmFatigue}
-              dayLabel={dayLabel}
-              onStatusChange={status => onStatusChange(ex.exerciseId, status)}
+              onStatusChange={status => {
+                onStatusChange(ex.exerciseId, status)
+                setTapped(status === 'pending' ? ex.exerciseId : undefined)
+              }}
               onAddSet={set => onAddSet(ex.exerciseId, set)}
               onUpdateSet={(i, set) => onUpdateSet(ex.exerciseId, i, set)}
               onRemoveSet={i => onRemoveSet(ex.exerciseId, i)}

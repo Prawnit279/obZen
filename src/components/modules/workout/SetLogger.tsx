@@ -20,6 +20,8 @@ interface SetRowProps {
   onSave: (set: LoggedSet) => void
   onDelete: () => void
   saved: boolean
+  /** The set to do now. */
+  isNext?: boolean
 }
 
 /** The optional markers a set can carry. */
@@ -37,7 +39,7 @@ function withFlag(base: LoggedSet, flag: SetFlag, on: boolean): LoggedSet {
   return next
 }
 
-function SetRow({ set, label, units, onSave, onDelete, saved }: SetRowProps) {
+function SetRow({ set, label, units, onSave, onDelete, saved, isNext }: SetRowProps) {
   const [weight, setWeight] = useState(set.weight > 0 || set.isSupplemental ? String(set.weight) : '')
   const [reps, setReps] = useState(set.reps > 0 ? String(set.reps) : '')
   const [unit, setUnit] = useState<'lbs' | 'kg'>(set.unit)
@@ -63,16 +65,20 @@ function SetRow({ set, label, units, onSave, onDelete, saved }: SetRowProps) {
 
   return (
     <div
-      className="flex items-center gap-2 py-1.5 px-1 rounded-[var(--r-control)] transition-colors"
-      style={{ background: saved ? 'rgba(20, 83, 45, 0.15)' : 'var(--card)' }}
+      className="flex items-center gap-1 sm:gap-2 py-1.5 px-1 rounded-[var(--r-control)] transition-colors"
+      aria-current={isNext ? 'step' : undefined}
+      style={{
+        background: saved ? 'var(--complete-bg)' : isNext ? 'rgb(var(--accent-rgb) / 0.14)' : 'var(--card)',
+        boxShadow: isNext ? 'inset 0 0 0 1px rgb(var(--accent-soft-rgb) / 0.45)' : undefined,
+      }}
       onPointerDown={handlePressStart}
       onPointerUp={handlePressEnd}
       onPointerLeave={handlePressEnd}
     >
       {/* Set number */}
       <span
-        className="uppercase shrink-0 w-9"
-        style={{ fontSize: 'var(--text-sm)', letterSpacing: '0.08em', color: 'var(--ink-faint)' }}
+        className="uppercase shrink-0 w-9 whitespace-nowrap"
+        style={{ fontSize: 'var(--text-sm)', letterSpacing: '0.04em', color: 'var(--ink-faint)' }}
       >
         {label}
       </span>
@@ -85,7 +91,7 @@ function SetRow({ set, label, units, onSave, onDelete, saved }: SetRowProps) {
         onChange={e => setWeight(e.target.value)}
         aria-label={`${units.weightAria}, ${label.toLowerCase()}`}
         placeholder="—"
-        className="w-16 text-center rounded-[var(--r-control)] border text-[length:var(--text-base)] bg-transparent focus:outline-none transition-colors"
+        className="w-16 min-w-0 text-center rounded-[var(--r-control)] border text-[length:var(--text-base)] bg-transparent focus:outline-none transition-colors"
         style={{
           color: 'var(--ink)',
           borderColor: 'var(--hairline)',
@@ -111,7 +117,7 @@ function SetRow({ set, label, units, onSave, onDelete, saved }: SetRowProps) {
         onChange={e => setReps(e.target.value)}
         aria-label={`${units.countAria}, ${label.toLowerCase()}`}
         placeholder="—"
-        className="w-12 text-center rounded-[var(--r-control)] border text-[length:var(--text-base)] bg-transparent focus:outline-none transition-colors"
+        className="w-12 min-w-0 text-center rounded-[var(--r-control)] border text-[length:var(--text-base)] bg-transparent focus:outline-none transition-colors"
         style={{
           color: 'var(--ink)',
           borderColor: 'var(--hairline)',
@@ -161,7 +167,7 @@ function SetRow({ set, label, units, onSave, onDelete, saved }: SetRowProps) {
       {showDelete ? (
         <button
           onClick={() => { onDelete(); setShowDelete(false) }}
-          className="ml-auto p-1 rounded-[var(--r-control)] transition-colors"
+          className="ml-auto shrink-0 p-1 rounded-[var(--r-control)] transition-colors"
           style={{ color: 'var(--skip-text)' }}
           aria-label="Delete set"
         >
@@ -171,7 +177,7 @@ function SetRow({ set, label, units, onSave, onDelete, saved }: SetRowProps) {
         <button
           onClick={handleSave}
           className={cn(
-            'ml-auto p-1 rounded-[var(--r-control)] transition-colors',
+            'ml-auto shrink-0 p-1 rounded-[var(--r-control)] transition-colors',
             saved ? 'opacity-40' : 'hover:opacity-70'
           )}
           style={{ color: saved ? 'var(--complete-text)' : 'var(--ink-dim)' }}
@@ -257,6 +263,9 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
       }))
     : []
 
+  // The first set not yet saved, or the first assistance set once those are done.
+  const nextRow = rows.findIndex(s => !s.timestamp)
+
   // Rows are rounds inside a circuit and sets outside one.
   const labels = circuit
     ? roundLabels(rows.length)
@@ -264,7 +273,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
 
   return (
     <div
-      className="px-4 pb-3 pt-2"
+      className="pt-2"
       style={{ borderTop: '1px solid var(--hairline)' }}
     >
       <div
@@ -309,6 +318,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
             label={labels[i]}
             units={units}
             saved={!!s.timestamp}
+            isNext={i === nextRow}
             onSave={updated => handleSave(i, updated)}
             onDelete={() => onRemoveSet(i)}
           />
@@ -319,7 +329,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
         <button
           onClick={handleAddRow}
           className="mt-2 flex items-center gap-1.5 text-[length:var(--text-sm)] uppercase tracking-widest transition-opacity hover:opacity-70"
-          style={{ color: 'var(--ink-faint)' }}
+          style={{ color: nextRow === -1 && planned.length === 0 ? 'var(--violet-100)' : 'var(--ink-faint)' }}
         >
           <Plus size={12} />
           Add Set
@@ -342,6 +352,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
                 label={`BBB ${supplementalDone + i + 1}`}
                 units={units}
                 saved={false}
+                isNext={nextRow === -1 && i === 0}
                 onSave={onAddSet}
                 onDelete={() => {}}
               />

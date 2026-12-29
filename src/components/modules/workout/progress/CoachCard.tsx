@@ -1,7 +1,7 @@
 import type { CoachTip, SoreArea } from '@/lib/coach'
 import { SORE_AREAS } from '@/lib/coach'
 import type { TmEdit } from '@/lib/liftWave'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
 import { TopTips } from './TopTips'
 
 interface Props {
@@ -9,12 +9,17 @@ interface Props {
   sore: SoreArea[]
   onSoreChange: (sore: SoreArea[]) => void
   onSetTrainingMax: (edit: TmEdit) => void
+  /** Start as one row, where the coach is not what the screen is for. */
+  folded?: boolean
 }
 
 /** The coach's advice, and the sore areas it works around. */
-export function CoachCard({ tips, sore, onSoreChange, onSetTrainingMax }: Props) {
+export function CoachCard({ tips, sore, onSoreChange, onSetTrainingMax, folded }: Props) {
   return (
-    <Card label="Coach">
+    <CollapsibleCard
+      label="Coach" defaultOpen={!folded}
+      summary={tips.length > 0 ? `${tips.length} ${tips.length === 1 ? 'tip' : 'tips'}` : 'nothing to change'}
+    >
       {tips.length > 0 ? (
         <TopTips tips={tips} onSetTrainingMax={onSetTrainingMax} />
       ) : (
@@ -49,6 +54,6 @@ export function CoachCard({ tips, sore, onSoreChange, onSetTrainingMax }: Props)
           })}
         </div>
       </div>
-    </Card>
+    </CollapsibleCard>
   )
 }

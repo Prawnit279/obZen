@@ -15,8 +15,8 @@ export function DaySummaryBar({ dayLabel, focus, exercises }: Props) {
 
   return (
     <div
-      className="rounded-[var(--r-control)] px-4 py-3 space-y-2"
-      style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
+      className="space-y-2"
+      style={{ padding: '16px 18px', borderRadius: 'var(--r-card)', background: 'var(--card)', border: '1px solid var(--hairline)' }}
     >
       {/* Label row */}
       <div className="flex items-baseline justify-between">
@@ -34,7 +34,7 @@ export function DaySummaryBar({ dayLabel, focus, exercises }: Props) {
       </div>
 
       {/* Progress bar */}
-      <div className="h-[2px] rounded-[var(--r-pill)]" style={{ background: 'rgba(255,255,255,0.05)' }}>
+      <div className="h-[2px] rounded-[var(--r-pill)]" style={{ background: 'var(--chart-track)' }}>
         <div
           className="h-full rounded-[var(--r-pill)] transition-all duration-500"
           style={{ width: `${pct}%`, background: 'var(--complete-border)' }}

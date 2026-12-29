@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Plus, X, Repeat } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import type { WorkoutDaySession } from '@/db/dexie'
 import {
   circuitMembers, canAddToCircuit,
   MAX_CIRCUIT_EXERCISES, MIN_CIRCUIT_ROUNDS, MAX_CIRCUIT_ROUNDS,
 } from '@/lib/circuits'
 import { exerciseNameFor } from '@/data/obzen-program'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
 import { SegmentedPill } from '@/components/ui/SegmentedPill'
 
 interface Props {
@@ -48,22 +48,14 @@ export function CircuitsCard({ session, onCreate, onDrop, onRounds, onPullOut }:
     setPicked([]); setRounds(MIN_CIRCUIT_ROUNDS); setBuilding(false)
   }
 
-  if (circuits.length === 0 && !building) {
-    // Nothing to group means nothing to offer.
-    if (loose.length < 2) return null
-    return (
-      <button
-        onClick={() => setBuilding(true)}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[var(--r-control)] text-[length:var(--text-md)] uppercase tracking-widest transition-opacity hover:opacity-70"
-        style={{ border: '1px dashed var(--border)', color: 'var(--ink-dim)' }}
-      >
-        <Repeat size={14} /> Add Circuit
-      </button>
-    )
-  }
+  // Nothing to group means nothing to offer.
+  if (circuits.length === 0 && loose.length < 2) return null
 
   return (
-    <Card label="Circuits">
+    <CollapsibleCard
+      label="Circuits"
+      summary={circuits.map(c => `${c.name}, ${c.rounds} rounds`).join(' · ') || 'none'}
+    >
       {circuits.map(circuit => {
         const members = circuitMembers(session, circuit.id)
         return (
@@ -167,14 +159,10 @@ export function CircuitsCard({ session, onCreate, onDrop, onRounds, onPullOut }:
               onClick={build}
               disabled={picked.length === 0}
               className="flex-1 py-2.5 rounded-[var(--r-control)] text-[length:var(--text-md)] uppercase tracking-widest transition-opacity"
-              // The enabled fill goes through the same accent gradient the rest
-              // of the app uses. It previously read `var(--accent)`, the legacy
-              // alias for `var(--ink)`, so an enabled button was near-white
-              // carrying white text.
               style={picked.length > 0
                 ? {
-                    background: 'linear-gradient(140deg, var(--violet-400), var(--violet-900))',
-                    color: 'var(--on-accent)',
+                    background: 'var(--primary-fill)',
+                    color: 'var(--on-primary)',
                     border: 'none',
                   }
                 : {
@@ -201,10 +189,10 @@ export function CircuitsCard({ session, onCreate, onDrop, onRounds, onPullOut }:
             className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[var(--r-control)] text-[length:var(--text-md)] uppercase tracking-widest transition-opacity hover:opacity-70"
             style={{ border: '1px dashed var(--border)', color: 'var(--ink-dim)' }}
           >
-            <Plus size={14} /> Another circuit
+            <Plus size={14} /> {circuits.length > 0 ? 'Another circuit' : 'Add circuit'}
           </button>
         )
       )}
-    </Card>
+    </CollapsibleCard>
   )
 }

@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, AlertTriangle, Zap } from 'lucide-react'
-import { getProgram, EXERCISE_LIBRARY, toExerciseId, PULL_HEAVY_EXERCISES, FOREARM_LOAD_EXERCISES } from '@/data/obzen-program'
+import { Plus } from 'lucide-react'
+import { getProgram, EXERCISE_LIBRARY, toExerciseId } from '@/data/obzen-program'
 import type { ProgramExercise } from '@/data/obzen-program'
 import { canonicalExerciseId } from '@/data/exercise-renames'
 import { useProfileStore } from '@/store/useProfileStore'
@@ -28,6 +28,10 @@ import { SortableExerciseList } from '@/components/modules/workout/SortableExerc
 import { CircuitsCard } from '@/components/modules/workout/CircuitsCard'
 import { AddExerciseSheet } from '@/components/modules/workout/AddExerciseSheet'
 import { WorkoutHistory } from '@/components/modules/workout/WorkoutHistory'
+import { CoachCard } from '@/components/modules/workout/progress/CoachCard'
+import { useCoach } from '@/hooks/useCoach'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
 import { SegmentedPill } from '@/components/ui/SegmentedPill'
 import { StrengthTools } from '@/components/modules/workout/tools/StrengthTools'
 
@@ -66,36 +70,36 @@ function buildProgramMap(profileId: string): Record<string, ProgramExercise> {
 
 function RestDayCard() {
   return (
-    <div
-      className="rounded-[var(--r-control)] p-6 text-center space-y-2"
-      style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
-    >
-      <div className="text-[length:var(--text-lg)]" style={{ color: 'var(--ink)' }}>Rest Day</div>
-      <div className="text-[length:var(--text-md)]" style={{ color: 'var(--ink-dim)' }}>Light recovery only.</div>
-      <div
-        className="text-[length:var(--text-sm)] pl-3 text-left max-w-xs mx-auto mt-3"
-        style={{ color: 'var(--ink-faint)', borderLeft: '1px solid var(--border-strong)' }}
-      >
+    <Card label="Rest day">
+      <p style={{ fontSize: 'var(--text-lg)', color: 'var(--ink-2)' }}>Light recovery only.</p>
+      <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
         Pitta: recovery is productive. Avoid the urge to overtrain.
-      </div>
-    </div>
+      </p>
+    </Card>
   )
 }
-
 
 // ---------------------------------------------------------------------------
 // Day view component
 // ---------------------------------------------------------------------------
 
+/** Two to a row on the narrowest phone, each on one line. */
+const bottomButton = { padding: '14px 4px', letterSpacing: '0.06em' }
+
+/** On its own, so the coach's reading of the whole log is not tied to the day's. */
+function CoachRow() {
+  const { tips, sore, setSore, acceptTrainingMax } = useCoach()
+  return <CoachCard folded tips={tips} sore={sore} onSoreChange={setSore} onSetTrainingMax={acceptTrainingMax} />
+}
+
 interface DayViewProps {
   dayLabel: DayLabel
   forearmFatigue: boolean
-  lowReadiness: boolean
   /** The date being logged — today unless the user picked a past one. */
   sessionDate: string
 }
 
-function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayViewProps) {
+function DayView({ dayLabel, forearmFatigue, sessionDate }: DayViewProps) {
   const store = useWorkoutDayStore()
   const activeId = useProfileStore(s => s.activeId)
   const session = selectDaySession(store.sessions, dayLabel, sessionDate, activeId)
@@ -137,12 +141,6 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
     return selectOrderedExercises(session)
   }, [session])
 
-  // Forearm/pull warning for the day
-  const hasFlaggedExercises = forearmFatigue && orderedExercises.some(ex => {
-    const prog = programMap[ex.exerciseId]
-    return prog && (PULL_HEAVY_EXERCISES.includes(prog.name) || FOREARM_LOAD_EXERCISES.includes(prog.name))
-  })
-
   if (!session) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -161,30 +159,6 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
         focus={session.focus ?? program.focus}
         exercises={session.exercises}
       />
-
-      {/* Readiness warnings */}
-      {lowReadiness && (
-        <div
-          className="flex items-start gap-2 p-3 rounded-[var(--r-control)]"
-          style={{ border: '1px solid rgba(127,29,29,0.4)' }}
-        >
-          <AlertTriangle size={14} style={{ color: 'var(--red)', marginTop: 1 }} className="shrink-0" />
-          <span className="text-[length:var(--text-sm)]" style={{ color: 'var(--ink-dim)' }}>
-            Low readiness — consider reducing volume or choosing a rest day.
-          </span>
-        </div>
-      )}
-      {hasFlaggedExercises && (
-        <div
-          className="flex items-start gap-2 p-3 rounded-[var(--r-control)]"
-          style={{ border: '1px solid rgba(161,98,7,0.4)' }}
-        >
-          <Zap size={14} style={{ color: '#ca8a04', marginTop: 1 }} className="shrink-0" />
-          <span className="text-[length:var(--text-sm)]" style={{ color: 'var(--ink-dim)' }}>
-            Forearm fatigue active — pull-heavy exercises flagged.
-          </span>
-        </div>
-      )}
 
       {/* Empty state — load a template or build the day manually */}
       {orderedExercises.length === 0 && (
@@ -221,7 +195,6 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
           exercises={orderedExercises}
           programMap={programMap}
           forearmFatigue={forearmFatigue}
-          dayLabel={dayLabel}
           onReorder={newOrder => store.reorderExercises(dayLabel, newOrder, sessionDate)}
           onStatusChange={(exerciseId, status) => store.updateExerciseStatus(dayLabel, exerciseId, status, sessionDate)}
           onAddSet={(exerciseId, set) => store.addLoggedSet(dayLabel, exerciseId, set, sessionDate)}
@@ -269,39 +242,26 @@ function DayView({ dayLabel, forearmFatigue, lowReadiness, sessionDate }: DayVie
         onPullOut={exerciseId => store.pullFromCircuit(dayLabel, exerciseId, sessionDate)}
       />
 
-      {/* Add Exercise button */}
-      <button
-        onClick={() => setShowAddSheet(true)}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-[var(--r-control)] text-[length:var(--text-md)] uppercase tracking-widest transition-opacity hover:opacity-70"
-        style={{ border: '1px dashed var(--border)', color: 'var(--ink-dim)' }}
-      >
-        <Plus size={14} />
-        Add Exercise
-      </button>
+      <CoachRow />
 
-      {/* Complete workout */}
-      {orderedExercises.length > 0 && (
-        session.completedAt ? (
-          <div className="flex flex-col" style={{ gap: 10 }}>
-            <div
-              className="text-center text-[length:var(--text-base)] uppercase tracking-widest py-2.5 rounded-[var(--r-control)]"
-              style={{ color: 'var(--complete-text)', border: '1px solid var(--complete-border)', background: 'var(--complete-bg)' }}
-            >
-              ✓ Workout Complete
-            </div>
-          </div>
+      <div className="flex" style={{ gap: 10 }}>
+        <Button fullWidth style={bottomButton} onClick={() => setShowAddSheet(true)}>Add exercise</Button>
+        {orderedExercises.length > 0 && (session.completedAt ? (
+          <p
+            className="w-full flex items-center justify-center uppercase tracking-widest"
+            style={{
+              fontSize: 'var(--text-base)', borderRadius: 'var(--r-control)', color: 'var(--complete-text)',
+              border: '1px solid var(--complete-border)', background: 'var(--complete-bg)',
+            }}
+          >
+            ✓ Finished
+          </p>
         ) : (
-          <div className="flex flex-col" style={{ gap: 10 }}>
-            <button
-              onClick={() => store.completeSession(dayLabel, sessionDate)}
-              className="w-full py-3 rounded-[var(--r-control)] text-[length:var(--text-base)] uppercase tracking-widest transition-opacity hover:opacity-80"
-              style={{ border: '1px solid var(--complete-border)', color: 'var(--complete-text)' }}
-            >
-              Complete Workout
-            </button>
-          </div>
-        )
-      )}
+          <Button variant="primary" fullWidth style={bottomButton} onClick={() => store.completeSession(dayLabel, sessionDate)}>
+            Finish workout
+          </Button>
+        ))}
+      </div>
 
       {/* Add exercise sheet */}
       {showAddSheet && (
@@ -408,10 +368,6 @@ export default function Workout() {
     [today]
   )
   const forearmFatigue = todayCheckIn?.forearmFatigue ?? false
-  const lowEnergy = (todayCheckIn?.energy ?? 5) <= 2
-  const highSoreness = todayCheckIn?.soreness === 'high'
-  const lowReadiness = lowEnergy || highSoreness
-
   // The same count the week card and Home show, by the same rule. This used to
   // be a rolling seven days gated on `completedAt`, which disagreed with both:
   // a calendar week is what a week target is counted in, and a day that holds
@@ -428,8 +384,8 @@ export default function Workout() {
   return (
     <div className="page-container space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between pt-2 gap-2">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between pt-2 gap-2">
+        <div>
           <div
             className="uppercase"
             style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--ink-dim)' }}
@@ -440,10 +396,45 @@ export default function Workout() {
             Workout
           </h1>
         </div>
-        <div className="flex flex-col items-end gap-1 shrink-0">
+        <div className="flex flex-col items-end gap-1 ml-auto">
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', fontVariantNumeric: 'tabular-nums' }}>
             {weekSessions ?? 0}/{WEEK_COMPLETE_DAYS} this week
           </div>
+          {/* Defaults to today; pick a past date to log a workout you forgot to
+              enter at the gym. A past date is easy to miss, so it is said in
+              words and takes the accent border. */}
+          {tab === 'program' && selectedDay !== 'Rest' && (
+            <div className="flex items-center" style={{ gap: 8 }}>
+              <label
+                htmlFor="session-date"
+                className={sessionDate === today ? 'sr-only' : undefined}
+                style={{ fontSize: 'var(--text-sm)', color: 'var(--violet-100)' }}
+              >
+                {sessionDate === today ? 'Logging today' : 'Past date'}
+              </label>
+              {sessionDate !== today && (
+                <button
+                  onClick={() => setSessionDate(today)}
+                  className="underline underline-offset-4"
+                  style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-2)' }}
+                >
+                  Today
+                </button>
+              )}
+              <input
+                id="session-date"
+                type="date"
+                value={sessionDate}
+                max={today}
+                onChange={e => setSessionDate(e.target.value || today)}
+                className="bg-transparent"
+                style={{
+                  padding: '5px 8px', borderRadius: 'var(--r-control)', fontSize: 'var(--text-base)', color: 'var(--ink-2)',
+                  border: `1px solid ${sessionDate === today ? 'var(--hairline)' : 'rgb(var(--accent-soft-rgb) / 0.45)'}`,
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -509,61 +500,14 @@ export default function Workout() {
             </button>
           </div>
 
-          {/* Session date — defaults to today; pick a past date to log a
-              workout you forgot to enter at the gym. */}
-          {selectedDay !== 'Rest' && (
-            <div
-              className="flex items-center justify-between gap-3"
-              style={{
-                padding: '10px 14px',
-                borderRadius: 'var(--r-inset)',
-                background: 'var(--card)',
-                // A past date is a deliberate, easy-to-miss state — the accent
-                // border is what makes it obvious the log is not for today.
-                border: `1px solid ${sessionDate === today ? 'var(--hairline)' : 'rgb(var(--accent-soft-rgb) / 0.45)'}`,
-              }}
-            >
-              <label
-                htmlFor="session-date"
-                className="uppercase shrink-0"
-                style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--ink-dim)' }}
-              >
-                {sessionDate === today ? 'Logging today' : 'Logging past date'}
-              </label>
-              <div className="flex items-center gap-2">
-                {sessionDate !== today && (
-                  <button
-                    onClick={() => setSessionDate(today)}
-                    className="uppercase transition-opacity hover:opacity-70"
-                    style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--violet-100)' }}
-                  >
-                    Today
-                  </button>
-                )}
-                <input
-                  id="session-date"
-                  type="date"
-                  value={sessionDate}
-                  max={today}
-                  onChange={e => setSessionDate(e.target.value || today)}
-                  className="bg-transparent focus:outline-none"
-                  style={{
-                    padding: '5px 8px', borderRadius: 'var(--r-control)',
-                    fontSize: 'var(--text-base)', border: '1px solid var(--hairline)', color: 'var(--ink-2)',
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
           {/* Day content */}
           {selectedDay === 'Rest' ? (
             <RestDayCard />
           ) : (
             <DayView
+              key={`${selectedDay} ${sessionDate}`}
               dayLabel={selectedDay}
               forearmFatigue={forearmFatigue}
-              lowReadiness={lowReadiness}
               sessionDate={sessionDate}
             />
           )}

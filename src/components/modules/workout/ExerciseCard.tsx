@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ChevronDown, ChevronUp, GripVertical, Zap, Trash2, BookOpen } from 'lucide-react'
+import { GripVertical, History, Zap, Trash2, BookOpen } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { Circuit, ExerciseSessionState, LoggedSet, DayLabel } from '@/db/dexie'
+import { Fold } from '@/components/ui/Fold'
+import type { Circuit, ExerciseSessionState, LoggedSet } from '@/db/dexie'
 import type { ProgramExercise } from '@/data/obzen-program'
 import { PULL_HEAVY_EXERCISES, FOREARM_LOAD_EXERCISES } from '@/data/obzen-program'
 import { ExerciseHistory } from './ExerciseHistory'
 import { SetLogger } from './SetLogger'
 import { ExerciseDetailSheet } from './ExerciseDetailSheet'
 import type { BbbDay } from '@/lib/bbb'
-import { displayLb } from '@/lib/progress'
+import { displayLb, realSets } from '@/lib/progress'
 import type { ProgressionSuggestion } from '@/lib/progress'
 
 // ---------------------------------------------------------------------------
@@ -26,10 +27,12 @@ const STATUS_CARD_STYLE: Record<ExerciseSessionState['status'], React.CSSPropert
 // ---------------------------------------------------------------------------
 
 interface Props {
+  /** Only one exercise is open at a time; the list decides which. */
+  open: boolean
+  onToggle: () => void
   exerciseState: ExerciseSessionState
   programExercise?: ProgramExercise
   forearmFatigue: boolean
-  dayLabel: DayLabel
   onStatusChange: (status: ExerciseSessionState['status']) => void
   onAddSet: (set: LoggedSet) => void
   onUpdateSet: (index: number, set: LoggedSet) => void
@@ -49,11 +52,12 @@ interface Props {
 }
 
 export function ExerciseCard({
+  open,
+  onToggle,
   exerciseState,
   circuit,
   programExercise,
   forearmFatigue,
-  dayLabel: _dayLabel,
   onStatusChange,
   onAddSet,
   onUpdateSet,
@@ -87,10 +91,11 @@ export function ExerciseCard({
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
-    ...(isDragging ? { boxShadow: '0 4px 20px rgba(0,0,0,0.8)', scale: '1.02', zIndex: 50, position: 'relative' } : {}),
+    ...(isDragging ? { borderColor: 'var(--border-strong)', scale: '1.02', zIndex: 50, position: 'relative' } : {}),
   }
 
   const { status } = exerciseState
+  const setCount = realSets(exerciseState).length
 
   return (
     <div
@@ -98,71 +103,73 @@ export function ExerciseCard({
       style={{ borderRadius: 'var(--r-card)', ...style, ...STATUS_CARD_STYLE[status] }}
       className="border overflow-hidden transition-colors"
     >
-      {/* Card header */}
-      <div className="flex items-stretch">
-        {/* Drag handle — 6px left strip */}
-        <div
-          className="shrink-0 w-[6px] cursor-grab active:cursor-grabbing hover:opacity-60 transition-opacity"
-          style={{ background: 'rgba(255,255,255,0.07)' }}
+      <div className="flex">
+        <button
+          className="shrink-0 flex justify-center cursor-grab active:cursor-grabbing touch-none"
+          style={{ width: 28, height: 52, alignItems: 'center', color: 'var(--ink-ghost)' }}
           {...attributes}
           {...listeners}
           aria-label={`Drag to reorder ${displayName}`}
-        />
+        >
+          <GripVertical size={14} aria-hidden />
+        </button>
 
-        {/* Header content */}
-        <div className="flex-1 min-w-0 px-3 py-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex-1 min-w-0">
-              {/* Exercise name — tap for form, muscles worked and swaps */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  onClick={() => setShowDetail(true)}
-                  className={cn(
-                    'text-left underline decoration-dashed underline-offset-4',
-                    status === 'skipped' && 'opacity-50',
-                    status === 'complete' && 'line-through opacity-60'
+        <div className="flex-1 min-w-0" style={{ paddingRight: 14 }}>
+          {/* Closed exercises stay on the page, so numbers typed and not yet
+              saved survive a look at another one. */}
+          <Fold
+            open={open}
+            onToggle={onToggle}
+            printable
+            padY={14}
+            title={
+              <span
+                className={cn('block', !open && 'truncate', status === 'complete' && 'line-through')}
+                style={{
+                  fontSize: open ? 'var(--text-2xl)' : 'var(--text-xl)', fontWeight: open ? 700 : 500, lineHeight: 1.25,
+                  color: status === 'pending' ? 'var(--ink)' : 'var(--ink-dim)',
+                }}
+              >
+                {displayName}
+              </span>
+            }
+            summary={status === 'skipped' ? 'skipped' : `${setCount} ${setCount === 1 ? 'set' : 'sets'}`}
+          >
+            <div>
+              {(exerciseState.addedFrom || coached || hasWarning) && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  {exerciseState.addedFrom && (
+                    <span className="uppercase" style={{ fontSize: 'var(--text-sm)', letterSpacing: '0.08em', color: 'var(--ink-faint)' }}>
+                      +{exerciseState.addedFrom}
+                    </span>
                   )}
-                  style={{
-                    fontSize: 'var(--text-2xl)', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.25,
-                    color: status === 'skipped' ? 'var(--ink-faint)' : 'var(--ink)',
-                    // Visible enough to read as tappable on both themes.
-                    textDecorationColor: 'var(--ink-off)',
-                  }}
-                  aria-label={`How to perform ${displayName}`}
-                >
-                  {displayName}
-                </button>
-                {exerciseState.addedFrom && (
-                  <span className="uppercase" style={{ fontSize: 'var(--text-sm)', letterSpacing: '0.08em', color: 'var(--ink-faint)' }}>
-                    +{exerciseState.addedFrom}
-                  </span>
-                )}
-                {coached && (
-                  <span
-                    className="uppercase"
-                    style={{
-                      fontSize: 'var(--text-sm)', letterSpacing: '0.08em', padding: '2px 8px',
-                      borderRadius: 'var(--r-pill)', border: '1px solid var(--hairline)',
-                      color: 'var(--ink-dim)',
-                    }}
-                  >
-                    Pronit coaches
-                  </span>
-                )}
-                {hasWarning && (
-                  <span
-                    className="flex items-center gap-1 uppercase"
-                    style={{
-                      fontSize: 'var(--text-sm)', letterSpacing: '0.08em', padding: '2px 8px',
-                      borderRadius: 'var(--r-pill)',
-                      color: 'var(--violet-100)', border: '1px solid rgb(var(--accent-soft-rgb) / 0.35)',
-                    }}
-                  >
-                    <Zap size={12} />
-                    Drummer
-                  </span>
-                )}
-              </div>
+                  {coached && (
+                    <span
+                      className="uppercase"
+                      style={{
+                        fontSize: 'var(--text-sm)', letterSpacing: '0.08em', padding: '2px 8px',
+                        borderRadius: 'var(--r-pill)', border: '1px solid var(--hairline)',
+                        color: 'var(--ink-dim)',
+                      }}
+                    >
+                      Pronit coaches
+                    </span>
+                  )}
+                  {hasWarning && (
+                    <span
+                      className="flex items-center gap-1 uppercase"
+                      style={{
+                        fontSize: 'var(--text-sm)', letterSpacing: '0.08em', padding: '2px 8px',
+                        borderRadius: 'var(--r-pill)',
+                        color: 'var(--violet-100)', border: '1px solid rgb(var(--accent-soft-rgb) / 0.35)',
+                      }}
+                    >
+                      <Zap size={12} />
+                      Drummer
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Prescription / muscle label */}
               {(target || muscle) && (
@@ -200,155 +207,148 @@ export function ExerciseCard({
               )}
             </div>
 
-            {/* Right: guide, history toggle, remove */}
-            <div className="shrink-0 flex items-center gap-1">
-              <button
-                onClick={() => setShowDetail(true)}
-                className="p-1 transition-opacity hover:opacity-70"
-                style={{ color: 'var(--muted)' }}
-                aria-label={`How to perform ${displayName}`}
-                title="How to perform it · muscles worked · swaps"
-              >
-                <BookOpen size={14} />
-              </button>
-              <button
-                onClick={() => setShowHistory(h => !h)}
-                className="p-1 transition-opacity hover:opacity-70"
-                style={{ color: 'var(--muted)' }}
-                aria-label={showHistory ? 'Hide history' : 'Show history'}
-              >
-                {showHistory ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
-              <button
-                onClick={() => setConfirmRemove(true)}
-                className="p-1 transition-opacity hover:opacity-70"
-                style={{ color: 'var(--muted)' }}
-                aria-label={`Remove ${displayName} from this day`}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          </div>
-
-          {/* Remove confirmation */}
-          {confirmRemove && (
-            <div
-              className="space-y-2"
-              style={{
-                marginTop: 10, padding: 12, borderRadius: 'var(--r-inset)',
-                border: '1px solid var(--skip-border)', background: 'var(--skip-bg)',
-              }}
-            >
-              <p style={{ fontSize: 'var(--text-base)', color: 'var(--ink-2)' }}>
-                Remove {displayName} from this day?
-                {exerciseState.sets.length > 0 && (
-                  <span style={{ color: 'var(--skip-text)' }}>
-                    {' '}{exerciseState.sets.length} logged{' '}
-                    {exerciseState.sets.length === 1 ? 'set' : 'sets'} will be lost.
-                  </span>
-                )}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setConfirmRemove(false)}
-                  className="uppercase transition-opacity hover:opacity-70"
-                  style={{
-                    padding: '7px 14px', borderRadius: 'var(--r-control)',
-                    fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
-                    border: '1px solid var(--hairline)', color: 'var(--ink-dim)',
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={onRemoveExercise}
-                  className="uppercase transition-opacity hover:opacity-70"
-                  style={{
-                    padding: '7px 14px', borderRadius: 'var(--r-control)',
-                    fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
-                    border: '1px solid var(--skip-border)', color: 'var(--skip-text)',
-                  }}
-                  aria-label={`Confirm remove ${displayName}`}
-                >
-                  Remove
-                </button>
+            {/* Set logger (hidden when skipped) */}
+            {status !== 'skipped' && (
+              // Reaches back under the drag handle: the row needs the width.
+              <div style={{ marginLeft: -14 }}>
+                <SetLogger
+                  circuit={circuit}
+                  bbb={bbb}
+                  exerciseId={exerciseState.exerciseId}
+                  sets={exerciseState.sets}
+                  onAddSet={onAddSet}
+                  onUpdateSet={onUpdateSet}
+                  onRemoveSet={onRemoveSet}
+                />
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Status action buttons */}
-          <div className="flex gap-2 mt-2.5">
-            {status === 'pending' && (
-              <>
+            <div className="flex items-center gap-2 flex-wrap">
+              {status === 'pending' && (
+                <>
+                  <button
+                    onClick={() => onStatusChange('complete')}
+                    className="uppercase transition-opacity hover:opacity-70"
+                    style={{
+                      padding: '6px 12px', borderRadius: 'var(--r-control)',
+                      fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
+                      border: '1px solid var(--complete-border)', color: 'var(--complete-text)',
+                    }}
+                    aria-label={`Complete ${displayName}`}
+                  >
+                    Complete
+                  </button>
+                  <button
+                    onClick={() => onStatusChange('skipped')}
+                    className="uppercase transition-opacity hover:opacity-70"
+                    style={{
+                      padding: '7px 14px', borderRadius: 'var(--r-control)',
+                      fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
+                      border: '1px solid var(--skip-border)', color: 'var(--skip-text)',
+                    }}
+                    aria-label={`Skip ${displayName}`}
+                  >
+                    Skip
+                  </button>
+                </>
+              )}
+              {(status === 'complete' || status === 'skipped') && (
                 <button
-                  onClick={() => onStatusChange('complete')}
+                  onClick={() => onStatusChange('pending')}
                   className="uppercase transition-opacity hover:opacity-70"
                   style={{
                     padding: '6px 12px', borderRadius: 'var(--r-control)',
                     fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
-                    border: '1px solid var(--complete-border)', color: 'var(--complete-text)',
+                    border: '1px solid var(--hairline)', color: 'var(--ink-dim)',
                   }}
-                  aria-label={`Complete ${displayName}`}
+                  aria-label={`Undo ${displayName}`}
                 >
-                  Complete
+                  Undo
+                </button>
+              )}
+              <span className="ml-auto flex items-center" style={{ color: 'var(--ink-faint)' }}>
+                <button
+                  onClick={() => setShowDetail(true)}
+                  className="p-2.5 transition-opacity hover:opacity-70"
+                  aria-label={`How to perform ${displayName}`}
+                  title="How to perform it · muscles worked · swaps"
+                >
+                  <BookOpen size={16} />
                 </button>
                 <button
-                  onClick={() => onStatusChange('skipped')}
-                  className="uppercase transition-opacity hover:opacity-70"
-                  style={{
-                    padding: '7px 14px', borderRadius: 'var(--r-control)',
-                    fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
-                    border: '1px solid var(--skip-border)', color: 'var(--skip-text)',
-                  }}
-                  aria-label={`Skip ${displayName}`}
+                  onClick={() => setShowHistory(h => !h)}
+                  aria-expanded={showHistory}
+                  className="p-2.5 transition-opacity hover:opacity-70"
+                  aria-label={showHistory ? 'Hide history' : 'Show history'}
                 >
-                  Skip
+                  <History size={16} />
                 </button>
-              </>
-            )}
-            {(status === 'complete' || status === 'skipped') && (
-              <button
-                onClick={() => onStatusChange('pending')}
-                className="uppercase transition-opacity hover:opacity-70"
-                style={{
-                  padding: '6px 12px', borderRadius: 'var(--r-control)',
-                  fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
-                  border: '1px solid var(--hairline)', color: 'var(--ink-dim)',
-                }}
-                aria-label={`Undo ${displayName}`}
-              >
-                Undo
-              </button>
-            )}
-          </div>
-        </div>
+                <button
+                  onClick={() => setConfirmRemove(true)}
+                  className="p-2.5 transition-opacity hover:opacity-70"
+                  aria-label={`Remove ${displayName} from this day`}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </span>
+            </div>
 
-        {/* Drag handle icon on right for visual cue */}
-        <div className="shrink-0 flex items-center pr-2" style={{ color: 'var(--dim)' }}>
-          <GripVertical size={14} />
+            {/* Remove confirmation */}
+            {confirmRemove && (
+              <div
+                className="space-y-2"
+                style={{
+                  marginTop: 10, padding: 12, borderRadius: 'var(--r-inset)',
+                  border: '1px solid var(--skip-border)', background: 'var(--skip-bg)',
+                }}
+              >
+                <p style={{ fontSize: 'var(--text-base)', color: 'var(--ink-2)' }}>
+                  Remove {displayName} from this day?
+                  {exerciseState.sets.length > 0 && (
+                    <span style={{ color: 'var(--skip-text)' }}>
+                      {' '}{exerciseState.sets.length} logged{' '}
+                      {exerciseState.sets.length === 1 ? 'set' : 'sets'} will be lost.
+                    </span>
+                  )}
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setConfirmRemove(false)}
+                    className="uppercase transition-opacity hover:opacity-70"
+                    style={{
+                      padding: '7px 14px', borderRadius: 'var(--r-control)',
+                      fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
+                      border: '1px solid var(--hairline)', color: 'var(--ink-dim)',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={onRemoveExercise}
+                    className="uppercase transition-opacity hover:opacity-70"
+                    style={{
+                      padding: '7px 14px', borderRadius: 'var(--r-control)',
+                      fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em',
+                      border: '1px solid var(--skip-border)', color: 'var(--skip-text)',
+                    }}
+                    aria-label={`Confirm remove ${displayName}`}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* History drawer */}
+            {showHistory && (
+              <ExerciseHistory
+                exerciseId={exerciseState.exerciseId}
+                exerciseName={displayName}
+              />
+            )}
+          </Fold>
         </div>
       </div>
-
-      {/* History drawer */}
-      {showHistory && (
-        <ExerciseHistory
-          exerciseId={exerciseState.exerciseId}
-          exerciseName={displayName}
-        />
-      )}
-
-      {/* Set logger (hidden when skipped) */}
-      {status !== 'skipped' && (
-        <SetLogger
-          circuit={circuit}
-          bbb={bbb}
-          exerciseId={exerciseState.exerciseId}
-          sets={exerciseState.sets}
-          onAddSet={onAddSet}
-          onUpdateSet={onUpdateSet}
-          onRemoveSet={onRemoveSet}
-        />
-      )}
 
       {/* Form, muscles worked and swap options */}
       {showDetail && (
