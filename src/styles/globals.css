@@ -371,7 +371,14 @@
    * inside it.
    */
   @media not print {
-    .progress-panel[data-open='false'] { display: none; }
+    .progress-panel[data-open='false'],
+    .fold-body[data-open='false'] { display: none; }
+  }
+
+  /* Every fold in the app opens with this one short fade. */
+  .fold-body { animation: fold-in var(--t-base) var(--ease-out); }
+  @keyframes fold-in {
+    from { opacity: 0; transform: translateY(-4px); }
   }
 
   .card-grid {

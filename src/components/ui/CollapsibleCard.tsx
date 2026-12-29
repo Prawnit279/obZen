@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Fold } from './Fold'
 
 interface CollapsibleCardProps {
   label: string
@@ -8,16 +7,13 @@ interface CollapsibleCardProps {
   summary?: ReactNode
   /** Open on first render. Settings that are read more often than they are set. */
   defaultOpen?: boolean
+  /** Keep the body on the page while closed, so the Print button still gets it. */
+  printable?: boolean
   children: ReactNode
 }
 
 /**
  * A Card whose body folds away.
- *
- * Settings is a long page of sections that are mostly read once and never
- * touched again — storage figures, the migration tool, the cache. Folding those
- * puts the two things that actually get edited at the top of the screen instead
- * of below a scroll.
  *
  * The header carries a summary so a closed section still answers its own
  * question: Appearance says which theme is on, Storage says how much is used.
@@ -26,50 +22,27 @@ interface CollapsibleCardProps {
  * Geometry matches `Card` rather than importing it — the header has to be the
  * button, so the padding lives on the two halves instead of the container.
  */
-export function CollapsibleCard({ label, summary, defaultOpen = false, children }: CollapsibleCardProps) {
-  const [open, setOpen] = useState(defaultOpen)
-
+export function CollapsibleCard({ label, children, ...fold }: CollapsibleCardProps) {
   return (
     <section
       className="flex flex-col"
-      style={{
-        border: '1px solid var(--hairline)',
-        borderRadius: 'var(--r-card)',
-        background: 'var(--card)',
-      }}
+      style={{ border: '1px solid var(--hairline)', borderRadius: 'var(--r-card)', background: 'var(--card)' }}
     >
-      <button
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-        className="flex items-center justify-between w-full text-left transition-opacity hover:opacity-80"
-        style={{ padding: '16px 18px', gap: 12 }}
+      <Fold
+        {...fold}
+        padY={16}
+        padX={18}
+        title={
+          <h3
+            className="uppercase"
+            style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--ink-dim)' }}
+          >
+            {label}
+          </h3>
+        }
       >
-        <h3
-          className="uppercase"
-          style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--ink-dim)' }}
-        >
-          {label}
-        </h3>
-        <span className="flex items-center shrink-0" style={{ gap: 10 }}>
-          {summary && (
-            <span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-faint)' }}>{summary}</span>
-          )}
-          <ChevronDown
-            size={15}
-            style={{
-              color: 'var(--ink-dim)',
-              transform: open ? 'rotate(180deg)' : 'none',
-              transition: 'transform var(--t-fast) var(--ease-out)',
-            }}
-          />
-        </span>
-      </button>
-
-      {open && (
-        <div className="flex flex-col" style={{ padding: '0 18px 16px', gap: 13 }}>
-          {children}
-        </div>
-      )}
+        {children}
+      </Fold>
     </section>
   )
 }

@@ -38,7 +38,7 @@ export function SegmentedPill<T extends string | number>({
         gap: 2,
         padding: 2,
         borderRadius: 'var(--r-pill)',
-        background: 'rgba(255,255,255,0.05)',
+        background: 'var(--chart-track)',
         ...(scrollable ? { scrollbarWidth: 'none' as const } : {}),
       }}
     >
