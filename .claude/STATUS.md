@@ -1,5 +1,5 @@
 # obZen — Build Status
-Last updated: 2026-09-26 | SHA: 06a8b48c
+Last updated: 2026-12-29 | SHA: 0e2ce438
 
 Local-first training and drum-practice PWA. One profile, one device, no
 account, no server. Everything lives in IndexedDB and localStorage, and a JSON
@@ -15,15 +15,21 @@ visit deliberately, not something consulted between sets. The sidebar has the
 room and keeps both. Drums is hidden behind `SHOW_DRUMS`, off — the section is
 intact in the tree, not deleted, so turning the flag back on restores it whole.
 
-**Home is the day.** What is worth knowing, then the check-in, today's workout,
-the week strip, what is coming up. Its Weekly tab was removed: the charts on it
-duplicated Progress, so two screens answered "how is it going" and neither was
-authoritative.
+**One kit of parts** (`components/ui`): `RowLink` for a list of links, `Fold` and
+`CollapsibleCard` for anything that opens in place, `Card` for every card, and
+`InlineSelect` for a small choice in a title line. At most one `SegmentedPill` a card.
 
-**Plan is what the training is meant to be** — the running block, the
-recommendation and its start/switch actions, the questionnaire. Progress is
-what it has been. The top-set history stayed in Progress deliberately: it
-records how the prescription went.
+**Home is the day.** One Readiness card (check-in, warnings and the top tip, with
+the rest behind "N more tips"), then today's lift with its sets and Start session,
+then Pitta today. The advice that used to sit on Progress (stalled lifts, next
+training max, a lighter week) is tips here, built in `lib/progressTips.ts`.
+
+**The next lift** is the block lift trained longest ago (`lib/nextLift.ts`). Home's
+dropdown changes it, Plan follows, and the choice is not saved past the visit.
+
+**Plan is what the training is meant to be.** The next lift is open and the others
+are rows with their training max. End block is in the header menu, and Change
+program is the last row. The questionnaire is in More. Progress is what it has been.
 
 **One profile.** The two-person switcher is gone. The id string `'pronit'`
 survives as an internal key — sessions are stamped with it, and the bodyweight
@@ -76,7 +82,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   sets are logged as supplemental, and supplemental sets are ignored by
   `workingSetFor` and every strength reading, so a light day never holds a lift
   back or dents its trend.
-- **The coach** (`lib/coach.ts`, `CoachCard`, on Plan) gives tips from rules
+- **The coach** (`lib/coach.ts`, `useCoach`, on Home, Train and Plan) gives tips from rules
   Pronit approved, each with its source in a comment. Sore areas are the
   questionnaire's `injuries` answer, so they stay on the device: anything that
   loads one gets no nudge to do more, there or in Train. Front lever and pistol
@@ -90,7 +96,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   bare hex — a chart fill survived the first pass that way.
 - PWA: service worker, manifest, offline-first
 - GitHub Pages deploy on every push to main, with the tests gating it
-- **1,263 tests**, `src/lib` at 96% of statements
+- **1,295 tests**, `src/lib` at 96% of statements
 - All type sizes come from `--text-*` tokens (globals.css) — no hardcoded
   `fontSize`/`text-[Npx]` anywhere, including SVG (which needs
   `style={{ fontSize: 'var(...)' }}`, not the `fontSize="N"` attribute — a
@@ -102,6 +108,11 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   `--text-2xs` are under 11px again; both are label-only.
 
 ### Train
+- One exercise is open at a time, the first unfinished one, with its next set
+  marked. The rest, circuits and the coach are rows. Warnings live on Home.
+- **Tools** are three folded rows. The 1-rep max starts from the last top set
+  (`latestTopSet`), Wilks/DOTS from the last weigh-in, and the 5/3/1 one is a
+  what-if that changes nothing. `jokerSets` has no screen now.
 - 2–6 day week, set in Settings. Day N is the week's Nth logged session, and
   the number is derived from the date every time — backdating a session
   renumbers the week rather than leaving two claiming the same number. The
@@ -150,53 +161,23 @@ a barbell lift is Strength, and a movement where your own body is the load
 beside the weight that body is. Before that, Strength carried eleven cards and
 Body carried one.
 
-- **Lift trend** — Est. 1RM, top set, ×BW, or % change; 8 weeks / 6 months /
-  all; one lift or every lift. One shared axis with rounded gridlines
-  (200/250/300, not the raw padded min/mid/max); each line prints its
-  current value beside its end point; tap the chart to read any session
-  (a guide line, a dot per lift, the key switches to that day's numbers —
-  a lift not trained that day says so rather than showing 0)
-- SBD total, DOTS, strength standards, PRs, recent breaks, lift balance
-- **Weight check** — weigh-in log, smoothed trend, read against a goal you set,
-  and strength against bodyweight
-- Load & recovery (ACWR), sets per muscle against MEV/MAV/MRV, plan vs actual,
-  progression ladders
-- **Volume**, week by week, counted as tonnage or as sets — heavy triples and
-  light tens can land on a similar total while being nothing alike. Tap any bar
-  and the whole readout moves to that week: total, the main/assistance split,
-  and the change against the week before. Range opens to six months or the
-  whole log. `lib/volumeWeeks.ts` assembles it, and unlike `weeklyVolume` it
-  keeps untrained weeks as zeroes — a fortnight off is the point of a history,
-  and a series that skips it reads as continuous training. The chart and the
-  figures come from one call, so the bar tapped and the numbers read cannot
-  describe different weeks.
-- **Load by muscle, last 7 days** — tonnage per muscle per day, stacked, with a
-  legend. A different question from the two cards around it (sets per muscle
-  for the week; tonnage for the week, undivided).
-- **Progressive overload** — every key lift's heaviest working set on one axis,
-  all of it at once. Overlaps the lift trend's "Top set" measure deliberately:
-  a single fixed all-time view takes no choosing, which the configurable card
-  cannot offer. Distinguished by dash as well as colour, from the same
-  `SERIES_DASHES` the trend card uses.
-- **Current block** — which programme, which week of the cycle, which cycle,
-  whether it is a deload, and the sets this week asks for, supplemental
-  included. Percentages come from `strengthTools`, never restated.
-- **Top sets** — the AMRAP reps against what the week called for, over time.
-  Reads only sets flagged in the logger, the same rule `lib/amrap.ts` applies:
-  an unflagged rep count cannot say whether the lifter stopped by instruction
-  or by limit.
+The stat row stays above the tabs. Then, at most three cards each:
+
+- **Strength:** the lift trend (Est. 1RM or top set, lift and range in the title
+  line), Records, and Strength standards folded with lift balance inside.
+- **Records** (`liftRecords`): one row per lift. "New" means a record that beat an
+  older one in the last 14 days; opening a row lists every record it set.
+- **Body:** weight check with each lift against bodyweight, then Calisthenics,
+  folded: the ladders, and each bodyweight movement's chart.
+- **Workload:** one Volume card, by muscle or by week, then Attendance.
+- `LIFT_MEASURES` still holds ×BW and % change; the trend card offers only two.
+- **Kept but drawn nowhere, at Pronit's request:** `AmrapHistoryCard`, `AmrapCard`,
+  `ProgressOverloadChart`, `WeeklyVolumeCard` and the `VolumeHistoryCard` wrapper
+  (its `WeekRows` is used). Do not delete them as dead code.
 - **Bar mode** — every total and trend can be read with the bar or as plates
   only. DOTS and the strength standards never follow it: they are calibrated
   against real load, so plates-only there would be a wrong score rather than
   the same strength read differently.
-- **Worth knowing** — six readings drawn from what is already recorded: an
-  unkept plan, low recovery against a heavy week, a trained lift the block has
-  no training max for, no marked top set since the block began, an unfinished
-  questionnaire, a weigh-in gone stale behind a goal. Every tip prints what it
-  was read from, none prescribes training, and the card is absent entirely when
-  there is nothing to say. Sits above the view tabs because the tips span all
-  three. Thresholds in `lib/guidance.ts` are reporting thresholds, documented as
-  such — they decide when something is worth mentioning, never what to lift.
 - Print to PDF through the browser's own dialog
 
 ### Programmes
@@ -278,9 +259,8 @@ Nothing here will be guessed; the container holds `null` until the numbers
 arrive. **Bigger Leaner Stronger** is untouched, per instruction.
 
 ### Rehomed
-All four charts that lost their caller when Home's Weekly tab went now have
-one. `WeeklyVolumeChart` and `ProgressOverloadChart` went to Progress —
-Workload and Strength respectively — `MacroComplianceChart` to Nutrition and
+Two charts that lost their caller when Home's Weekly tab went have one:
+`MacroComplianceChart` to Nutrition and
 `DrumPieChart` to Drums, above the tabs, since it summarises all of them.
 
 Two needed correcting before they were honest in their new homes. The macro
@@ -340,6 +320,9 @@ does not yet know about rounds.
   `viewport-fit=cover` means the clock is painted onto the page, and
   `.page-container` is the scroller — so content scrolls under it. `AppShell`
   paints a scrim over the top inset, as `BottomNav` always has at its end.
+- **iOS leaves an empty strip under the bottom bar** in a home-screen app, about
+  59pt, from a WebKit bug (313800). `BottomNav` no longer adds the safe area on
+  top of it; the rest cannot be fixed from here.
 - Tools has both a route and a Train tab, the same duplication the Progress tab
   had before it was removed.
 - **Four charts live under `components/modules/dashboard/` but three are no
