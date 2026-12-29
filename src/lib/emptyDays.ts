@@ -11,6 +11,9 @@ import type { WorkoutDaySession } from '@/db/dexie'
  */
 const LAST_REVIEWED = '2026-12-27'
 
+/** A skip is something entered, so days holding only skips were agreed separately. */
+const LAST_SKIPS_REVIEWED = '2026-05-31'
+
 /** `meta` key the removed rows are kept under. It is part of every backup. */
 export const REMOVED_DAYS_KEY = 'removed-empty-days'
 
@@ -18,7 +21,7 @@ export const REMOVED_DAYS_KEY = 'removed-empty-days'
  * True when the lifter put nothing into the day.
  *
  * Stricter than `!sessionHasActivity`: a skipped exercise or a note is not
- * training, but someone entered it, so it is not this module's to remove.
+ * training, but someone entered it.
  */
 export function hasNothingEntered(s: WorkoutDaySession): boolean {
   return !s.completedAt
@@ -30,7 +33,12 @@ export function hasNothingEntered(s: WorkoutDaySession): boolean {
 
 /** An empty day old enough to be one of those reviewed. */
 export function isRemovableDay(s: WorkoutDaySession): boolean {
-  return s.date <= LAST_REVIEWED && hasNothingEntered(s)
+  if (s.date > LAST_REVIEWED) return false
+  if (s.date > LAST_SKIPS_REVIEWED) return hasNothingEntered(s)
+  return hasNothingEntered({
+    ...s,
+    exercises: s.exercises.map(e => (e.status === 'skipped' ? { ...e, status: 'pending' } : e)),
+  })
 }
 
 /** Removes them from this device, copying each into `meta` first. Returns how many went. */

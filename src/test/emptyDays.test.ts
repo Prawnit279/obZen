@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from '@/db/dexie'
 import type { ExerciseSessionState, WorkoutDaySession } from '@/db/dexie'
-import { hasNothingEntered, removeEmptyDays, REMOVED_DAYS_KEY } from '@/lib/emptyDays'
+import { hasNothingEntered, isRemovableDay, removeEmptyDays, REMOVED_DAYS_KEY } from '@/lib/emptyDays'
 import { importAllDataFromJSON } from '@/lib/export'
 import { PROFILE_ID } from '@/config/profiles'
 
@@ -37,6 +37,22 @@ describe('hasNothingEntered', () => {
     ['a circuit', { circuits: [{ id: 'c', name: 'A', rounds: 3 }] }],
     ['an effort rating from an older build', { rpe: 7 } as Partial<WorkoutDaySession>],
   ])('is false with %s', (_, over) => expect(hasNothingEntered(row(over))).toBe(false))
+})
+
+describe('isRemovableDay', () => {
+  const skipped = (over: Partial<WorkoutDaySession> = {}) =>
+    row({ date: '2026-05-20', exercises: [lift(), lift({ exerciseId: 'deadlift', status: 'skipped' })], ...over })
+
+  it('takes a day with only skips on it, as far as those were reviewed', () => {
+    expect(isRemovableDay(skipped())).toBe(true)
+    expect(isRemovableDay(skipped({ date: '2026-06-10' }))).toBe(false)
+  })
+
+  it.each([
+    ['a logged set', { exercises: [lift({ status: 'skipped' }), lift({ sets: [set] })] }],
+    ['a note', { exercises: [lift({ status: 'skipped', note: 'sore' })] }],
+    ['a finished workout', { completedAt: '2026-05-20T15:00:00.000Z' }],
+  ])('keeps one that also has %s', (_, over) => expect(isRemovableDay(skipped(over))).toBe(false))
 })
 
 describe('removeEmptyDays', () => {
