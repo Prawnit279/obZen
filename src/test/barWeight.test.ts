@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  barWeightLbFor, isBarLoaded, DEFAULT_BAR_LB, EZ_BAR_LB, EZ_BAR_LOADED, NOT_BAR_LOADED,
+  barWeightLbFor, isBarLoaded, platesLabel, DEFAULT_BAR_LB, EZ_BAR_LB, EZ_BAR_LOADED, NOT_BAR_LOADED,
 } from '@/lib/barWeight'
 import { EXERCISE_MOTIONS } from '@/data/exercise-motions'
 import { trackingModeFor } from '@/data/obzen-program'
@@ -210,5 +210,16 @@ describe('plates-only mode', () => {
   it('leaves a lift that never had a bar identical either way', () => {
     const legPress = { exerciseId: 'leg-press', status: 'complete' as const, sets: [set] }
     expect(bestE1RM(legPress, 0, 'plates-only')).toBe(bestE1RM(legPress, 0, 'with-bar'))
+  })
+})
+
+describe('platesLabel', () => {
+  it('takes off the bar the lift actually uses', () => {
+    expect(platesLabel('barbell-squat', 275)).toBe('230 plates')
+    expect(platesLabel('ez-bar-curl', 75)).toBe('50 plates')
+  })
+
+  it('has nothing to say for a movement with no bar', () => {
+    expect(platesLabel('lat-pulldown', 120)).toBeNull()
   })
 })

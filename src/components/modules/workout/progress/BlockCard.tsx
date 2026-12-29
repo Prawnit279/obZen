@@ -3,6 +3,7 @@ import { weekPrescription, blockProgress } from '@/lib/block'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import type { WorkoutDaySession } from '@/db/dexie'
 import { COMPETITION_LIFT_IDS, exerciseNameFor } from '@/data/obzen-program'
+import { platesLabel } from '@/lib/barWeight'
 import { Card } from '@/components/ui/Card'
 import { TrainingMaxEdit } from './TrainingMaxEdit'
 
@@ -38,6 +39,17 @@ function shortDate(iso: string): string {
   return new Date(Date.UTC(y, (m ?? 1) - 1, d)).toLocaleDateString(undefined, {
     day: 'numeric', month: 'short', timeZone: 'UTC',
   })
+}
+
+/** The same weight without the bar, under the one it belongs to. */
+function Plates({ exerciseId, loadedLb }: { exerciseId: string; loadedLb: number }) {
+  const label = platesLabel(exerciseId, loadedLb)
+  if (!label) return null
+  return (
+    <span style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>
+      {label}
+    </span>
+  )
 }
 
 /**
@@ -189,6 +201,7 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onSetTrain
                     }}
                   >
                     {s.weight} × {s.reps}
+                    <Plates exerciseId={lift.exerciseId} loadedLb={s.weight} />
                   </span>
                 ))}
               </div>
@@ -232,6 +245,7 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onSetTrain
               <span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>
                 {s.weightLb} lb × {s.sets}×{s.reps}
                 <span style={{ color: 'var(--ink-faint)' }}> · {s.percentOfTm}%</span>
+                <Plates exerciseId={s.exerciseId} loadedLb={s.weightLb} />
               </span>
             </div>
           ))}

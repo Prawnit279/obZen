@@ -196,3 +196,27 @@ describe('changing a training max', () => {
     expect(onSet).toHaveBeenCalledWith('deadlift', 400, null)
   })
 })
+
+describe('the weight without the bar', () => {
+  const show = (b: ActiveBlock) => render(
+    <BlockCard block={b} todayISO={wk(1)} sessions={[]} onCountAnyway={noop} onSetTrainingMax={noop} onEnd={noop} />
+  )
+
+  it('sits beside every set of the wave', () => {
+    show(block)
+    for (const s of fiveThreeOneWave(BASE_TM[SQUAT], 1)) {
+      expect(within(liftRow(SQUAT)).getByText(`${s.weight - BAR_LB} plates`)).toBeInTheDocument()
+    }
+  })
+
+  it('covers the supplemental sets too', () => {
+    // Half of a 315 training max is 160 to the nearest five.
+    show({ ...block, programId: 'bbb', trainingMaxLb: { [SQUAT]: 315 } })
+    expect(screen.getByText('115 plates')).toBeInTheDocument()
+  })
+
+  it('says bar only when the set is no heavier than the bar', () => {
+    show({ ...block, trainingMaxLb: { [BENCH]: 70 } })
+    expect(within(liftRow(BENCH)).getByText('bar only')).toBeInTheDocument()
+  })
+})

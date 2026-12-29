@@ -97,6 +97,17 @@ export function barWeightLbFor(exerciseId: string, mode: BarMode = 'with-bar'): 
 }
 
 
+/**
+ * What to load for a prescribed weight: the total without the bar, which is
+ * also the number to log. Null when the movement carries no bar, so there is
+ * nothing to take off.
+ */
+export function platesLabel(exerciseId: string, loadedLb: number): string | null {
+  const bar = barWeightLbFor(exerciseId)
+  if (bar === 0) return null
+  return loadedLb > bar ? `${loadedLb - bar} plates` : 'bar only'
+}
+
 /** Whether a movement's logged weight is plates rather than the whole load. */
 export function isBarLoaded(exerciseId: string): boolean {
   return barWeightLbFor(exerciseId) > 0

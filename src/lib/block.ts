@@ -49,6 +49,7 @@ export interface LiftPrescription {
 }
 
 export interface SupplementalPrescription {
+  exerciseId: string
   label: string
   percentOfTm: number
   sets: number
@@ -188,6 +189,7 @@ export function weekPrescription(
   const supplemental = wantsSupplemental.length === 0 ? null : wantsSupplemental.map(l => {
     const bbb = bbbSet(l.trainingMaxLb, BBB_DEFAULT_PERCENT)
     return {
+      exerciseId: l.exerciseId,
       label: l.name,
       percentOfTm: bbb.pct,
       sets: bbb.sets,
