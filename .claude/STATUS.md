@@ -246,8 +246,7 @@ A folded section that says nothing only costs a tap.
 ## Remaining
 
 ### Untested
-`src/data/muscles.ts` is unused now that `data/exercises.ts` is gone. `src/pages` still sits at 0% — several findings from
-the last review land there.
+`src/pages` still sits at 0% — several findings from the last review land there.
 
 ### Partially built
 | Area | What's missing |
