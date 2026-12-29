@@ -11,14 +11,14 @@ export default function Tools() {
       <button
         onClick={goBack}
         className="flex items-center gap-1.5 text-[length:var(--text-md)] uppercase tracking-widest transition-opacity hover:opacity-70"
-        style={{ color: 'var(--muted)' }}
+        style={{ color: 'var(--ink-dim)' }}
       >
         <ArrowLeft size={14} /> Back
       </button>
 
       <div className="pt-1">
-        <div className="text-[length:var(--text-sm)] uppercase tracking-widest" style={{ color: 'var(--muted)' }}>Lab</div>
-        <h1 className="text-[length:var(--text-4xl)] uppercase tracking-wide" style={{ color: 'var(--accent)' }}>Tools</h1>
+        <div className="text-[length:var(--text-sm)] uppercase tracking-widest" style={{ color: 'var(--ink-dim)' }}>Lab</div>
+        <h1 className="text-[length:var(--text-4xl)] uppercase tracking-wide" style={{ color: 'var(--ink)' }}>Tools</h1>
       </div>
 
       <StrengthTools />

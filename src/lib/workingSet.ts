@@ -17,8 +17,8 @@
  * describe the same session differently.
  */
 
-import type { ExerciseSessionState, LoggedSet } from '@/db/dexie'
-import { isRealSet, setWeightLb } from '@/lib/progress'
+import type { ExerciseSessionState, LoggedSet, WorkoutDaySession } from '@/db/dexie'
+import { isRealSet, loadedWeightLb, setWeightLb } from '@/lib/progress'
 
 /** The heavier of two sets, by loaded weight. */
 function heavier(best: LoggedSet | undefined, s: LoggedSet): LoggedSet {
@@ -42,4 +42,24 @@ export function workingSetFor(ex: ExerciseSessionState): LoggedSet | undefined {
     heavier,
     undefined
   )
+}
+
+export interface TopSet {
+  exerciseId: string
+  date: string
+  /** What was on the bar, the bar included. */
+  weightLb: number
+  reps: number
+}
+
+/** The newest top set on any of these lifts; the heaviest, when a day holds several. */
+export function latestTopSet(sessions: WorkoutDaySession[], exerciseIds: string[]): TopSet | null {
+  return sessions
+    .flatMap(s => s.exercises.flatMap(e => {
+      const set = exerciseIds.includes(e.exerciseId) ? workingSetFor(e) : undefined
+      return set
+        ? [{ exerciseId: e.exerciseId, date: s.date, weightLb: loadedWeightLb(e.exerciseId, set), reps: set.reps }]
+        : []
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.weightLb - a.weightLb)[0] ?? null
 }

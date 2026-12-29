@@ -8,7 +8,7 @@
  * mounting each view under real data catches that whole class of bug.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
@@ -159,11 +159,12 @@ describe('StrengthTools — renders without crashing', () => {
     renderView(<StrengthTools />)
     expect(screen.getByText(/1-rep max & amrap/i)).toBeInTheDocument()
     expect(screen.getByText(/wilks & dots/i)).toBeInTheDocument()
-    expect(screen.getByText(/^5\/3\/1$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^5\/3\/1 what-if$/i)).toBeInTheDocument()
   })
 
   it('labels the bodyweight-adjusted scores as estimates', () => {
     renderView(<StrengthTools />)
+    fireEvent.click(screen.getByRole('button', { name: /wilks/i }))
     expect(screen.getByText(/reference coefficients, not independently verified/i)).toBeInTheDocument()
   })
 })

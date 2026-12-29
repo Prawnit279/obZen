@@ -25,13 +25,13 @@ function SetTable({ label, exerciseId, rows }: { label: string; exerciseId: stri
           >
             <span style={{ color: 'var(--ink-dim)', fontWeight: 400 }}>{r.pct}%</span>
             <span>{r.reps}</span>
-            <span className="text-right">
+            <span className="text-right whitespace-nowrap">
               {plates && (
                 <span style={{ fontSize: 'var(--text-sm)', fontWeight: 400, color: 'var(--ink-faint)', marginRight: 8 }}>
                   {plates}
                 </span>
               )}
-              <span className="whitespace-nowrap">{r.weight} lb</span>
+              <span>{r.weight} lb</span>
             </span>
           </div>
         )
@@ -41,7 +41,10 @@ function SetTable({ label, exerciseId, rows }: { label: string; exerciseId: stri
 }
 
 /** Everything a lift asks for this session. A deload is already as light as its warm-up. */
-export function LiftSets({ lift, bbb }: { lift: LiftPrescription; bbb: BbbWork | null }) {
+export function LiftSets({ lift, bbb }: {
+  lift: Pick<LiftPrescription, 'exerciseId' | 'isDeload' | 'trainingMaxLb' | 'sets'>
+  bbb: BbbWork | null
+}) {
   const { exerciseId, isDeload, trainingMaxLb } = lift
   return (
     <div className="flex flex-col" style={{ gap: 14 }}>

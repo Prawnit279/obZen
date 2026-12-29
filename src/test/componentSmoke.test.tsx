@@ -10,7 +10,7 @@
  * assertions stay behavioural so the SVG geometry can be redrawn freely.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
@@ -551,6 +551,9 @@ describe('DailyMuscleLoadChart — renders without crashing', () => {
   })
 })
 
+/** The calculators start as rows. */
+const openTool = (name: RegExp) => userEvent.click(screen.getByRole('button', { name }))
+
 // ── FiveThreeOneCard ─────────────────────────────────────────────────────────
 
 describe('FiveThreeOneCard — renders without crashing', () => {
@@ -562,23 +565,28 @@ describe('FiveThreeOneCard — renders without crashing', () => {
       </MemoryRouter>
     )
 
-  it('mounts before any input, asking for an estimated 1RM', () => {
+  it('opens to a training max prompt when there is no plan to start from', async () => {
     renderCard()
-    expect(screen.getByText(/awaiting|an estimated 1rm/i)).toBeInTheDocument()
+    await openTool(/what-if/i)
+    expect(screen.getByText(/enter a training max/i)).toBeInTheDocument()
   })
 
-  it('states the rep range Joker sets are meant for', async () => {
+  it('shows the sets for the training max typed in, rounded to 5 lb', async () => {
     renderCard()
-    // Joker sets only appear once there is a Training Max to work from.
-    await userEvent.type(screen.getByLabelText(/estimated 1rm/i), '300')
-    expect(await screen.findByText(/joker sets · 1–3 reps/i)).toBeInTheDocument()
+    await openTool(/what-if/i)
+    await userEvent.type(screen.getByLabelText(/^training max$/i), '275')
+    // 85% of 275 = 233.75 -> 235.
+    const work = screen.getByRole('group', { name: 'Work sets' })
+    expect(within(work).getByText('235 lb')).toBeInTheDocument()
   })
 
-  it('rounds the training max and the wave to 5 lb', async () => {
+  it('changes the sets with the week', async () => {
     renderCard()
-    await userEvent.type(screen.getByLabelText(/estimated 1rm/i), '303')
-    // TM = 90% of 303 = 272.7 -> 275.
-    expect(await screen.findByText(/275/)).toBeInTheDocument()
+    await openTool(/what-if/i)
+    await userEvent.type(screen.getByLabelText(/^training max$/i), '200')
+    await userEvent.selectOptions(screen.getByLabelText('Wave week'), '3')
+    const work = screen.getByRole('group', { name: 'Work sets' })
+    expect(within(work).getByText('190 lb')).toBeInTheDocument()
   })
 })
 
@@ -592,25 +600,29 @@ describe('Tools fields — every control names itself', () => {
       </MemoryRouter>
     )
 
-  it('reaches every calculator input by its visible label', () => {
+  it('reaches every calculator input by its visible label', async () => {
     // The labels used to be unassociated markup, so none of these resolved.
     renderIn(<OneRmCard />)
+    await openTool(/1-rep max/i)
     expect(screen.getByLabelText(/^weight$/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/^reps$/i)).toBeInTheDocument()
 
     cleanup()
     renderIn(<WilksDotsCard />)
-    expect(screen.getByLabelText(/bodyweight/i)).toBeInTheDocument()
+    await openTool(/wilks/i)
+    expect(screen.getByLabelText(/^bodyweight$/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/total \(or single lift\)/i)).toBeInTheDocument()
 
     cleanup()
     renderIn(<FiveThreeOneCard />)
-    expect(screen.getByLabelText(/lift \(optional label\)/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/estimated 1rm/i)).toBeInTheDocument()
+    await openTool(/what-if/i)
+    expect(screen.getByLabelText('Lift')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^training max$/i)).toBeInTheDocument()
   })
 
-  it('gives each field its own id, so labels cannot cross-wire', () => {
+  it('gives each field its own id, so labels cannot cross-wire', async () => {
     const { container } = renderIn(<WilksDotsCard />)
+    await openTool(/wilks/i)
     const ids = Array.from(container.querySelectorAll('input')).map(i => i.id)
     expect(ids.every(Boolean)).toBe(true)
     expect(new Set(ids).size).toBe(ids.length)
@@ -618,13 +630,15 @@ describe('Tools fields — every control names itself', () => {
 
   it('types into the field its label points at', async () => {
     renderIn(<OneRmCard />)
+    await openTool(/1-rep max/i)
     await userEvent.type(screen.getByLabelText(/^weight$/i), '225')
     expect(screen.getByLabelText(/^weight$/i)).toHaveValue(225)
     expect(screen.getByLabelText(/^reps$/i)).toHaveValue(null)
   })
 
-  it('says which segment is selected, not just which is tinted', () => {
+  it('says which segment is selected, not just which is tinted', async () => {
     renderIn(<WilksDotsCard />)
+    await openTool(/wilks/i)
     const group = screen.getByRole('group', { name: /coefficient set/i })
     expect(group).toBeInTheDocument()
 
@@ -636,16 +650,10 @@ describe('Tools fields — every control names itself', () => {
 
   it('moves the pressed state when a segment is chosen', async () => {
     renderIn(<WilksDotsCard />)
+    await openTool(/wilks/i)
     await userEvent.click(screen.getByRole('button', { name: /^female coefficients$/i }))
     expect(screen.getByRole('button', { name: /^female coefficients$/i })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: /^male coefficients$/i })).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  it('names the wave and BBB groups too', async () => {
-    renderIn(<FiveThreeOneCard />)
-    await userEvent.type(screen.getByLabelText(/estimated 1rm/i), '300')
-    expect(await screen.findByRole('group', { name: /wave week/i })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: /boring but big/i })).toBeInTheDocument()
   })
 })
 

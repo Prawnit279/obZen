@@ -1,15 +1,22 @@
 import { useState, useMemo } from 'react'
 import { estimate1RM, percentageTable, roundTo5 } from '@/lib/strengthTools'
-import { ToolCard, NumberField, AwaitingInput } from './ToolCard'
+import { localDateFromISO, formatDate } from '@/lib/utils'
+import { exerciseNameFor } from '@/data/obzen-program'
+import type { TopSet } from '@/lib/workingSet'
+import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
+import { NumberField, AwaitingInput } from './ToolCard'
 
 /**
  * Covers both the 1RM calculator and the AMRAP estimator — they take the same
  * weight+reps input and the same Epley/Brzycki math; "AMRAP" adds an optional
- * expected-reps comparison on top, so one card serves both.
+ * expected-reps comparison on top, so one card serves both. It starts from the
+ * last logged top set until a number is typed.
  */
-export function OneRmCard() {
-  const [weight, setWeight] = useState('')
-  const [reps, setReps] = useState('')
+export function OneRmCard({ last = null }: { last?: TopSet | null }) {
+  const [typedWeight, setWeight] = useState<string | null>(null)
+  const [typedReps, setReps] = useState<string | null>(null)
+  const weight = typedWeight ?? (last ? String(Math.round(last.weightLb * 10) / 10) : '')
+  const reps = typedReps ?? (last ? String(last.reps) : '')
   const [expectedReps, setExpectedReps] = useState('')
 
   const w = Number(weight)
@@ -24,8 +31,14 @@ export function OneRmCard() {
   const repsDelta = hasTarget ? r - target : null
 
   return (
-    <ToolCard label="1-Rep Max & AMRAP" sub="From a single set or a top/AMRAP set — Epley and Brzycki side by side.">
-      <div className="grid grid-cols-2 gap-3 mb-3">
+    <CollapsibleCard label="1-Rep Max & AMRAP" summary={est && `${Math.round(est.epley)} lb est.`}>
+      {last && (
+        <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
+          From your last top set: {exerciseNameFor(last.exerciseId)}, {formatDate(localDateFromISO(last.date))}. Change
+          the numbers to test others.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3">
         <NumberField label="Weight" value={weight} onChange={setWeight} placeholder="225" suffix="lb" />
         <NumberField label="Reps" value={reps} onChange={setReps} placeholder="5" />
       </div>
@@ -41,7 +54,7 @@ export function OneRmCard() {
       )}
 
       {est && (
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           <div className="flex gap-4">
             <div>
               <div className="text-[length:var(--text-5xl)] tabular-nums" style={{ color: 'var(--ink)' }}>{Math.round(est.epley)}</div>
@@ -67,7 +80,7 @@ export function OneRmCard() {
             </div>
             <div className="grid grid-cols-5 gap-1.5">
               {table.map(row => (
-                <div key={row.pct} className="text-center rounded-[var(--r-control)] py-1.5" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                <div key={row.pct} className="text-center rounded-[var(--r-control)] py-1.5" style={{ background: 'var(--chart-track)' }}>
                   <div className="text-[length:var(--text-base)] tabular-nums" style={{ color: 'var(--ink)' }}>{row.weight}</div>
                   <div className="text-[length:var(--text-xs)]" style={{ color: 'var(--ink-faint)' }}>{row.pct}%</div>
                 </div>
@@ -76,6 +89,6 @@ export function OneRmCard() {
           </div>
         </div>
       )}
-    </ToolCard>
+    </CollapsibleCard>
   )
 }
