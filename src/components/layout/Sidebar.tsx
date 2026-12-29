@@ -6,6 +6,7 @@ import {
   Music2,
   CalendarDays,
   ClipboardList,
+  ListChecks,
   UtensilsCrossed,
   FolderKanban,
   Users,
@@ -36,6 +37,7 @@ const NAV_ITEMS = [
   { path: '/projects', label: 'Projects', icon: FolderKanban, show: SHOW_PROJECTS },
   { path: '/meetings', label: 'Meetings', icon: Users, show: SHOW_MEETINGS },
   { path: '/vedic', label: 'Vedic', icon: Star, show: SHOW_VEDIC },
+  { path: '/intake', label: 'Questionnaire', icon: ListChecks },
   { path: '/settings', label: 'Settings', icon: Settings },
 ].filter(item => item.show !== false)
 
