@@ -158,9 +158,10 @@ function LibraryTab({
   )
 
   return (
-    <div className="space-y-3">
+    // Fills the sheet, so the search stays put while the list scrolls under it.
+    <div className="h-full flex flex-col gap-3">
       {/* Search */}
-      <div className="relative">
+      <div className="relative shrink-0">
         <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--ink-faint)' }} />
         <input
           type="text"
@@ -173,7 +174,7 @@ function LibraryTab({
       </div>
 
       {/* Muscle filter */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5 shrink-0">
         {(['all', ...MUSCLE_GROUPS] as const).map(g => (
           <button
             key={g}
@@ -195,7 +196,7 @@ function LibraryTab({
 
       {/* Exercise list, grouped by parent lift. No result cap: a cap can hide a
           whole family behind a collapsed header, which reads as an empty one. */}
-      <div className="space-y-1.5 max-h-60 overflow-y-auto">
+      <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto">
         {filtered.length === 0 ? (
           <p className="text-[length:var(--text-sm)]" style={{ color: 'var(--ink-faint)' }}>No exercises found.</p>
         ) : (
@@ -389,7 +390,7 @@ export function AddExerciseSheet({ currentDay, existingIds, onAdd, onClose }: Pr
   )
 
   return (
-    <Sheet title="Add Exercise" onClose={onClose} maxHeight="80vh" pinned={tabStrip}>
+    <Sheet title="Add Exercise" onClose={onClose} fullScreen pinned={tabStrip}>
           {tab === 'other' && (
             <OtherDaysTab currentDay={currentDay} existingIds={existingIds} onAdd={handleAdd} />
           )}

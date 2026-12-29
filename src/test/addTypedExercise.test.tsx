@@ -43,3 +43,12 @@ describe('typing an exercise by hand', () => {
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ exerciseId: 'turkish-get-up', name: 'Turkish Get-Up', addedFrom: 'custom' }))
   })
 })
+
+describe('the size of the sheet', () => {
+  it.each(['Other Days', 'Library', 'Custom'])('fills the screen on %s', async tab => {
+    render(<AddExerciseSheet currentDay="Day 1" existingIds={[]} onAdd={() => {}} onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: tab }))
+    expect(screen.getByRole('dialog').style.maxHeight).toBe('')
+    expect(screen.getByRole('dialog').innerHTML).not.toContain('max-h-')
+  })
+})

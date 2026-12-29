@@ -20,6 +20,8 @@ interface Props {
   children: ReactNode
   /** How tall the panel may grow. Defaults to most of the screen. */
   maxHeight?: string
+  /** Cover the whole screen, for a list too long to browse in part of it. */
+  fullScreen?: boolean
   /** Drop the built-in padding when the body manages its own. */
   noPadding?: boolean
   className?: string
@@ -38,7 +40,7 @@ interface Props {
  */
 export function Sheet({
   title, subtitle, action, pinned, onClose, children,
-  maxHeight = '88vh', noPadding, className,
+  maxHeight = '88vh', fullScreen, noPadding, className,
 }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -52,7 +54,8 @@ export function Sheet({
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col justify-end"
-      style={{ background: 'rgba(6,5,10,0.68)' }}
+      // No margin: a page that spaces its children would push the overlay down.
+      style={{ background: 'rgba(6,5,10,0.68)', margin: 0 }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
@@ -62,21 +65,32 @@ export function Sheet({
         tabIndex={-1}
         className={cn('flex flex-col focus:outline-none', className)}
         style={{
-          maxHeight,
-          borderRadius: '26px 26px 0 0',
-          borderTop: '1px solid rgb(var(--accent-soft-rgb) / 0.22)',
+          // The dynamic unit, so a phone browser's own bars never cover the end.
+          ...(fullScreen
+            ? {
+                height: '100dvh',
+                paddingTop: 'env(safe-area-inset-top)',
+                paddingBottom: 'env(safe-area-inset-bottom)',
+              }
+            : {
+                maxHeight,
+                borderRadius: '26px 26px 0 0',
+                borderTop: '1px solid rgb(var(--accent-soft-rgb) / 0.22)',
+              }),
           background: 'linear-gradient(170deg, #191428 0%, #0D0B14 100%)',
           boxShadow: '0 -20px 60px rgba(0,0,0,0.6)',
         }}
       >
         {/* Grab handle — the affordance that says this panel is a sheet. */}
-        <div
-          aria-hidden="true"
-          style={{
-            width: 38, height: 4, borderRadius: 2, margin: '10px auto 2px',
-            background: 'rgba(255,255,255,0.18)', flexShrink: 0,
-          }}
-        />
+        {!fullScreen && (
+          <div
+            aria-hidden="true"
+            style={{
+              width: 38, height: 4, borderRadius: 2, margin: '10px auto 2px',
+              background: 'rgba(255,255,255,0.18)', flexShrink: 0,
+            }}
+          />
+        )}
 
         <header
           className="flex items-start justify-between gap-3 px-4 py-3 shrink-0"
