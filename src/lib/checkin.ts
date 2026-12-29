@@ -1,5 +1,6 @@
 import { db } from '@/db/dexie'
 import type { CheckIn } from '@/db/dexie'
+import type { Tip } from '@/lib/guidance'
 import { todayISO, localISO } from '@/lib/utils'
 
 export async function saveCheckIn(data: Omit<CheckIn, 'id'>): Promise<number> {
@@ -38,4 +39,27 @@ export function calcWorkoutStreak(sessions: { date: string; completedAt?: string
     }
   }
   return streak
+}
+
+/** What today's check-in says to change about the session. */
+export function checkInTips(checkIn: CheckIn | undefined): Tip[] {
+  if (!checkIn) return []
+  const low = [
+    checkIn.soreness === 'high' && 'High soreness.',
+    checkIn.energy <= 2 && 'Low energy.',
+  ].filter(Boolean)
+  return [
+    ...(low.length > 0 ? [{
+      id: 'low-readiness', tone: 'watch' as const,
+      headline: 'Low readiness today.',
+      action: 'Consider rest only today.',
+      basis: low.join(' '),
+    }] : []),
+    ...(checkIn.forearmFatigue ? [{
+      id: 'forearm', tone: 'watch' as const,
+      headline: 'Your forearms are tired.',
+      action: 'Reduce pull-up volume. Skip Hammer Curls.',
+      basis: "From today's check-in.",
+    }] : []),
+  ]
 }

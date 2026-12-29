@@ -112,9 +112,9 @@ export function fiveThreeOneWave(tm: number, week: WaveWeek): WaveSet[] {
  * The three light sets before the first work set, never lighter than the bar.
  * Source: thefitness.wiki/routines/5-3-1-for-beginners
  */
-export function warmupSets(tm: number, barLb = 0): { weight: number; reps: number }[] {
+export function warmupSets(tm: number, barLb = 0): { pct: number; weight: number; reps: number }[] {
   return [[40, 5], [50, 5], [60, 3]]
-    .map(([pct, reps]) => ({ weight: Math.max(barLb, roundTo5((tm * pct) / 100)), reps }))
+    .map(([pct, reps]) => ({ pct, weight: Math.max(barLb, roundTo5((tm * pct) / 100)), reps }))
 }
 
 /**

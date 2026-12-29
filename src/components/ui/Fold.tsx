@@ -58,7 +58,7 @@ export function Fold({
         id={bodyId}
         data-open={open}
         className="fold-body flex flex-col"
-        style={{ padding: `0 ${padX}px 16px`, gap: 13 }}
+        style={{ padding: `0 ${padX}px ${padY}px`, gap: 13 }}
       >
         {(open || printable) && children}
       </div>

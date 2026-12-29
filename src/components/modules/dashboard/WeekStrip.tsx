@@ -21,7 +21,7 @@ function startOfWeekMonday(base = new Date()): Date {
   return date
 }
 
-export function WeekStrip() {
+export function WeekStrip({ summary }: { summary?: string }) {
   const navigate = useNavigate()
   const activeId = useProfileStore(s => s.activeId)
 
@@ -51,7 +51,10 @@ export function WeekStrip() {
 
   return (
     <Card>
-      <CardHeader label="This Week" />
+      <CardHeader
+        label="This week"
+        action={<span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-faint)' }}>{summary}</span>}
+      />
       <div className="space-y-1">
         {weekDates.map((d, i) => {
           const iso = isoList[i]
@@ -89,7 +92,7 @@ export function WeekStrip() {
                 className="flex items-center justify-between gap-2 py-2 px-2"
                 style={{
                   borderRadius: 'var(--r-inset)',
-                  background: isToday ? 'rgba(255,255,255,0.035)' : 'transparent',
+                  background: isToday ? 'var(--hairline-soft)' : 'transparent',
                 }}
               >
                 {dayCol}
@@ -106,7 +109,7 @@ export function WeekStrip() {
               className="w-full flex items-center justify-between py-2 px-2 text-left transition-opacity hover:opacity-80"
               style={{
                 borderRadius: 'var(--r-inset)',
-                background: isToday ? 'rgba(255,255,255,0.035)' : 'transparent',
+                background: isToday ? 'var(--hairline-soft)' : 'transparent',
                 border: '1px solid var(--hairline-soft)',
               }}
             >

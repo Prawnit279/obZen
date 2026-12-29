@@ -109,7 +109,7 @@ export const UNDER_PLAN_RATIO = 0.7
 export const STALE_WEIGH_IN_WEEKS = 4
 
 /** Loudest first. `watch` is something going wrong; `note` is a flag unset. */
-const TONE_ORDER: Record<TipTone, number> = { watch: 0, suggest: 1, note: 2 }
+export const TONE_ORDER: Record<TipTone, number> = { watch: 0, suggest: 1, note: 2 }
 
 const WEEK_MS = 7 * 86_400_000
 

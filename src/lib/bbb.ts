@@ -8,6 +8,7 @@
  */
 
 import type { WorkoutDaySession } from '@/db/dexie'
+import type { SupplementalPrescription } from '@/lib/block'
 import { realSets } from '@/lib/progress'
 import { bbbSet } from '@/lib/strengthTools'
 import type { BBBPercent } from '@/lib/strengthTools'
@@ -79,4 +80,21 @@ export function suggestBbb(
   }
   const next = BBB_STEPS[Math.min(BBB_STEPS.indexOf(last.pct) + 1, BBB_STEPS.length - 1)]
   return { pct: next, reason: `You finished all ${BBB_SETS} sets at ${last.pct}% last time.` }
+}
+
+export interface BbbWork {
+  pct: number
+  sets: number
+  reps: number
+  weightLb: number
+}
+
+/** The Boring But Big work a lift carries today: added by hand, or part of the programme. */
+export function bbbWork(
+  exerciseId: string, todayISO: string, days: BbbDay[], supplemental: SupplementalPrescription[] | null
+): BbbWork | null {
+  const day = days.find(d => d.date === todayISO && d.exerciseId === exerciseId)
+  if (day) return { pct: day.pct, sets: day.sets ?? BBB_SETS, reps: BBB_REPS, weightLb: day.weightLb }
+  const s = supplemental?.find(x => x.exerciseId === exerciseId)
+  return s ? { pct: s.percentOfTm, sets: s.sets, reps: s.reps, weightLb: s.weightLb } : null
 }

@@ -1,9 +1,8 @@
 import type { CoachTip, SoreArea } from '@/lib/coach'
 import { SORE_AREAS } from '@/lib/coach'
 import type { TmEdit } from '@/lib/liftWave'
-import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import { TipList } from './GuidanceCard'
+import { TopTips } from './TopTips'
 
 interface Props {
   tips: CoachTip[]
@@ -17,14 +16,7 @@ export function CoachCard({ tips, sore, onSoreChange, onSetTrainingMax }: Props)
   return (
     <Card label="Coach">
       {tips.length > 0 ? (
-        <TipList
-          tips={tips}
-          action={({ setTm }: CoachTip) => setTm && (
-            <Button size="sm" style={{ marginTop: 8 }} onClick={() => onSetTrainingMax(setTm)}>
-              Set it to {setTm.lb} lb
-            </Button>
-          )}
-        />
+        <TopTips tips={tips} onSetTrainingMax={onSetTrainingMax} />
       ) : (
         <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
           Nothing to change. Keep following the plan.

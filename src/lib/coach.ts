@@ -1,5 +1,5 @@
 /**
- * The coach on the Plan page: part powerlifting, part calisthenics.
+ * The coach on Home, Train and Plan: part powerlifting, part calisthenics.
  *
  * Every number here comes from a published source that Pronit approved, named
  * beside the rule that uses it. What is sore is checked first: nothing that
@@ -12,6 +12,7 @@ import type { ActiveBlock } from '@/store/useBlockStore'
 import type { IntakeAnswers } from '@/lib/intake'
 import type { WeekPrescription, LiftPrescription } from '@/lib/block'
 import type { Tip } from '@/lib/guidance'
+import { TONE_ORDER } from '@/lib/guidance'
 import type { TmEdit } from '@/lib/liftWave'
 import type { MuscleGroup } from '@/data/obzen-program'
 import { LIBRARY_BY_ID, exerciseNameFor } from '@/data/obzen-program'
@@ -180,4 +181,10 @@ export function coachTips(input: {
     ...WEIGHTED.filter(isClear).map(id => weightedTip(id, sessions)),
     isClear('pull-ups') && isClear('bar-dips') ? muscleUpTip(sessions) : null,
   ].filter((t): t is CoachTip => t !== null)
+}
+
+/** Most important first. The sore note is always there, so it never leads. */
+export function rankTips(tips: CoachTip[]): CoachTip[] {
+  const rank = (t: CoachTip) => t.id === 'sore' ? Infinity : TONE_ORDER[t.tone]
+  return [...tips].sort((a, b) => rank(a) === rank(b) ? 0 : rank(a) - rank(b))
 }

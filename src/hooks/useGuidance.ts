@@ -1,7 +1,5 @@
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '@/db/dexie'
 import type { WorkoutDaySession } from '@/db/dexie'
-import { belongsToProfile, sessionHasActivity } from '@/lib/workoutSession'
+import { sessionHasActivity } from '@/lib/workoutSession'
 import { useProfileStore } from '@/store/useProfileStore'
 import { useProgressStore } from '@/store/useProgressStore'
 import { useProfileSettingsStore } from '@/store/useProfileSettingsStore'
@@ -18,18 +16,14 @@ const NO_WEIGH_INS: never[] = []
 /**
  * The guidance readings, gathered from the stores and the log.
  *
- * Home is the only caller. The assembly lives here rather than in the page
- * because it reaches into five stores and the session log, and a page that
- * does that is a page doing two jobs — but it is a single-consumer hook, not a
- * shared one. (An earlier version of this comment claimed it existed so Home
- * and Progress could not disagree; Progress stopped rendering the card in the
- * same commit that created this file, so that was never true.)
+ * Home is the only caller, and passes in this profile's sessions, which it has
+ * already read for the coach.
  *
  * Returns an empty list while the log is still loading, so the card is absent
  * rather than briefly wrong: with no sessions yet read, adherence would show a
  * plan kept none of the time.
  */
-export function useGuidance(): Tip[] {
+export function useGuidance(sessions: WorkoutDaySession[] | undefined): Tip[] {
   const { activeId } = useProfileStore()
   const trainingDays = useProfileSettingsStore(st => st.trainingDays)
   const weightGoal = useProfileSettingsStore(st => st.weightGoal)
@@ -37,14 +31,9 @@ export function useGuidance(): Tip[] {
   const answers = useIntakeStore(st => st.answers)
   const weighIns = useProgressStore(s => s.bodyweight[activeId] ?? NO_WEIGH_INS)
 
-  const sessions = useLiveQuery<WorkoutDaySession[]>(
-    () => db.workoutDaySessions.orderBy('date').toArray(),
-    []
-  )
-
   if (!sessions) return []
 
-  const mine = sessions.filter(s => belongsToProfile(s, activeId) && sessionHasActivity(s))
+  const mine = sessions.filter(sessionHasActivity)
   const today = todayISO()
 
   return guidance({

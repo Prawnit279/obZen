@@ -5,29 +5,29 @@ import type { CheckIn } from '@/db/dexie'
 import { useAyurvedaStore } from '@/store/useAyurvedaStore'
 import { useNutritionStore } from '@/store/useNutritionStore'
 import { useAppStore } from '@/store/useAppStore'
-import { calcWorkoutStreak } from '@/lib/checkin'
+import { calcWorkoutStreak, checkInTips } from '@/lib/checkin'
+import { rankTips } from '@/lib/coach'
 import {
-  todayISO, formatDateLong, dayOfWeek, getPlanetaryDay,
+  todayISO, formatDateLong, getPlanetaryDay,
   getMoonPhaseName, isPittaSeasonPeak, isSaturday,
 } from '@/lib/utils'
 import { VEDIC_REMEDIES } from '@/data/vedic-remedies'
 import { WEEK_COMPLETE_DAYS } from '@/lib/progressTrends'
 import { trainedDates } from '@/lib/trainingWeek'
 import { isoWeekKey } from '@/lib/progress'
-import { belongsToProfile } from '@/lib/workoutSession'
 import { SHOW_NUTRITION, SHOW_VEDIC, SHOW_ASTROLOGY } from '@/config/features'
 import { useProfileName } from '@/store/useProfileSettingsStore'
 import { DoshaTip } from '@/components/modules/dashboard/DoshaTip'
-import { GuidanceCard } from '@/components/modules/workout/progress/GuidanceCard'
+import { useCoach } from '@/hooks/useCoach'
 import { useGuidance } from '@/hooks/useGuidance'
-import { useProfileStore } from '@/store/useProfileStore'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Badge } from '@/components/ui/Badge'
 import { CheckInModal } from '@/components/modules/dashboard/CheckInModal'
+import { ReadinessCard } from '@/components/modules/dashboard/ReadinessCard'
+import { TodaySessionCard } from '@/components/modules/dashboard/TodaySessionCard'
 import { WeekStrip } from '@/components/modules/dashboard/WeekStrip'
 import { useNavigate } from 'react-router-dom'
-import { Zap, AlertTriangle, Flame, Plus, Edit2 } from 'lucide-react'
 
 function getDailyRemedy() {
   const day = new Date().getDate()
@@ -41,9 +41,9 @@ export default function Dashboard() {
   const { streaks, updateStreak } = useAppStore()
   const { isTrainingDay } = useNutritionStore()
   const [checkInOpen, setCheckInOpen] = useState(false)
-  const { activeId } = useProfileStore()
   const profileName = useProfileName()
-  const tips = useGuidance()
+  const coach = useCoach()
+  const guidanceTips = useGuidance(coach.sessions)
 
   useEffect(() => { checkAndReset(today) }, [checkAndReset, today])
 
@@ -82,39 +82,19 @@ export default function Dashboard() {
 
   const planetaryDay = getPlanetaryDay()
   const dailyRemedy = getDailyRemedy()
-  // No weekday says whether today is a training day any more: the lifter picks
-  // the day in Train. What the card can honestly show is where the week stands.
-  const trainedThisWeek = useLiveQuery(
-    async () => {
-      const all = await db.workoutDaySessions.toArray()
-      return trainedDates(all.filter(x => belongsToProfile(x, activeId)), isoWeekKey(today)).length
-    },
-    [today, activeId],
-  ) ?? 0
-  const weekDone = trainedThisWeek >= WEEK_COMPLETE_DAYS
+  // Counted as Train counts it, so the two always agree.
+  const trainedThisWeek = trainedDates(coach.sessions ?? [], isoWeekKey(today)).length
 
   const targets = isTrainingDay
     ? { protein: 150, carbs: 270, fat: 59, calories: 2550 }
     : { protein: 145, carbs: 210, fat: 52, calories: 2250 }
-
-  const showForearmWarning = checkIn?.forearmFatigue === true
-  const showRestWarning = checkIn != null && (checkIn.energy <= 2 || checkIn.soreness === 'high')
 
   return (
     <div className="page-container wide">
       <div className="card-grid">
         {/* Header */}
         <div className="card-grid-full pt-2">
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className="uppercase"
-              style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--ink-dim)' }}
-            >
-              {dayOfWeek()}
-            </span>
-          </div>
           <h1
-            className="mt-1"
             style={{
               fontSize: 'var(--text-6xl)', fontWeight: 700, letterSpacing: '-0.025em',
               lineHeight: 1.1, color: 'var(--ink)',
@@ -143,156 +123,26 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* What is worth knowing, before what there is to do about it. This is
-            the only screen that renders it — Progress reports the past, and a
-            tip is about what to do next. */}
-        <GuidanceCard tips={tips} />
+        <ReadinessCard
+          checkIn={checkIn}
+          tips={rankTips([...checkInTips(checkIn), ...coach.tips, ...guidanceTips])}
+          onCheckIn={() => setCheckInOpen(true)}
+          onSetTrainingMax={coach.acceptTrainingMax}
+        />
 
-        {/* Smart warnings */}
-        {(showForearmWarning || showRestWarning || (SHOW_ASTROLOGY && isSaturday())) && (
-          <div className="space-y-2">
-            {showRestWarning && (
-              <div
-                className="flex items-start gap-2"
-                style={{
-                  padding: '12px 14px', borderRadius: 'var(--r-inset)',
-                  border: '1px solid rgba(248,113,113,0.32)', background: 'rgba(248,113,113,0.06)',
-                }}
-              >
-                <AlertTriangle size={14} style={{ color: 'var(--red)' }} className="mt-0.5 shrink-0" />
-                <div>
-                  <div className="uppercase" style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', marginBottom: 2, color: 'var(--red)' }}>Low Readiness</div>
-                  <div style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>
-                    {checkIn?.soreness === 'high' && 'High soreness. '}
-                    {checkIn && checkIn.energy <= 2 && 'Low energy. '}
-                    Consider rest only today.
-                  </div>
-                </div>
-              </div>
-            )}
-            {showForearmWarning && (
-              <div
-                className="flex items-start gap-2"
-                style={{
-                  padding: '12px 14px', borderRadius: 'var(--r-inset)',
-                  border: '1px solid rgb(var(--accent-soft-rgb) / 0.30)', background: 'rgb(var(--accent-rgb) / 0.07)',
-                }}
-              >
-                <Zap size={14} style={{ color: 'var(--violet-100)' }} className="mt-0.5 shrink-0" />
-                <div>
-                  <div className="uppercase" style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', marginBottom: 2, color: 'var(--violet-100)' }}>Forearm Fatigue</div>
-                  <div style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>Reduce pull-up volume. Skip Hammer Curls.</div>
-                </div>
-              </div>
-            )}
-            {SHOW_ASTROLOGY && isSaturday() && (
-              <div
-                className="flex items-start gap-2"
-                style={{
-                  padding: '12px 14px', borderRadius: 'var(--r-inset)',
-                  border: '1px solid var(--hairline)',
-                }}
-              >
-                <Flame size={14} style={{ color: 'var(--ink-dim)' }} className="mt-0.5 shrink-0" />
-                <div>
-                  <div className="uppercase" style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', marginBottom: 2, color: 'var(--ink-2)' }}>Saturn Day</div>
-                  <div style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>Om Shani Namaha · Service · No new starts.</div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+        {/* Absent until the log is read: a lift guessed without it can be the wrong one. */}
+        {coach.sessions && <TodaySessionCard coach={coach} />}
 
-        {/* Check-in card */}
-        {!checkIn ? (
-          <button
-            onClick={() => setCheckInOpen(true)}
-            className="w-full uppercase transition-colors flex items-center justify-center gap-2"
-            style={{
-              border: '1px dashed var(--hairline)',
-              borderRadius: 'var(--r-card)',
-              padding: '16px 0',
-              fontSize: 'var(--text-sm)',
-              fontWeight: 500,
-              letterSpacing: '0.12em',
-              color: 'var(--ink-faint)',
-            }}
-          >
-            <Plus size={14} />
-            Log today's check-in
-          </button>
-        ) : (
-          <Card>
-            <div className="flex items-center justify-between">
-              <span
-                className="uppercase"
-                style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--ink-dim)' }}
-              >
-                Today's Check-in
-              </span>
-              <button
-                onClick={() => setCheckInOpen(true)}
-                className="text-noir-dim hover:text-noir-muted transition-colors"
-                aria-label="Edit check-in"
-              >
-                <Edit2 size={12} />
-              </button>
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              <div className="text-center">
-                <div style={{ fontSize: 'var(--text-4xl)', fontWeight: 700, lineHeight: 1, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{checkIn.mood}</div>
-                <div className="uppercase" style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--ink-faint)', marginTop: 6 }}>Mood</div>
-              </div>
-              <div className="text-center">
-                <div style={{ fontSize: 'var(--text-4xl)', fontWeight: 700, lineHeight: 1, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{checkIn.energy}</div>
-                <div className="uppercase" style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--ink-faint)', marginTop: 6 }}>Energy</div>
-              </div>
-              <div className="text-center">
-                <div className="capitalize" style={{ fontSize: 'var(--text-xl)', fontWeight: 500, lineHeight: 1.35, color: 'var(--ink-2)' }}>
-                  {checkIn.soreness}
-                </div>
-                <div className="uppercase" style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--ink-faint)', marginTop: 6 }}>Soreness</div>
-              </div>
-              <div className="text-center">
-                <div style={{
-                  fontSize: 'var(--text-xl)', fontWeight: 500, lineHeight: 1.35,
-                  color: checkIn.forearmFatigue ? 'var(--violet-100)' : 'var(--ink-faint)',
-                }}>
-                  {checkIn.forearmFatigue ? 'Yes' : 'No'}
-                </div>
-                <div className="uppercase" style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--ink-faint)', marginTop: 6 }}>Forearm</div>
-              </div>
-            </div>
+        <DoshaTip />
+
+        {SHOW_ASTROLOGY && isSaturday() && (
+          <Card label="Saturn day">
+            <p style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>Om Shani Namaha · Service · No new starts.</p>
           </Card>
         )}
 
-        {/* Today's workout */}
-        <Card
-          elevated
-          className="cursor-pointer transition-colors"
-          onClick={() => navigate('/workout')}
-        >
-          <CardHeader label="Today's Workout" />
-          <div className="flex flex-col" style={{ gap: 6 }}>
-            <div style={{ fontSize: 'var(--text-4xl)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-              {trainedThisWeek} of {WEEK_COMPLETE_DAYS}
-            </div>
-            <div style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>
-              {weekDone
-                ? 'This week counts. Anything more is on top.'
-                : `${WEEK_COMPLETE_DAYS - trainedThisWeek} more ${WEEK_COMPLETE_DAYS - trainedThisWeek === 1 ? 'day' : 'days'} makes the week`}
-            </div>
-            <div
-              className="uppercase"
-              style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.08em', color: 'var(--ink-faint)' }}
-            >
-              Tap to pick a day
-            </div>
-          </div>
-        </Card>
-
         {/* This week's training (Mon–Sun) */}
-        <WeekStrip />
+        <WeekStrip summary={`${trainedThisWeek} of ${WEEK_COMPLETE_DAYS} days`} />
 
         {/* Nutrition */}
         {SHOW_NUTRITION && (
@@ -316,9 +166,6 @@ export default function Dashboard() {
             </div>
           </Card>
         )}
-
-        {/* Ayurveda tip */}
-        <DoshaTip />
 
         {/* Vedic remedy */}
         {SHOW_VEDIC && (
