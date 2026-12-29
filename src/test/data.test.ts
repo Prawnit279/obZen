@@ -3,7 +3,6 @@ import { RUDIMENTS, getRudimentsByFamily, getRudimentsByDifficulty } from '@/dat
 import { PRONIT_PROGRAM, AISHWARYA_PROGRAM, SWAP_OPTIONS, EXERCISE_LIBRARY, toExerciseId } from '@/data/obzen-program'
 import { RENAMED_EXERCISE_IDS } from '@/data/exercise-renames'
 import type { ProgramDay } from '@/data/obzen-program'
-import { EXERCISES, getExercisesByMuscle } from '@/data/exercises'
 import { YOGA_POSES, getPosesBySequence } from '@/data/yoga-poses'
 import { PITTA_REMEDIES, PITTA_DINACHARYA } from '@/data/ayurveda'
 import { VEDIC_REMEDIES } from '@/data/vedic-remedies'
@@ -79,25 +78,6 @@ describe('Obzen Program', () => {
     expect(EXERCISE_LIBRARY.length).toBeGreaterThan(0)
     const names = EXERCISE_LIBRARY.map(e => e.name)
     expect(new Set(names).size).toBe(names.length)
-  })
-})
-
-describe('Exercises', () => {
-  it('has 60+ exercises', () => {
-    expect(EXERCISES.length).toBeGreaterThanOrEqual(60)
-  })
-  it('all exercises have required fields', () => {
-    for (const e of EXERCISES) {
-      expect(e.id).toBeTruthy()
-      expect(e.name).toBeTruthy()
-      expect(e.muscleGroup).toBeTruthy()
-      expect(e.category).toBeTruthy()
-    }
-  })
-  it('filters by muscle group', () => {
-    const legs = getExercisesByMuscle('legs')
-    expect(legs.length).toBeGreaterThan(0)
-    legs.forEach(e => expect(e.muscleGroup).toBe('legs'))
   })
 })
 

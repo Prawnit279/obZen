@@ -57,7 +57,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
 - **Empty days are gone.** Opening a day used to save its template. `lib/emptyDays.ts`
   removes the ones with nothing entered, up to the date Pronit reviewed, at launch and
   on restore, and keeps a copy in `meta` under `removed-empty-days`. A day with a
-  skipped exercise or a note is kept. `meta` restores by `key`, not id.
+  note is kept, and one with only skips is kept from June 2026 on. `meta` restores by `key`, not id.
 - **12 themes**. Amethyst is the default and is what `:root` declares. The other
   eleven, in `styles/design-systems.css`, change shape, type and charts as well as
   colour — Carbon, Ant, Shadcn, Fluent, PIE, Porsche, Material, NVIDIA, Astro,
@@ -246,10 +246,7 @@ A folded section that says nothing only costs a tap.
 ## Remaining
 
 ### Untested
-`axis-master.ts` and `metronome.ts` are now covered (44 tests). `axis-master.ts`
-is dead code, though — nothing imports it, including its own `clamp`, which is
-shadowed by an unused-but-different `clamp` in `lib/utils.ts`; worth deleting
-rather than maintaining. `src/pages` still sits at 0% — several findings from
+`src/data/muscles.ts` is unused now that `data/exercises.ts` is gone. `src/pages` still sits at 0% — several findings from
 the last review land there.
 
 ### Partially built
