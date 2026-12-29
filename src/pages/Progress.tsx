@@ -20,17 +20,17 @@ export default function Progress() {
       <button
         onClick={goBack}
         className="print-hide flex items-center gap-1.5 text-[length:var(--text-md)] uppercase tracking-widest transition-opacity hover:opacity-70"
-        style={{ color: 'var(--muted)' }}
+        style={{ color: 'var(--ink-dim)' }}
       >
         <ArrowLeft size={14} /> Back
       </button>
 
       <div className="flex items-end justify-between gap-3 pt-1">
         <div>
-          <div className="text-[length:var(--text-sm)] uppercase tracking-widest" style={{ color: 'var(--muted)' }}>
+          <div className="text-[length:var(--text-sm)] uppercase tracking-widest" style={{ color: 'var(--ink-dim)' }}>
             {name}
           </div>
-          <h1 className="text-[length:var(--text-4xl)] uppercase tracking-wide" style={{ color: 'var(--accent)' }}>
+          <h1 style={{ fontSize: 'var(--text-6xl)', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--ink)' }}>
             Progress
           </h1>
         </div>

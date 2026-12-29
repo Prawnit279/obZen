@@ -1,8 +1,9 @@
 import type { WorkoutDaySession } from '@/db/dexie'
 import { trackingModeFor, exerciseNameFor } from '@/data/obzen-program'
-import { e1rmSeries, realSets, loadedWeightKg, bestE1RM } from '@/lib/progress'
-import type { E1RMPoint } from '@/lib/progress'
+import { recentPRs, e1rmSeries, realSets, loadedWeightKg, bestE1RM } from '@/lib/progress'
+import type { E1RMPoint, RecentPR } from '@/lib/progress'
 import { mondayOf } from '@/lib/volumeWeeks'
+import { localDateFromISO, localISO } from '@/lib/utils'
 
 /**
  * Derived training signals — direction, staleness and records over time.
@@ -199,6 +200,31 @@ export function prFeed(sessions: WorkoutDaySession[], bodyweightKg = 0): PREvent
   }
 
   return events.reverse()
+}
+
+/** How long a broken record is news. */
+const NEW_RECORD_DAYS = 14
+
+export interface LiftRecord extends RecentPR {
+  /** Every record this lift has set, newest first. */
+  history: PREvent[]
+  /** The newest record that beat an older one, while it is still news. */
+  fresh: PREvent | null
+}
+
+/** One row per lift, newest record first, with the records behind it. */
+export function liftRecords(sessions: WorkoutDaySession[], bodyweightKg: number, todayISO: string): LiftRecord[] {
+  const since = localDateFromISO(todayISO)
+  since.setDate(since.getDate() - NEW_RECORD_DAYS)
+  const from = localISO(since)
+  const feed = prFeed(sessions, bodyweightKg)
+
+  return recentPRs(sessions, bodyweightKg).map(pr => {
+    const history = feed.filter(e => e.exerciseId === pr.exerciseId)
+    const recent = history.filter(e => e.previousKg !== null && e.date >= from)
+    // The weight on the bar is the plainer news when both were broken.
+    return { ...pr, history, fresh: recent.find(e => e.kind === 'weight') ?? recent[0] ?? null }
+  })
 }
 
 // ── Per-lift summary, for the view ───────────────────────────────────────────

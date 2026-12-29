@@ -1,4 +1,3 @@
-import { Card } from '@/components/ui/Card'
 import type { MuscleReading, VolumeBand } from '@/lib/muscleVolume'
 
 const BAND_LABEL: Record<VolumeBand, string> = {
@@ -56,7 +55,7 @@ function MuscleRow({ reading }: RowProps) {
       {/* Track, fill, and the two landmark ticks. */}
       <div
         className="relative w-full"
-        style={{ height: 8, borderRadius: 'var(--r-bar)', background: 'rgba(255,255,255,0.06)' }}
+        style={{ height: 8, borderRadius: 'var(--r-bar)', background: 'var(--chart-track)' }}
         role="img"
         aria-label={
           `${reading.muscle}: ${sets} sets this week. ` +
@@ -94,15 +93,16 @@ function MuscleRow({ reading }: RowProps) {
  *
  * The counts are the measurement. The reference range behind them is a
  * heuristic — see `lib/muscleVolume.ts` for where the numbers come from and
- * what they cannot tell you — so the card names it as one rather than drawing
+ * what they cannot tell you — so this names it as one rather than drawing
  * a target the app pretends to hold you to.
  */
-export function MuscleVolumeCard({ readings }: { readings: MuscleReading[] }) {
+export function MuscleSets({ readings }: { readings: MuscleReading[] }) {
   // No guard on an empty week: `WorkoutProgress` already shows its own empty
   // state until there is history, so by here the zeros are real — and early in
   // a week they are the most useful thing on the card, not a reason to hide it.
   return (
-    <Card label="Sets per muscle, this week">
+    <>
+      <h4 style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>Sets per muscle, this week</h4>
       <div className="flex flex-col" style={{ gap: 14 }}>
         {readings.map(r => <MuscleRow key={r.muscle} reading={r} />)}
       </div>
@@ -114,6 +114,6 @@ export function MuscleVolumeCard({ readings }: { readings: MuscleReading[] }) {
         per muscle — so “legs” sums three. Read the numbers, treat the ranges as
         a rough sanity check.
       </p>
-    </Card>
+    </>
   )
 }

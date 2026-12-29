@@ -1,4 +1,3 @@
-import { Card } from '@/components/ui/Card'
 import { liftHue } from './Charts'
 import type { BalanceReport } from '@/lib/progressTrends'
 
@@ -8,11 +7,14 @@ import type { BalanceReport } from '@/lib/progressTrends'
  *
  * The reference ratios vary genuinely between people — limb length, stance,
  * training history — so a lagging lift is posed as a question rather than
- * stated as a fault, and the caveat sits in the card.
+ * stated as a fault, and the caveat sits with it.
  */
-export function BalanceCard({ report }: { report: BalanceReport }) {
+export function LiftBalance({ report }: { report: BalanceReport }) {
   return (
-    <Card label="Lift balance">
+    <>
+      <h4 style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)', paddingTop: 12, borderTop: '1px solid var(--hairline-soft)' }}>
+        Lift balance
+      </h4>
       <div className="flex flex-col" style={{ gap: 10 }}>
         {report.lifts.map(l => {
           const pct = Math.min(100, (l.index / 1.2) * 100)
@@ -26,7 +28,7 @@ export function BalanceCard({ report }: { report: BalanceReport }) {
                   <span style={{ color: 'var(--ink-faint)' }}> vs {l.expected.toFixed(2)}</span>
                 </span>
               </div>
-              <div style={{ height: 6, borderRadius: 'var(--r-bar)', background: 'rgba(255,255,255,0.06)' }}>
+              <div style={{ height: 6, borderRadius: 'var(--r-bar)', background: 'var(--chart-track)' }}>
                 <div
                   style={{
                     width: `${pct}%`, height: '100%', borderRadius: 'var(--r-bar)',
@@ -56,7 +58,7 @@ export function BalanceCard({ report }: { report: BalanceReport }) {
         Reference ratios only. They shift with limb length, stance and which lift
         you have trained hardest, so read a gap as a question, not a fault.
       </p>
-    </Card>
+    </>
   )
 }
 

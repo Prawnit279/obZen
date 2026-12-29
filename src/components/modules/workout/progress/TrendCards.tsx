@@ -1,5 +1,4 @@
-import { Card } from '@/components/ui/Card'
-import { displayLb, kgToLb } from '@/lib/progress'
+import { kgToLb } from '@/lib/progress'
 import type { LiftSignal } from '@/lib/progressTrends'
 
 
@@ -39,42 +38,3 @@ export function TrendRates({ signals }: { signals: LiftSignal[] }) {
     </div>
   )
 }
-
-/**
- * Lifts that are being trained but not improving.
- *
- * Measured from a lift's best session to its most recent one, so a deliberate
- * break never reads as a stall. The suggested training max is 90% of the peak,
- * which is what 5/3/1 does when a lift stops moving.
- */
-export function StallCard({ signals }: { signals: LiftSignal[] }) {
-  return (
-    <Card elevated style={{ border: '1px solid rgb(var(--accent-soft-rgb) / 0.30)' }}>
-      <h3
-        className="uppercase"
-        style={{ fontSize: 'var(--text-sm)', fontWeight: 500, letterSpacing: '0.12em', color: 'var(--violet-100)' }}
-      >
-        Not moving
-      </h3>
-      <div className="flex flex-col" style={{ gap: 12 }}>
-        {signals.map(sig => (
-          <div key={sig.exerciseId} className="flex flex-col" style={{ gap: 2 }}>
-            <div className="flex items-baseline justify-between" style={{ gap: 12 }}>
-              <span style={{ fontSize: 'var(--text-xl)', color: 'var(--ink)' }}>{sig.name}</span>
-              <span
-                style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)', fontVariantNumeric: 'tabular-nums' }}
-              >
-                {Math.round(sig.stall!.weeksSincePeak)} weeks
-              </span>
-            </div>
-            <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>
-              Best {displayLb(sig.stall!.peakKg)} lb on {sig.stall!.peakDate}. Consider resetting
-              the training max to {displayLb(sig.stall!.resetToKg)} lb.
-            </span>
-          </div>
-        ))}
-      </div>
-    </Card>
-  )
-}
-

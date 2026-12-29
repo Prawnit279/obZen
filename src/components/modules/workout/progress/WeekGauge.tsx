@@ -1,5 +1,4 @@
 import { useId } from 'react'
-import { Card } from '@/components/ui/Card'
 import { chartStyleFor } from '@/config/chartStyles'
 import type { GaugeStyle } from '@/config/chartStyles'
 import { useThemeStore } from '@/store/useThemeStore'
@@ -107,7 +106,8 @@ export function WeekGauge({ trained, target }: Props) {
   const figure = { fontSize: 'var(--text-6xl)', fontWeight: 700, color: 'var(--ink)', lineHeight: 1.1 } as const
 
   return (
-    <Card label="This week">
+    <>
+      <h4 style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>This week</h4>
       <div
         role="img"
         aria-label={`${trained} of ${target} training days this week`}
@@ -145,6 +145,6 @@ export function WeekGauge({ trained, target }: Props) {
         )}
       </div>
       <p style={{ fontSize: 'var(--text-base)', color: 'var(--ink-dim)' }}>{note}</p>
-    </Card>
+    </>
   )
 }

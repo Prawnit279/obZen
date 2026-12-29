@@ -29,11 +29,9 @@ export function ProgressionLadder({ profileId, exerciseId, name, path, assistanc
     : 'Top rung reached'
 
   return (
-    <section className="rounded-[var(--r-control)] p-4" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+    <section>
       <div className="flex items-baseline justify-between gap-2 mb-3">
-        <h3 className="text-[length:var(--text-sm)] uppercase tracking-widest" style={{ color: 'var(--ink-dim)' }}>
-          {name} — progression
-        </h3>
+        <h4 style={{ fontSize: 'var(--text-lg)', color: 'var(--ink)' }}>{name}</h4>
         <span className="text-[length:var(--text-sm)]" style={{ color: 'var(--ink-faint)' }}>{milestone}</span>
       </div>
 
@@ -47,7 +45,7 @@ export function ProgressionLadder({ profileId, exerciseId, name, path, assistanc
                 onClick={() => setRung(profileId, exerciseId, i)}
                 className="w-full text-left rounded-[var(--r-control)] px-2 py-2 transition-colors"
                 style={{
-                  background: isCurrent ? 'rgba(255,255,255,0.05)' : 'transparent',
+                  background: isCurrent ? 'rgb(var(--accent-rgb) / 0.14)' : 'transparent',
                   border: `1px solid ${isCurrent ? 'var(--ink-dim)' : done ? 'var(--complete-border)' : 'var(--hairline)'}`,
                 }}
                 aria-current={isCurrent ? 'step' : undefined}

@@ -1,4 +1,3 @@
-import { Card } from '@/components/ui/Card'
 import { WEEK_COMPLETE_DAYS, type Adherence, type WeekState } from '@/lib/progressTrends'
 
 /** Indexed by `Date.getDay`, so Sunday first whatever day the week starts on. */
@@ -7,14 +6,14 @@ const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 /** Each cell states its own meaning; colour alone never carries it. */
 const DAY_FILL: Record<string, string> = {
   trained: 'var(--violet-400)',
-  rest:    'rgba(255,255,255,0.05)',
+  rest:    'var(--chart-track)',
   future:  'transparent',
 }
 
 /** The rail down the left of each row, saying how the week landed. */
 const WEEK_MARK: Record<WeekState, { fill: string; label: string }> = {
   complete:     { fill: 'var(--violet-400)',        label: 'complete' },
-  incomplete:   { fill: 'rgba(255,255,255,0.12)',   label: 'short' },
+  incomplete:   { fill: 'var(--border-strong)',   label: 'short' },
   'in-progress': { fill: 'var(--hairline-soft)',    label: 'this week' },
 }
 
@@ -25,13 +24,16 @@ const WEEK_MARK: Record<WeekState, { fill: string; label: string }> = {
  * week is the unit that gets judged, and it is judged only on how many days it
  * held. The current week is left alone until it is over.
  */
-export function AdherenceCard({ data }: { data: Adherence }) {
+export function TrainingWeeks({ data }: { data: Adherence }) {
   const rate = data.finishedWeeks > 0
     ? Math.round((data.completeWeeks / data.finishedWeeks) * 100)
     : null
 
   return (
-    <Card label="Training weeks">
+    <>
+      <h4 style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)', paddingTop: 12, borderTop: '1px solid var(--hairline-soft)' }}>
+        Training weeks
+      </h4>
       <div className="flex items-baseline" style={{ gap: 8 }}>
         <span
           style={{
@@ -100,6 +102,6 @@ export function AdherenceCard({ data }: { data: Adherence }) {
         A week counts once it holds {WEEK_COMPLETE_DAYS} training days. Which days
         they are is up to you, and the current week is left open until it ends.
       </p>
-    </Card>
+    </>
   )
 }

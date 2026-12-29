@@ -32,9 +32,9 @@ import type { MuscleId } from '@/data/exercise-guides'
 import { RUDIMENT_NOTATION } from '@/data/rudiment-notation'
 import { PROFILES } from '@/config/profiles'
 import { AmrapCard } from '@/components/modules/workout/progress/AmrapCard'
-import { MuscleVolumeCard } from '@/components/modules/workout/progress/MuscleVolumeCard'
+import { MuscleSets } from '@/components/modules/workout/progress/MuscleVolumeCard'
 import type { TmAdvice } from '@/lib/amrap'
-import { AdherenceCard } from '@/components/modules/workout/progress/AdherenceCard'
+import { TrainingWeeks } from '@/components/modules/workout/progress/AdherenceCard'
 import { adherence } from '@/lib/progressTrends'
 import { muscleReadings, TRACKED_MUSCLES } from '@/lib/muscleVolume'
 
@@ -765,12 +765,12 @@ describe('AmrapCard — renders without crashing', () => {
   })
 })
 
-// ── MuscleVolumeCard ─────────────────────────────────────────────────────────
+// ── MuscleSets ─────────────────────────────────────────────────────────
 
-describe('AdherenceCard', () => {
+describe('TrainingWeeks', () => {
   it('heads each column with the day under it', () => {
     const data = adherence([], '2026-09-05', 2)
-    const { container } = render(<AdherenceCard data={data} />)
+    const { container } = render(<TrainingWeeks data={data} />)
     const heads = [...container.querySelectorAll('span.uppercase.text-center')].map(s => s.textContent)
     const days = data.weeks[0].days.map(d =>
       new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'narrow' }))
@@ -779,7 +779,7 @@ describe('AdherenceCard', () => {
   })
 })
 
-describe('MuscleVolumeCard — renders without crashing', () => {
+describe('MuscleSets — renders without crashing', () => {
   it('mounts every band without emitting NaN geometry', () => {
     const readings = muscleReadings(
       [{
@@ -792,7 +792,7 @@ describe('MuscleVolumeCard — renders without crashing', () => {
       }],
       todayIso()
     )
-    const { container } = render(<MuscleVolumeCard readings={readings} />)
+    const { container } = render(<MuscleSets readings={readings} />)
 
     expect(screen.getByText(/sets per muscle/i)).toBeInTheDocument()
     for (const value of numericAttributes(container)) {
@@ -801,7 +801,7 @@ describe('MuscleVolumeCard — renders without crashing', () => {
   })
 
   it('lists every tracked group, including ones with no sets this week', () => {
-    render(<MuscleVolumeCard readings={muscleReadings([], todayIso())} />)
+    render(<MuscleSets readings={muscleReadings([], todayIso())} />)
     for (const muscle of TRACKED_MUSCLES) {
       expect(screen.getByText(new RegExp(`^${muscle}$`, 'i'))).toBeInTheDocument()
     }
@@ -809,12 +809,12 @@ describe('MuscleVolumeCard — renders without crashing', () => {
 
   it('calls an untrained muscle none logged rather than in range', () => {
     // Core's minimum is zero, so a naive band check would approve of skipping it.
-    render(<MuscleVolumeCard readings={muscleReadings([], todayIso())} />)
+    render(<MuscleSets readings={muscleReadings([], todayIso())} />)
     expect(screen.getAllByText(/none logged/i).length).toBe(TRACKED_MUSCLES.length)
   })
 
   it('names each landmark as a reference rather than a target', () => {
-    render(<MuscleVolumeCard readings={muscleReadings([], todayIso())} />)
+    render(<MuscleSets readings={muscleReadings([], todayIso())} />)
     expect(screen.getByText(/coaching heuristics rather than measured/i)).toBeInTheDocument()
   })
 })

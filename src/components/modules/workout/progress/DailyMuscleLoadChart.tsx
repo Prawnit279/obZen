@@ -124,7 +124,7 @@ export function DailyMuscleLoadChart() {
               ))}
               {total > 0 && (
                 <text x={x + barW / 2} y={mt + ch - totalH - 3}
-                  style={{ fontSize: 'var(--text-2xs)' }} fill="var(--muted)" textAnchor="middle">
+                  style={{ fontSize: 'var(--text-2xs)' }} fill="var(--ink-dim)" textAnchor="middle">
                   {fmtVol(total)}
                 </text>
               )}

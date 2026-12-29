@@ -32,6 +32,9 @@ export const LIFT_RANGES: { value: LiftRange; label: string }[] = [
   { value: 'all', label: 'All' },
 ]
 
+/** The same, for a dropdown that stands on its own in a title line. */
+export const RANGE_CHOICES = LIFT_RANGES.map(r => (r.value === 'all' ? { ...r, label: 'All time' } : r))
+
 /**
  * What the chart is called when it cannot be seen.
  *

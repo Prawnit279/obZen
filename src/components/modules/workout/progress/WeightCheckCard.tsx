@@ -8,7 +8,8 @@ import {
   MIN_READINGS_FOR_RATE, MIN_SPAN_DAYS_FOR_RATE, WEIGH_IN_LB,
 } from '@/lib/bodyweight'
 import type { WeightTone, StrengthVsBodyweight } from '@/lib/bodyweight'
-import { kgToLb } from '@/lib/progress'
+import { e1rmSeries, kgToLb } from '@/lib/progress'
+import { exerciseNameFor } from '@/data/obzen-program'
 import { todayISO } from '@/lib/utils'
 import { Card } from '@/components/ui/Card'
 import { WeightTrendChart } from './WeightTrendChart'
@@ -61,6 +62,12 @@ export function WeightCheckCard({ profileId, sessions, keyLiftIds, fallbackKg }:
   )
 
   const latest = trend[trend.length - 1]
+  // A lift the comparison cannot cover yet still has a figure for today.
+  const alone = latest ? keyLiftIds.flatMap(id => {
+    if (compare?.rows.some(r => r.exerciseId === id)) return []
+    const last = e1rmSeries(sessions, id, latest.trendKg).slice(-1)[0]
+    return last ? [{ id, ratio: last.e1rm / latest.trendKg }] : []
+  }) : []
   const reading = goal && rateKg !== null && latest ? readWeight(rateKg, latest.trendKg, goal) : null
   const askingForGoal = !goal || editing
 
@@ -146,6 +153,17 @@ export function WeightCheckCard({ profileId, sessions, keyLiftIds, fallbackKg }:
       )}
 
       {compare && compare.rows.length > 0 && <StrengthAgainstWeight compare={compare} />}
+      {alone.length > 0 && (
+        <div className="flex flex-col" style={{ gap: 8 }}>
+          <span style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>Est. max, times bodyweight</span>
+          {alone.map(r => (
+            <div key={r.id} className="flex items-baseline justify-between" style={{ gap: 12, fontSize: 'var(--text-base)' }}>
+              <span style={{ color: 'var(--ink-2)' }}>{exerciseNameFor(r.id)}</span>
+              <span style={{ color: 'var(--ink-dim)', fontVariantNumeric: 'tabular-nums' }}>{r.ratio.toFixed(2)}×</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-col" style={{ gap: 6 }}>
         <div className="flex" style={{ gap: 8 }}>

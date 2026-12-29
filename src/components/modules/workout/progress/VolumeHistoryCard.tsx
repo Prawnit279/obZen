@@ -42,10 +42,6 @@ export function VolumeHistoryCard({ sessions, bodyweightKg, todayISO }: Props) {
 
   if (sessions.length === 0 || weeks.length === 0) return null
 
-  // Newest first: a history is read backwards from now, unlike the chart,
-  // which runs left to right because time does.
-  const rows = [...weeks].reverse()
-
   return (
     <Card label="Volume history">
       <SegmentedPill
@@ -55,27 +51,40 @@ export function VolumeHistoryCard({ sessions, bodyweightKg, todayISO }: Props) {
         label="How far back"
         grow
       />
-
-      <div>
-        {rows.map((week, i) => {
-          // Decided once. Written twice — for the row's own state and for
-          // whether to gather its exercises — the two could drift and leave a
-          // row that says it is open with nothing inside it.
-          const isOpen = open === week.week
-          return (
-            <WeekRow
-              key={week.week}
-              week={week}
-              // `rows` is reversed, so the week before this one is the next row.
-              previous={rows[i + 1] ?? null}
-              open={isOpen}
-              onToggle={() => setOpen(isOpen ? null : week.week)}
-              exercises={isOpen ? weekByExercise(sessions, bodyweightKg, week.week) : []}
-            />
-          )
-        })}
-      </div>
+      <WeekRows weeks={weeks} sessions={sessions} bodyweightKg={bodyweightKg} open={open} onOpen={setOpen} />
     </Card>
+  )
+}
+
+/** A row per week, opening on what the week was made of. */
+export function WeekRows({ weeks, sessions, bodyweightKg, open, onOpen }: {
+  /** Oldest first, the way the chart takes them. */
+  weeks: VolumeWeek[]
+  sessions: WorkoutDaySession[]
+  bodyweightKg: number
+  open: string | null
+  onOpen: (week: string | null) => void
+}) {
+  // Newest first: a history is read backwards from now, unlike the chart,
+  // which runs left to right because time does.
+  const rows = [...weeks].reverse()
+  return (
+    <div>
+      {rows.map((week, i) => {
+        const isOpen = open === week.week
+        return (
+          <WeekRow
+            key={week.week}
+            week={week}
+            // `rows` is reversed, so the week before this one is the next row.
+            previous={rows[i + 1] ?? null}
+            open={isOpen}
+            onToggle={() => onOpen(isOpen ? null : week.week)}
+            exercises={isOpen ? weekByExercise(sessions, bodyweightKg, week.week) : []}
+          />
+        )
+      })}
+    </div>
   )
 }
 
