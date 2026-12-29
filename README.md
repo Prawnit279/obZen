@@ -52,16 +52,22 @@ Black/white aesthetic. No gradients. No shadows. No decorative elements.
 - 1px borders · 2px border-radius · uppercase labels · Inter font
 - CSS custom property token prefix: `noir-*`
 
-**Themes (6)**
+**Themes (12)**
 
 | Theme | Palette |
 |---|---|
-| Noircut | Pure black / white (default) |
-| Crimson | Deep red |
-| Ember | Dark orange |
-| Ash | Cool grey |
-| Jade | Forest green |
-| Frost | Steel blue |
+| Amethyst | Violet on near-black (default) |
+| Carbon | Charcoal with blue |
+| Blue | Dark grey with bright blue |
+| Shade | Black and white |
+| Fluent | Soft grey with sky blue |
+| Pumpkin | Warm grey with orange |
+| Posh | Near-black with near-white |
+| Material | Muted purple |
+| Forest | Black with green |
+| Astro | Navy with light blue |
+| Current | Deep purple with teal |
+| Fire | Dark plum with red and yellow |
 
 ---
 
@@ -132,7 +138,7 @@ Black/white aesthetic. No gradients. No shadows. No decorative elements.
 - Status: open / in-progress / done
 
 ### 11. Settings
-- 6-theme switcher (persisted in localStorage)
+- 12-theme switcher (persisted in localStorage)
 - User profile: Ayurvedic + astrological reference
 - Live storage usage: used / quota / persistent flag
 - Image cache management

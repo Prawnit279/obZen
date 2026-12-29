@@ -44,16 +44,16 @@ export interface ThemeMeta {
 export const THEMES: ThemeMeta[] = [
   { id: 'amethyst', name: 'Amethyst', dot: '#0A0611', borderActive: '#A945D4', textActive: '#E6C4F4' },
   { id: 'carbon', name: 'Carbon', dot: '#161616', borderActive: '#0F62FE', textActive: '#D0E2FF' },
-  { id: 'ant',    name: 'Ant', dot: '#141414', borderActive: '#1677FF', textActive: '#BAE0FF' },
-  { id: 'shadcn', name: 'Shadcn', dot: '#09090B', borderActive: '#E4E4E7', textActive: '#FAFAFA' },
+  { id: 'ant',    name: 'Blue', dot: '#141414', borderActive: '#1677FF', textActive: '#BAE0FF' },
+  { id: 'shadcn', name: 'Shade', dot: '#09090B', borderActive: '#E4E4E7', textActive: '#FAFAFA' },
   { id: 'fluent',   name: 'Fluent', dot: '#292929', borderActive: '#479EF5', textActive: '#CFE4FA' },
-  { id: 'pie',      name: 'PIE', dot: '#1C1A17', borderActive: '#F36805', textActive: '#FDDFC3' },
-  { id: 'porsche',  name: 'Porsche', dot: '#010205', borderActive: '#FAFBFF', textActive: '#FAFBFF' },
+  { id: 'pie',      name: 'Pumpkin', dot: '#1C1A17', borderActive: '#F36805', textActive: '#FDDFC3' },
+  { id: 'porsche',  name: 'Posh', dot: '#010205', borderActive: '#FAFBFF', textActive: '#FAFBFF' },
   { id: 'material', name: 'Material', dot: '#211F26', borderActive: '#D0BCFF', textActive: '#EADDFF' },
-  { id: 'nvidia',   name: 'NVIDIA', dot: '#000000', borderActive: '#7EB600', textActive: '#EDFBDE' },
+  { id: 'nvidia',   name: 'Forest', dot: '#000000', borderActive: '#7EB600', textActive: '#EDFBDE' },
   { id: 'astro',    name: 'Astro', dot: '#1B2D3E', borderActive: '#4DACFF', textActive: '#92CBFF' },
-  { id: 'gradient-dark', name: 'Gradient Dark', dot: '#2A1445', borderActive: '#00AFB9', textActive: '#C9F2E6', freepik: true },
-  { id: 'fitness',  name: 'Fitness', dot: '#1F172B', borderActive: '#FF5F52', textActive: '#F2E055', freepik: true },
+  { id: 'gradient-dark', name: 'Current', dot: '#2A1445', borderActive: '#00AFB9', textActive: '#C9F2E6', freepik: true },
+  { id: 'fitness',  name: 'Fire', dot: '#1F172B', borderActive: '#FF5F52', textActive: '#F2E055', freepik: true },
 ]
 
 interface ThemeState {

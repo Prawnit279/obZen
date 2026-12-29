@@ -60,10 +60,11 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   note is kept, and one with only skips is kept from June 2026 on. `meta` restores by `key`, not id.
 - **12 themes**. Amethyst is the default and is what `:root` declares. The other
   eleven, in `styles/design-systems.css`, change shape, type and charts as well as
-  colour — Carbon, Ant, Shadcn, Fluent, PIE, Porsche, Material, NVIDIA, Astro,
-  Gradient Dark, Fitness. How each draws lines, bars and the gauge is
-  `config/chartStyles.ts`. Names are placeholders until Pronit renames them:
-  change `name` in `useThemeStore`, never `id`. Gradient Dark and Fitness come
+  colour — Carbon, Blue (`ant`), Shade (`shadcn`), Fluent, Pumpkin (`pie`),
+  Posh (`porsche`), Material, Forest (`nvidia`), Astro, Current
+  (`gradient-dark`), Fire (`fitness`). How each draws lines, bars and the gauge is
+  `config/chartStyles.ts`. The names are Pronit's: to
+  change one, edit `name` in `useThemeStore`, never `id`. Current and Fire come
   from Freepik, so the "Designed by Freepik" credit in the switcher has to stay.
   The other colour families and every light theme were removed 2026-12-27 at
   Pronit's request. A stored id that no longer exists becomes Amethyst; removing
@@ -77,7 +78,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   bare hex — a chart fill survived the first pass that way.
 - PWA: service worker, manifest, offline-first
 - GitHub Pages deploy on every push to main, with the tests gating it
-- **979 tests**, `src/lib` at 96% of statements
+- **1,228 tests**, `src/lib` at 96% of statements
 - All type sizes come from `--text-*` tokens (globals.css) — no hardcoded
   `fontSize`/`text-[Npx]` anywhere, including SVG (which needs
   `style={{ fontSize: 'var(...)' }}`, not the `fontSize="N"` attribute — a
