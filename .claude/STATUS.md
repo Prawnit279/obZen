@@ -58,17 +58,16 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   removes the ones with nothing entered, up to the date Pronit reviewed, at launch and
   on restore, and keeps a copy in `meta` under `removed-empty-days`. A day with a
   note is kept, and one with only skips is kept from June 2026 on. `meta` restores by `key`, not id.
-- **12 themes**. Amethyst is the default and is what `:root` declares. The other
-  eleven, in `styles/design-systems.css`, change shape, type and charts as well as
-  colour — Carbon, Blue (`ant`), Shade (`shadcn`), Fluent, Pumpkin (`pie`),
-  Posh (`porsche`), Material, Forest (`nvidia`), Astro, Current
+- **9 themes**. Amethyst is the default and is what `:root` declares. The other
+  eight, in `styles/design-systems.css`, change shape, type and charts as well as
+  colour — Carbon, Pumpkin (`pie`), Posh (`porsche`), Material, Forest (`nvidia`), Astro, Current
   (`gradient-dark`), Fire (`fitness`). How each draws lines, bars and the gauge is
   `config/chartStyles.ts`. The names are Pronit's: to
   change one, edit `name` in `useThemeStore`, never `id`. Current and Fire come
   from Freepik, so the "Designed by Freepik" credit in the switcher has to stay.
   The other colour families and every light theme were removed 2026-12-27 at
-  Pronit's request. A stored id that no longer exists becomes Amethyst; removing
-  another means raising the store's `version` so `migrate` runs.
+  Pronit's request, and Blue, Shade and Fluent on 2026-12-29. A stored id that no
+  longer exists becomes Amethyst; removing another means raising the store's `version` so `migrate` runs.
 - **Warm-ups** (`warmupSets`: 40, 50 and 60% of the training max) sit above each
   lift's work sets on Plan, and are left off a deload, which is that light already.
 - **Boring But Big is added a day at a time** on a 5/3/1 block (`lib/bbb.ts`,

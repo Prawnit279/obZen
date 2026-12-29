@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 
 export type ThemeId =
   | 'amethyst'
-  | 'carbon' | 'ant' | 'shadcn' | 'fluent' | 'pie' | 'porsche'
+  | 'carbon' | 'pie' | 'porsche'
   | 'material' | 'nvidia' | 'astro'
   | 'gradient-dark' | 'fitness'
 
@@ -44,9 +44,6 @@ export interface ThemeMeta {
 export const THEMES: ThemeMeta[] = [
   { id: 'amethyst', name: 'Amethyst', dot: '#0A0611', borderActive: '#A945D4', textActive: '#E6C4F4' },
   { id: 'carbon', name: 'Carbon', dot: '#161616', borderActive: '#0F62FE', textActive: '#D0E2FF' },
-  { id: 'ant',    name: 'Blue', dot: '#141414', borderActive: '#1677FF', textActive: '#BAE0FF' },
-  { id: 'shadcn', name: 'Shade', dot: '#09090B', borderActive: '#E4E4E7', textActive: '#FAFAFA' },
-  { id: 'fluent',   name: 'Fluent', dot: '#292929', borderActive: '#479EF5', textActive: '#CFE4FA' },
   { id: 'pie',      name: 'Pumpkin', dot: '#1C1A17', borderActive: '#F36805', textActive: '#FDDFC3' },
   { id: 'porsche',  name: 'Posh', dot: '#010205', borderActive: '#FAFBFF', textActive: '#FAFBFF' },
   { id: 'material', name: 'Material', dot: '#211F26', borderActive: '#D0BCFF', textActive: '#EADDFF' },
@@ -75,7 +72,7 @@ export const useThemeStore = create<ThemeState>()(
     {
       name: STORAGE_KEY,
       // Raise this whenever a theme is removed: `migrate` only runs on a change.
-      version: 3,
+      version: 4,
       /**
        * Retired themes land on a survivor. Without this the store rehydrates an
        * id nothing matches — no swatch reads as active, while the page renders

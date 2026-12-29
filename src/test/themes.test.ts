@@ -14,6 +14,7 @@ const blockFor = (id: string): string | undefined =>
 
 /** Every theme there has ever been and no longer is. */
 const REMOVED = [
+  'ant', 'shadcn', 'fluent',
   'noircut', 'void', 'crimson', 'steel',
   'cobalt', 'raspberry', 'lagoon', 'ember', 'light',
   'amethyst-light', 'cobalt-light', 'raspberry-light', 'lagoon-light',
@@ -110,14 +111,14 @@ describe('themes', () => {
     // page renders the base tokens — the store and the DOM disagreeing.
     for (const gone of REMOVED) {
       expect(resolveThemeId(gone)).toBe('amethyst')
-      localStorage.setItem('obzen-theme-v2', JSON.stringify({ state: { activeTheme: gone }, version: 2 }))
+      localStorage.setItem('obzen-theme-v2', JSON.stringify({ state: { activeTheme: gone }, version: 3 }))
       await useThemeStore.persist.rehydrate()
       expect(useThemeStore.getState().activeTheme, gone).toBe('amethyst')
     }
   })
 
   it('keeps a surviving choice through the same upgrade', async () => {
-    localStorage.setItem('obzen-theme-v2', JSON.stringify({ state: { activeTheme: 'carbon' }, version: 2 }))
+    localStorage.setItem('obzen-theme-v2', JSON.stringify({ state: { activeTheme: 'carbon' }, version: 3 }))
     await useThemeStore.persist.rehydrate()
     expect(useThemeStore.getState().activeTheme).toBe('carbon')
   })

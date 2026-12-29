@@ -54,21 +54,6 @@ const CHART_STYLES: Partial<Record<ThemeId, ChartStyle>> = {
     bar: { width: 0.9, fill: 'solid' },
     gauge: { shape: 'bar' },
   },
-  ant: {
-    line: { width: 2, fill: [0.16, 0] },
-    bar: { width: 0.7, fill: 'solid' },
-    gauge: { shape: 'arc', sweep: 360, width: 8, round: true },
-  },
-  shadcn: {
-    line: { width: 2, fill: [0.2, 0.2] },
-    bar: { width: 1, fill: 'solid' },
-    gauge: { shape: 'bar' },
-  },
-  fluent: {
-    line: { width: 2.5, points: 'dot' },
-    bar: { width: 0.55, fill: 'solid' },
-    gauge: { shape: 'arc', sweep: 180, width: 12 },
-  },
   pie: {
     line: { width: 3, fill: [0.12, 0.12] },
     bar: { width: 0.8, fill: 'solid', track: true },

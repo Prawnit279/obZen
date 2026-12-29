@@ -52,15 +52,12 @@ Black/white aesthetic. No gradients. No shadows. No decorative elements.
 - 1px borders · 2px border-radius · uppercase labels · Inter font
 - CSS custom property token prefix: `noir-*`
 
-**Themes (12)**
+**Themes (9)**
 
 | Theme | Palette |
 |---|---|
 | Amethyst | Violet on near-black (default) |
 | Carbon | Charcoal with blue |
-| Blue | Dark grey with bright blue |
-| Shade | Black and white |
-| Fluent | Soft grey with sky blue |
 | Pumpkin | Warm grey with orange |
 | Posh | Near-black with near-white |
 | Material | Muted purple |
