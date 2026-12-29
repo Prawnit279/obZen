@@ -69,6 +69,8 @@ const liftRow = (exerciseId: string) => {
   expect(el).not.toBeNull()
   return el as HTMLElement
 }
+const setRow = (exerciseId: string, name: string) =>
+  within(liftRow(exerciseId)).getByRole('group', { name })
 const SQUAT = 'barbell-squat'
 const BENCH = 'bench-press'
 
@@ -212,11 +214,37 @@ describe('the weight without the bar', () => {
   it('covers the supplemental sets too', () => {
     // Half of a 315 training max is 160 to the nearest five.
     show({ ...block, programId: 'bbb', trainingMaxLb: { [SQUAT]: 315 } })
-    expect(screen.getByText('115 plates')).toBeInTheDocument()
+    const supplemental = screen.getByText('Supplemental').parentElement as HTMLElement
+    expect(within(supplemental).getByText('115 plates')).toBeInTheDocument()
   })
 
   it('says bar only when the set is no heavier than the bar', () => {
     show({ ...block, trainingMaxLb: { [BENCH]: 70 } })
-    expect(within(liftRow(BENCH)).getByText('bar only')).toBeInTheDocument()
+    expect(within(setRow(BENCH, 'Work sets')).getByText('bar only')).toBeInTheDocument()
+  })
+})
+
+describe('the warm-up', () => {
+  const show = (trainingMaxLb: Record<string, number>, sessions: WorkoutDaySession[] = []) =>
+    render(<BlockCard block={{ ...block, trainingMaxLb }} todayISO={wk(4)} sessions={sessions}
+      onCountAnyway={noop} onSetTrainingMax={noop} onAddBbb={noop} onRemoveBbb={noop} onEnd={noop} />)
+  const pills = (id: string, name: string) =>
+    [...setRow(id, name).querySelectorAll('span > span')].map(x => x.parentElement?.textContent)
+
+  it('is three lighter sets off the training max, apart from the work sets', () => {
+    show({ [SQUAT]: 200 })
+    expect(pills(SQUAT, 'Warm-up')).toEqual(['80 × 535 plates', '100 × 555 plates', '120 × 375 plates'])
+    expect(pills(SQUAT, 'Work sets')[0]).toBe('130 × 585 plates')
+  })
+
+  it('never asks for less than the bar', () => {
+    show({ [BENCH]: 95 })
+    expect(pills(BENCH, 'Warm-up')).toEqual(['45 × 5bar only', '50 × 55 plates', '55 × 310 plates'])
+  })
+
+  it('is left off a deload, which is that light already', () => {
+    show(BASE_TM, onPlan(3, SQUAT))
+    expect(within(liftRow(SQUAT)).queryByRole('group', { name: 'Warm-up' })).toBeNull()
+    expect(setRow(BENCH, 'Warm-up')).toBeInTheDocument()
   })
 })

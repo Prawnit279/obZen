@@ -3,7 +3,8 @@ import { weekPrescription, blockProgress } from '@/lib/block'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import type { WorkoutDaySession } from '@/db/dexie'
 import { COMPETITION_LIFT_IDS, exerciseNameFor } from '@/data/obzen-program'
-import { platesLabel } from '@/lib/barWeight'
+import { barWeightLbFor, platesLabel } from '@/lib/barWeight'
+import { warmupSets } from '@/lib/strengthTools'
 import { Card } from '@/components/ui/Card'
 import type { BbbDay } from '@/lib/bbb'
 import type { SoreArea } from '@/lib/coach'
@@ -56,6 +57,35 @@ function Plates({ exerciseId, loadedLb }: { exerciseId: string; loadedLb: number
     <span style={{ display: 'block', fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>
       {label}
     </span>
+  )
+}
+
+/** One row of sets, named so a warm-up is never taken for work. */
+function SetRow({ label, exerciseId, sets }: {
+  label: string
+  exerciseId: string
+  sets: { weight: number; reps: number | string; isAmrap?: boolean }[]
+}) {
+  return (
+    <div role="group" aria-label={label} style={{ marginTop: 8 }}>
+      <div style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginBottom: 4 }}>{label}</div>
+      <div className="flex" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {sets.map((s, i) => (
+          <span
+            key={i}
+            style={{
+              padding: '4px 9px', borderRadius: 'var(--r-pill)',
+              fontSize: 'var(--text-md)', fontVariantNumeric: 'tabular-nums',
+              border: `1px solid ${s.isAmrap ? 'rgb(var(--accent-soft-rgb) / 0.45)' : 'var(--hairline)'}`,
+              color: s.isAmrap ? 'var(--ink)' : 'var(--ink-dim)',
+            }}
+          >
+            {s.weight} × {s.reps}
+            <Plates exerciseId={exerciseId} loadedLb={s.weight} />
+          </span>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -196,22 +226,14 @@ export function BlockCard({ block, todayISO, sessions, onCountAnyway, onSetTrain
                 </div>
               )}
 
-              <div className="flex" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                {lift.sets.map((s, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      padding: '4px 9px', borderRadius: 'var(--r-pill)',
-                      fontSize: 'var(--text-md)', fontVariantNumeric: 'tabular-nums',
-                      border: `1px solid ${s.isAmrap ? 'rgb(var(--accent-soft-rgb) / 0.45)' : 'var(--hairline)'}`,
-                      color: s.isAmrap ? 'var(--ink)' : 'var(--ink-dim)',
-                    }}
-                  >
-                    {s.weight} × {s.reps}
-                    <Plates exerciseId={lift.exerciseId} loadedLb={s.weight} />
-                  </span>
-                ))}
-              </div>
+              {/* A deload is already as light as its warm-up would be. */}
+              {!lift.isDeload && (
+                <SetRow
+                  label="Warm-up" exerciseId={lift.exerciseId}
+                  sets={warmupSets(lift.trainingMaxLb, barWeightLbFor(lift.exerciseId))}
+                />
+              )}
+              <SetRow label="Work sets" exerciseId={lift.exerciseId} sets={lift.sets} />
             </div>
           ))}
         </div>
