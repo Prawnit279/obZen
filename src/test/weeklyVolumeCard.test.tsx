@@ -56,8 +56,7 @@ function show(sessions: WorkoutDaySession[] = [thisWeek]) {
   return {
     tonnage: screen.getByRole('button', { name: 'Tonnage' }),
     sets: screen.getByRole('button', { name: 'Sets' }),
-    eightWeeks: screen.getByRole('button', { name: '8 weeks' }),
-    sixMonths: screen.getByRole('button', { name: '6 months' }),
+    range: screen.getByLabelText('How far back'),
   }
 }
 
@@ -136,22 +135,22 @@ describe('previous weeks', () => {
 
   it('reaches further back when asked to', async () => {
     const old = session('2026-06-11', [set(300, 3)])
-    const { sixMonths } = show([old, thisWeek])
+    const { range } = show([old, thisWeek])
 
     // Outside the eight-week window, so its bar is not drawn at first.
     expect(screen.queryByRole('button', { name: /900 lb/ })).not.toBeInTheDocument()
-    await userEvent.click(sixMonths)
+    await userEvent.selectOptions(range, '6m')
     expect(screen.getByRole('button', { name: /900 lb/ })).toBeInTheDocument()
   })
 
   it('drops a selection when the range changes under it', async () => {
     // Index three of eight weeks and index three of six months are different
     // weeks; carrying the selection over would move the reader silently.
-    const { sixMonths } = show(twoWeeks)
+    const { range } = show(twoWeeks)
     await userEvent.click(screen.getByRole('button', { name: /^W37: 200 lb$/ }))
     expect(screen.getByText(/Week of 7 Sep/)).toBeInTheDocument()
 
-    await userEvent.click(sixMonths)
+    await userEvent.selectOptions(range, '6m')
     expect(screen.getByText(/Week of 14 Sep/)).toBeInTheDocument()
   })
 })
@@ -361,9 +360,9 @@ describe('the chart and the readout cannot disagree', () => {
     // back, reading zero — while the figures below described this week. The
     // card's doc comment says the two cannot describe different weeks; this is
     // what holds it.
-    const { sixMonths } = show(twoWeeks)
+    const { range } = show(twoWeeks)
     await userEvent.click(screen.getByRole('button', { name: /^W37: 200 lb$/ }))
-    await userEvent.click(sixMonths)
+    await userEvent.selectOptions(range, '6m')
 
     // The chart's floating readout is the symptom: no bar stays visibly
     // pressed, because the stale index lands on an empty week, but the pill
@@ -382,7 +381,7 @@ describe('a range longer than a year', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation((...a) => { errors.push(String(a[0])) })
     try {
       show([session('2025-06-02', [set(100, 2)]), thisWeek])
-      await userEvent.click(screen.getByRole('button', { name: 'All' }))
+      await userEvent.selectOptions(screen.getByLabelText('How far back'), 'all')
     } finally {
       spy.mockRestore()
     }

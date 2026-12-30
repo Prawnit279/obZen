@@ -5,9 +5,9 @@ import { kgToLb } from '@/lib/progress'
 import { volumeWeeks, weekByExercise } from '@/lib/volumeWeeks'
 import type { VolumeWeek } from '@/lib/volumeWeeks'
 import type { LiftRange } from '@/lib/liftViews'
-import { LIFT_RANGES } from '@/lib/liftViews'
-import { Card } from '@/components/ui/Card'
-import { SegmentedPill } from '@/components/ui/SegmentedPill'
+import { RANGE_CHOICES } from '@/lib/liftViews'
+import { Card, CardHeader } from '@/components/ui/Card'
+import { InlineSelect } from '@/components/ui/InlineSelect'
 
 interface Props {
   /** This profile's sessions, already filtered. */
@@ -43,13 +43,15 @@ export function VolumeHistoryCard({ sessions, bodyweightKg, todayISO }: Props) {
   if (sessions.length === 0 || weeks.length === 0) return null
 
   return (
-    <Card label="Volume history">
-      <SegmentedPill
-        options={LIFT_RANGES}
-        value={range}
-        onChange={(r: LiftRange) => { setRange(r); setOpen(null) }}
-        label="How far back"
-        grow
+    <Card>
+      <CardHeader
+        label="Volume history"
+        action={
+          <InlineSelect
+            label="How far back" value={range} options={RANGE_CHOICES}
+            onChange={(r: LiftRange) => { setRange(r); setOpen(null) }}
+          />
+        }
       />
       <WeekRows weeks={weeks} sessions={sessions} bodyweightKg={bodyweightKg} open={open} onOpen={setOpen} />
     </Card>
@@ -57,7 +59,7 @@ export function VolumeHistoryCard({ sessions, bodyweightKg, todayISO }: Props) {
 }
 
 /** A row per week, opening on what the week was made of. */
-export function WeekRows({ weeks, sessions, bodyweightKg, open, onOpen }: {
+function WeekRows({ weeks, sessions, bodyweightKg, open, onOpen }: {
   /** Oldest first, the way the chart takes them. */
   weeks: VolumeWeek[]
   sessions: WorkoutDaySession[]

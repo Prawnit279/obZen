@@ -72,15 +72,11 @@ describe('RecordsCard without added weight', () => {
 })
 
 describe('VolumeCard', () => {
-  it('shows this week by muscle, and offers a range only for the weeks', async () => {
-    const { container } = render(<VolumeCard sessions={[pulldown('2026-03-18', 100)]} bodyweightKg={80} todayISO={TODAY} />)
-    const open = () => container.querySelector('.fold-body[data-open="true"]') as HTMLElement
-    expect(within(open()).getByText(/sets per muscle/i)).toBeInTheDocument()
+  it('shows this week by muscle and leaves the weeks to their own cards', () => {
+    render(<VolumeCard sessions={[pulldown('2026-03-18', 100)]} todayISO={TODAY} />)
+    expect(screen.getByText(/sets per muscle/i)).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'By week' }))
-    expect(within(open()).getByRole('button', { name: /500 lb/, expanded: false })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'How far back' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'By week' })).not.toBeInTheDocument()
   })
 })
 

@@ -126,7 +126,7 @@ describe('VolumeHistoryCard', () => {
     show([old, session(TODAY, [set(200, 10)])])
     expect(screen.queryByText(/6 Aug|3 Aug/)).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: '6 months' }))
+    await userEvent.selectOptions(screen.getByLabelText('How far back'), '6m')
     expect(screen.getByText(/3 Aug/)).toBeInTheDocument()
   })
 })

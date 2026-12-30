@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import type { WorkoutDaySession } from '@/db/dexie'
 import { kgToLb } from '@/lib/progress'
 import type { WeeklyVolume } from '@/lib/progress'
 import { volumeWeeks, weekByExercise } from '@/lib/volumeWeeks'
 import type { VolumeWeek, ExerciseVolume } from '@/lib/volumeWeeks'
 import type { LiftRange } from '@/lib/liftViews'
-import { LIFT_RANGES } from '@/lib/liftViews'
-import { Card } from '@/components/ui/Card'
+import { RANGE_CHOICES } from '@/lib/liftViews'
+import { Card, CardHeader } from '@/components/ui/Card'
+import { Fold } from '@/components/ui/Fold'
+import { InlineSelect } from '@/components/ui/InlineSelect'
 import { SegmentedPill } from '@/components/ui/SegmentedPill'
 import { BarChart } from './Charts'
 
@@ -59,7 +60,7 @@ export function WeeklyVolumeCard({ sessions, bodyweightKg, todayISO }: Props) {
   // never trained is a chart of nothing at all.
   if (sessions.length === 0 || weeks.length === 0) {
     return (
-      <Card label="Volume">
+      <Card label="Weekly volume">
         <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
           Nothing logged yet. Volume appears here from the first session.
         </p>
@@ -82,22 +83,25 @@ export function WeeklyVolumeCard({ sessions, bodyweightKg, todayISO }: Props) {
   const everMarked = weeks.some(w => w.supplemental.sets > 0)
 
   return (
-    <Card label="Volume">
+    <Card>
+      <CardHeader
+        label="Weekly volume"
+        action={
+          <InlineSelect
+            label="How far back" value={range} options={RANGE_CHOICES}
+            // The selection is dropped with the range: index 3 of eight weeks and
+            // index 3 of six months are different weeks, and silently carrying it
+            // over would move the reader without telling them.
+            onChange={(r: LiftRange) => { setRange(r); setPicked(null) }}
+          />
+        }
+      />
       <SegmentedPill
+        className="print-hide"
         options={METRICS}
         value={metric}
         onChange={setMetric}
         label="Volume measure"
-        grow
-      />
-      <SegmentedPill
-        options={LIFT_RANGES}
-        value={range}
-        // The selection is dropped with the range: index 3 of eight weeks and
-        // index 3 of six months are different weeks, and silently carrying it
-        // over would move the reader without telling them.
-        onChange={(r: LiftRange) => { setRange(r); setPicked(null) }}
-        label="How far back"
         grow
       />
 
@@ -202,34 +206,18 @@ function WeekReadout({ week, change, metric, read, showSplit, exercises }: {
  * than no disclosure.
  */
 function ExerciseBreakdown({ rows, metric }: { rows: ExerciseVolume[]; metric: VolumeMetric }) {
-  const [open, setOpen] = useState(false)
   if (rows.length === 0) return null
 
   return (
-    <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--hairline-soft)' }}>
-      <button
-        onClick={() => setOpen(v => !v)}
-        aria-expanded={open}
-        className="w-full flex items-center justify-between transition-opacity hover:opacity-80"
-        style={{ gap: 10, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
+    <div style={{ marginTop: 8, borderTop: '1px solid var(--hairline-soft)' }}>
+      <Fold
+        title={
+          <span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
+            {rows.length} {rows.length === 1 ? 'exercise' : 'exercises'}
+          </span>
+        }
       >
-        <span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
-          {rows.length} {rows.length === 1 ? 'exercise' : 'exercises'}
-        </span>
-        <span className="flex items-center" style={{ gap: 4, fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>
-          {open ? 'Hide' : 'Show'}
-          <ChevronDown
-            size={13}
-            style={{
-              transform: open ? 'rotate(180deg)' : 'none',
-              transition: 'transform var(--t-fast) var(--ease-out)',
-            }}
-          />
-        </span>
-      </button>
-
-      {open && (
-        <div style={{ marginTop: 8 }}>
+        <div>
           {rows.map(row => (
             <div
               key={row.exerciseId}
@@ -260,7 +248,7 @@ function ExerciseBreakdown({ rows, metric }: { rows: ExerciseVolume[]; metric: V
             </div>
           ))}
         </div>
-      )}
+      </Fold>
     </div>
   )
 }

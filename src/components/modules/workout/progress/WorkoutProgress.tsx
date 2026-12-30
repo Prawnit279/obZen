@@ -24,6 +24,8 @@ import { RecordsCard } from './RecordsCard'
 import { StrengthStandards } from './StrengthStandards'
 import { CalisthenicsCard } from './CalisthenicsCard'
 import { VolumeCard } from './VolumeCard'
+import { VolumeHistoryCard } from './VolumeHistoryCard'
+import { WeeklyVolumeCard } from './WeeklyVolumeCard'
 import { TrainingWeeks } from './AdherenceCard'
 import { WeekGauge } from './WeekGauge'
 import { WeightCheckCard } from './WeightCheckCard'
@@ -237,7 +239,9 @@ export function WorkoutProgress() {
       </Panel>
 
       <Panel view="workload" open={view}>
-        <VolumeCard sessions={mine} bodyweightKg={bodyweightKg} todayISO={today} />
+        <WeeklyVolumeCard sessions={mine} bodyweightKg={bodyweightKg} todayISO={today} />
+        <VolumeHistoryCard sessions={mine} bodyweightKg={bodyweightKg} todayISO={today} />
+        <VolumeCard sessions={mine} todayISO={today} />
         <Card label="Attendance">
           {/* Counted by the function Home and Train use, so the three always agree. */}
           <WeekGauge trained={trainedDates(mine, isoWeekKey(today)).length} target={WEEK_COMPLETE_DAYS} />
