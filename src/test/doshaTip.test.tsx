@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { DoshaTip } from '@/components/modules/dashboard/DoshaTip'
 import { DOSHA_GUIDANCE, dailyTipFor } from '@/data/doshas'
-import { PITTA_RUNS_HIGH, PITTA_TIPS } from '@/data/pitta-guide'
+import { HERB_WARNING, PITTA_RUNS_HIGH, PITTA_SUPPLEMENTS, PITTA_TIPS } from '@/data/pitta-guide'
 import { useProfileSettingsStore } from '@/store/useProfileSettingsStore'
 
 const setDosha = (d: 'Pitta' | 'Vata') => useProfileSettingsStore.getState().setDosha(d)
@@ -24,6 +24,13 @@ describe('dailyTipFor', () => {
   })
 })
 
+describe('the supplement list', () => {
+  it('gives no doses', () => {
+    const lines = PITTA_SUPPLEMENTS.flatMap(g => g.lines).join(' ')
+    expect(lines).not.toMatch(/\d/)
+  })
+})
+
 describe('DoshaTip', () => {
   it('shows a different tip when asked', () => {
     const { container } = render(<DoshaTip />)
@@ -41,11 +48,16 @@ describe('DoshaTip', () => {
 
     fireEvent.click(guide.getByRole('button', { name: 'Daily routine' }))
     expect(guide.getByText('Tongue scraping')).toBeTruthy()
-    expect(guide.queryByText(/triphala|nasya/i)).toBeNull()
+    // Neither belongs in a daily routine: a supplement, and oil in the nose.
+    expect(guide.queryByText(/^(triphala|nasya)/i)).toBeNull()
 
-    fireEvent.click(guide.getByRole('button', { name: 'When Pitta runs high' }))
+    fireEvent.click(guide.getByRole('button', { name: 'Remedies' }))
     expect(guide.getByText(PITTA_RUNS_HIGH[0].lines[0])).toBeTruthy()
     expect(guide.getByText(/not as medical advice/)).toBeTruthy()
+
+    fireEvent.click(guide.getByRole('button', { name: 'Supplements' }))
+    expect(guide.getByText(HERB_WARNING)).toBeTruthy()
+    expect(guide.getByText(PITTA_SUPPLEMENTS[0].lines[0])).toBeTruthy()
 
     fireEvent.click(guide.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
