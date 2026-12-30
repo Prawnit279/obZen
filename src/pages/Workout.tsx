@@ -320,8 +320,9 @@ export default function Workout() {
     setSearchParams(params, { replace: true })
   }
 
-  const [selectedDay, setSelectedDay] = useState<DayLabel | 'Rest'>(
-    linkedDay && ALL_DAYS.includes(linkedDay) ? linkedDay : 'Day 1'
+  // Null until a tab is tapped: the page then follows the week.
+  const [pickedDay, setPickedDay] = useState<DayLabel | 'Rest' | null>(
+    linkedDay && ALL_DAYS.includes(linkedDay) ? linkedDay : null
   )
   // Which date is being logged — today unless the user backdates a session.
   const [sessionDate, setSessionDate] = useState<string>(linkedDate ?? today)
@@ -337,6 +338,9 @@ export default function Workout() {
     [activeProfileId, today]
   )
   const slots = weekSlots(thisWeek ?? [], isoWeekKey(today), trainingDays, today)
+  const nextDay = `Day ${Math.min(slots.filter(x => x.session).length + 1, ALL_DAYS.length)}` as DayLabel
+  // What is already logged on the date comes first, then the week's next day.
+  const selectedDay = pickedDay ?? thisWeek?.find(s => s.date === sessionDate)?.dayLabel ?? nextDay
 
   /**
    * What tapping a slot does. It never changes the date being logged: only the
@@ -353,8 +357,7 @@ export default function Workout() {
       navigate(`/workout/session/${slot.session.id}`)
       return
     }
-    const next = Math.min(slots.filter(x => x.session).length + 1, ALL_DAYS.length)
-    setSelectedDay(slot.session?.dayLabel ?? `Day ${next}` as DayLabel)
+    setPickedDay(slot.session?.dayLabel ?? nextDay)
   }
 
   const holds = (slot: DaySlot) =>
@@ -484,7 +487,7 @@ export default function Workout() {
               )
             })}
             <button
-              onClick={() => setSelectedDay('Rest')}
+              onClick={() => setPickedDay('Rest')}
               aria-pressed={selectedDay === 'Rest'}
               className="uppercase transition-colors"
               style={{
@@ -503,7 +506,7 @@ export default function Workout() {
           {/* Day content */}
           {selectedDay === 'Rest' ? (
             <RestDayCard />
-          ) : (
+          ) : thisWeek && (
             <DayView
               key={`${selectedDay} ${sessionDate}`}
               dayLabel={selectedDay}

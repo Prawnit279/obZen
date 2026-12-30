@@ -47,6 +47,21 @@ describe('day tabs in Train', () => {
     expect(date()).toBe('2027-06-08')
   })
 
+  it('open the day that is lit, not always Day 1', async () => {
+    train()
+    expect(await screen.findByRole('button', { name: /^Load Day 2/ }, { timeout: 5000 })).toBeTruthy()
+    expect(lit()).toEqual(['Day 2'])
+  })
+
+  it('open what is already logged on the date', async () => {
+    const logged = await db.workoutDaySessions.get(monday)
+    await db.workoutDaySessions.add({ ...logged!, id: undefined, date: '2027-06-09', dayLabel: 'Day 3' })
+    train()
+    expect(await screen.findByText(/^Deadlift/, {}, { timeout: 5000 })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Load Day/ })).toBeNull()
+    expect(lit()).toEqual(['Day 2'])
+  })
+
   it('light up one tab at a time', async () => {
     train()
     await tab(/^Day 1, trained/) // the week has loaded
