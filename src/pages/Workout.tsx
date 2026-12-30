@@ -17,6 +17,7 @@ import type { DaySlot } from '@/lib/trainingWeek'
 import { soreAreas, soreFor } from '@/lib/coach'
 import { useIntakeStore } from '@/store/useIntakeStore'
 import { useBlockStore } from '@/store/useBlockStore'
+import { prescriptionOn } from '@/lib/block'
 import { exerciseNameFor, LIBRARY_BY_ID } from '@/data/obzen-program'
 import { useProfileSettingsStore } from '@/store/useProfileSettingsStore'
 import type { DayLabel } from '@/db/dexie'
@@ -130,19 +131,28 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
 
   // Add-load suggestions come from this profile's own logged history, and are
   // held back on anything that loads a sore area.
-  const allSessions = useLiveQuery(() => db.workoutDaySessions.toArray(), []) ?? []
+  const allSessions = useLiveQuery(() => db.workoutDaySessions.toArray(), [])
+  // Null until the log is read, rather than briefly the wrong week.
+  const plan = useMemo(
+    () => block && allSessions
+      ? prescriptionOn(block, sessionDate, allSessions.filter(s => belongsToProfile(s, activeId)))
+      : null,
+    [block, allSessions, activeId, sessionDate]
+  )
   const progressions = useMemo(() => {
-    const mine = allSessions.filter(s => belongsToProfile(s, activeId) && s.date < sessionDate)
+    const mine = (allSessions ?? []).filter(s => belongsToProfile(s, activeId) && s.date < sessionDate)
+    const planned = plan?.status === 'ready' ? plan.lifts.map(l => l.exerciseId) : []
     const out: Record<string, ProgressionSuggestion> = {}
     const sore = soreAreas(answers)
     for (const ex of session?.exercises ?? []) {
-      if (soreFor(ex.exerciseId, sore).length > 0) continue
+      // The plan sets its own lifts' weights, so a second opinion would only argue.
+      if (planned.includes(ex.exerciseId) || soreFor(ex.exerciseId, sore).length > 0) continue
       const prog = programMap[ex.exerciseId]
       const s = suggestProgression(mine, ex.exerciseId, prog?.reps, prog?.muscle)
       if (s) out[ex.exerciseId] = s
     }
     return out
-  }, [allSessions, activeId, sessionDate, session, programMap, answers])
+  }, [allSessions, activeId, sessionDate, session, programMap, answers, plan])
 
   // Derive ordered exercises
   const orderedExercises = useMemo(() => {
@@ -214,6 +224,7 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
           progressions={progressions}
           bbb={bbb}
           startWith={startWith}
+          plan={plan}
         />
       )}
 

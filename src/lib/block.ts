@@ -204,6 +204,21 @@ export function weekPrescription(
 }
 
 /**
+ * What the plan asked for going into a date: that day's own sets, and any
+ * training max set after them, are left out. Otherwise finishing the top set
+ * would swap the day's numbers for next week's while it is still being logged.
+ */
+export function prescriptionOn(
+  block: ActiveBlock, date: string, sessions: WorkoutDaySession[]
+): WeekPrescription | null {
+  return weekPrescription(
+    { ...block, tmEdits: block.tmEdits?.filter(e => (e.after ?? '') < date) },
+    date,
+    sessions.filter(s => s.date < date)
+  )
+}
+
+/**
  * How much of the cycle is done, in top sets made across the lifts.
  *
  * Counted from the lifts' own positions, so it cannot disagree with them. A

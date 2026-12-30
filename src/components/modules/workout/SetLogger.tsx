@@ -6,7 +6,11 @@ import { setUnitsFor } from '@/lib/setUnits'
 import { barWeightLbFor } from '@/lib/barWeight'
 import { roundLabels } from '@/lib/circuits'
 import { BBB_REPS, BBB_SETS } from '@/lib/bbb'
-import type { BbbDay } from '@/lib/bbb'
+import type { BbbDay, BbbWork } from '@/lib/bbb'
+import type { LiftPrescription } from '@/lib/block'
+import { isRealSet, loadedWeightLb } from '@/lib/progress'
+import { warmupSets } from '@/lib/strengthTools'
+import { SetTable } from './progress/LiftSets'
 import type { SetUnits } from '@/lib/setUnits'
 
 const MAX_SETS = 10
@@ -22,6 +26,8 @@ interface SetRowProps {
   saved: boolean
   /** The set to do now. */
   isNext?: boolean
+  /** Reps asked for, where the count itself is the lifter's to fill in: "3+". */
+  repsHint?: string
 }
 
 /** The optional markers a set can carry. */
@@ -39,7 +45,7 @@ function withFlag(base: LoggedSet, flag: SetFlag, on: boolean): LoggedSet {
   return next
 }
 
-function SetRow({ set, label, units, onSave, onDelete, saved, isNext }: SetRowProps) {
+function SetRow({ set, label, units, onSave, onDelete, saved, isNext, repsHint }: SetRowProps) {
   const [weight, setWeight] = useState(set.weight > 0 || set.isSupplemental ? String(set.weight) : '')
   const [reps, setReps] = useState(set.reps > 0 ? String(set.reps) : '')
   const [unit, setUnit] = useState<'lbs' | 'kg'>(set.unit)
@@ -116,7 +122,7 @@ function SetRow({ set, label, units, onSave, onDelete, saved, isNext }: SetRowPr
         value={reps}
         onChange={e => setReps(e.target.value)}
         aria-label={`${units.countAria}, ${label.toLowerCase()}`}
-        placeholder="—"
+        placeholder={repsHint ?? '—'}
         className="w-12 min-w-0 text-center rounded-[var(--r-control)] border text-[length:var(--text-base)] bg-transparent focus:outline-none transition-colors"
         style={{
           color: 'var(--ink)',
@@ -192,6 +198,18 @@ function SetRow({ set, label, units, onSave, onDelete, saved, isNext }: SetRowPr
 
 // ---------------------------------------------------------------------------
 
+/** Boring But Big's sets, added by hand or part of the programme. */
+export type BbbSets = BbbDay | BbbWork
+
+/** How many of the logged sets were the plan's work sets, rather than its warm-up. */
+function workSetsDone(plan: LiftPrescription, sets: LoggedSet[], warmupTopLb: number): number {
+  return sets.filter(s => {
+    if (!isRealSet(s) || s.isSupplemental) return false
+    const lb = loadedWeightLb(plan.exerciseId, s)
+    return lb > warmupTopLb || lb >= plan.sets[0].weight
+  }).length
+}
+
 interface Props {
   exerciseId: string
   sets: LoggedSet[]
@@ -204,13 +222,15 @@ interface Props {
    */
   circuit?: Circuit | null
   /** Boring But Big added to this day: its unlogged sets are offered filled in. */
-  bbb?: BbbDay
+  bbb?: BbbSets | null
+  /** What the running plan asks of this lift today: its unlogged sets are offered filled in. */
+  plan?: LiftPrescription
   onAddSet: (set: LoggedSet) => void
   onUpdateSet: (index: number, set: LoggedSet) => void
   onRemoveSet: (index: number) => void
 }
 
-export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSet, onRemoveSet }: Props) {
+export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUpdateSet, onRemoveSet }: Props) {
   // A plank logs seconds and an assisted pull-up logs assistance; the inputs
   // say so, because `lib/progress.ts` reads them that way.
   const units = setUnitsFor(exerciseId)
@@ -250,9 +270,24 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
   // the start — otherwise every round after the first is a tap on "add set"
   // for something the circuit already declared. An ordinary exercise still
   // opens on one row, because nothing has said how many it wants.
-  const rows = sets.length > 0
+  // The plan does say, so its own sets take the blank row's place below.
+  const wave = circuit ? undefined : plan
+  const rows = sets.length > 0 || wave
     ? sets
     : Array.from({ length: circuit ? circuit.rounds : 1 }, (_, i) => blank(i + 1))
+
+  // A deload is already as light as its warm-up.
+  const warmup = wave && !wave.isDeload ? warmupSets(wave.trainingMaxLb, barLb) : []
+  const workDone = wave ? workSetsDone(wave, sets, warmup[warmup.length - 1]?.weight ?? 0) : 0
+  const work = (wave?.sets ?? []).slice(workDone).map((w, i) => ({
+    ask: w,
+    set: {
+      ...blank(sets.length + i + 1),
+      weight: Math.max(0, w.weight - barLb),
+      // The last set's count is the one the plan reads, so it is never guessed.
+      ...(w.isAmrap ? { isAmrap: true } : { reps: parseInt(w.reps, 10) }),
+    } as LoggedSet,
+  }))
 
   const planned: LoggedSet[] = bbb
     ? Array.from({ length: Math.max(0, (bbb.sets ?? BBB_SETS) - supplementalDone) }, (_, i) => ({
@@ -308,6 +343,12 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
         )}
       </div>
 
+      {warmup.length > 0 && workDone === 0 && (
+        <div style={{ marginBottom: 10 }}>
+          <SetTable label="Warm-up" exerciseId={exerciseId} rows={warmup} />
+        </div>
+      )}
+
       <div className="space-y-1">
         {rows.map((s, i) => (
           <SetRow
@@ -325,11 +366,35 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
         ))}
       </div>
 
+      {wave && work.length > 0 && (
+        <div role="group" aria-label="Work sets" style={{ marginTop: rows.length > 0 ? 10 : 0 }}>
+          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginBottom: 4 }}>
+            {wave.isDeload ? 'Deload' : `Week ${wave.week}`} work sets · {work.map(w => w.ask.weight).join(', ')} lb
+            {barLb > 0 && ' with the bar'}
+          </div>
+          <div className="space-y-1">
+            {work.map((w, i) => (
+              <SetRow
+                key={`${workDone + i}-${w.ask.weight}`}
+                set={w.set}
+                label={`Set ${w.set.setNumber}`}
+                units={units}
+                saved={false}
+                isNext={nextRow === -1 && i === 0}
+                repsHint={w.ask.isAmrap ? w.ask.reps : undefined}
+                onSave={onAddSet}
+                onDelete={() => {}}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {canAddRow && (
         <button
           onClick={handleAddRow}
           className="mt-2 flex items-center gap-1.5 text-[length:var(--text-sm)] uppercase tracking-widest transition-opacity hover:opacity-70"
-          style={{ color: nextRow === -1 && planned.length === 0 ? 'var(--violet-100)' : 'var(--ink-faint)' }}
+          style={{ color: nextRow === -1 && planned.length === 0 && work.length === 0 ? 'var(--violet-100)' : 'var(--ink-faint)' }}
         >
           <Plus size={12} />
           Add Set
@@ -352,7 +417,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, onAddSet, onUpdateSe
                 label={`BBB ${supplementalDone + i + 1}`}
                 units={units}
                 saved={false}
-                isNext={nextRow === -1 && i === 0}
+                isNext={nextRow === -1 && work.length === 0 && i === 0}
                 onSave={onAddSet}
                 onDelete={() => {}}
               />

@@ -6,7 +6,7 @@ import { warmupSets } from '@/lib/strengthTools'
 interface Row { pct: number; reps: number | string; weight: number; isAmrap?: boolean }
 
 /** One set to a line: percent, reps, weight, with the plates to load beside it. */
-function SetTable({ label, exerciseId, rows }: { label: string; exerciseId: string; rows: Row[] }) {
+export function SetTable({ label, exerciseId, rows }: { label: string; exerciseId: string; rows: Row[] }) {
   return (
     <div role="group" aria-label={label}>
       <div style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginBottom: 2 }}>{label}</div>

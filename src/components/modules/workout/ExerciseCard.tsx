@@ -10,7 +10,8 @@ import { PULL_HEAVY_EXERCISES, FOREARM_LOAD_EXERCISES } from '@/data/obzen-progr
 import { ExerciseHistory } from './ExerciseHistory'
 import { SetLogger } from './SetLogger'
 import { ExerciseDetailSheet } from './ExerciseDetailSheet'
-import type { BbbDay } from '@/lib/bbb'
+import type { BbbSets } from './SetLogger'
+import type { LiftPrescription } from '@/lib/block'
 import { displayLb, realSets } from '@/lib/progress'
 import type { ProgressionSuggestion } from '@/lib/progress'
 
@@ -48,7 +49,9 @@ interface Props {
   /** The circuit this exercise sits in, when it sits in one. */
   circuit?: Circuit | null
   /** Boring But Big on this lift, when it was added to the day. */
-  bbb?: BbbDay
+  bbb?: BbbSets | null
+  /** What the running plan asks of this lift today. */
+  plan?: LiftPrescription
 }
 
 export function ExerciseCard({
@@ -67,6 +70,7 @@ export function ExerciseCard({
   presentExerciseIds,
   progression,
   bbb,
+  plan,
 }: Props) {
   const [showHistory, setShowHistory] = useState(false)
   const [showDetail, setShowDetail] = useState(false)
@@ -80,7 +84,8 @@ export function ExerciseCard({
     ?? programExercise?.name
     ?? exerciseState.exerciseId.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
   const muscle = exerciseState.muscle ?? programExercise?.muscle ?? ''
-  const target = exerciseState.target ?? ''
+  // The plan's own sets replace the template's older target.
+  const target = plan ? '' : exerciseState.target ?? ''
   const cue = exerciseState.cue ?? programExercise?.cue
   const coached = exerciseState.coached ?? programExercise?.coached
 
@@ -214,6 +219,7 @@ export function ExerciseCard({
                 <SetLogger
                   circuit={circuit}
                   bbb={bbb}
+                  plan={plan}
                   exerciseId={exerciseState.exerciseId}
                   sets={exerciseState.sets}
                   onAddSet={onAddSet}

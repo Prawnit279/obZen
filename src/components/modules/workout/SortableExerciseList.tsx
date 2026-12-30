@@ -15,7 +15,9 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import type { ExerciseSessionState, LoggedSet, WorkoutDaySession } from '@/db/dexie'
+import { bbbWork } from '@/lib/bbb'
 import type { BbbDay } from '@/lib/bbb'
+import type { WeekPrescription } from '@/lib/block'
 import { circuitFor } from '@/lib/circuits'
 import type { ProgressionSuggestion } from '@/lib/progress'
 import type { ProgramExercise } from '@/data/obzen-program'
@@ -45,6 +47,8 @@ interface Props {
   session?: WorkoutDaySession
   /** The lift Start session was tapped for: open, and in view, until it is done. */
   startWith?: string | null
+  /** What the running block asks for on this date. */
+  plan?: WeekPrescription | null
 }
 
 export function SortableExerciseList({
@@ -62,7 +66,9 @@ export function SortableExerciseList({
   progressions,
   bbb,
   startWith,
+  plan,
 }: Props) {
+  const week = plan?.status === 'ready' ? plan : null
   // The first unfinished exercise is open until another is tapped. Finishing one
   // hands the turn back, so the next opens by itself.
   const pending = exercises.filter(e => e.status === 'pending')
@@ -140,7 +146,8 @@ export function SortableExerciseList({
               onSwapExercise={onSwapExercise && (toName => onSwapExercise(ex.exerciseId, toName))}
               presentExerciseIds={ids}
               progression={progressions?.[ex.exerciseId]}
-              bbb={bbb?.find(d => d.exerciseId === ex.exerciseId)}
+              bbb={session && bbbWork(ex.exerciseId, session.date, bbb ?? [], week?.supplemental ?? null)}
+              plan={week?.lifts.find(l => l.exerciseId === ex.exerciseId)}
             />
           ))}
         </div>
