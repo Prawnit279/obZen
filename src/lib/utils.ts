@@ -59,50 +59,12 @@ export function isPittaSeasonPeak(): boolean {
   return month >= 6 && month <= 10
 }
 
-export function isSaturday(): boolean {
-  return new Date().getDay() === 6
-}
-
 export function isSunday(): boolean {
   return new Date().getDay() === 0
 }
 
 export function isMonday(): boolean {
   return new Date().getDay() === 1
-}
-
-export function getMoonPhaseEmoji(): string {
-  const synodicMonth = 29.53058867
-  const known = new Date('2000-01-06T18:14:00Z')
-  const now = new Date()
-  const diff = (now.getTime() - known.getTime()) / 1000 / 60 / 60 / 24
-  const phase = ((diff % synodicMonth) + synodicMonth) % synodicMonth
-  if (phase < 1.85) return '🌑'
-  if (phase < 5.54) return '🌒'
-  if (phase < 9.22) return '🌓'
-  if (phase < 12.91) return '🌔'
-  if (phase < 16.61) return '🌕'
-  if (phase < 20.30) return '🌖'
-  if (phase < 23.99) return '🌗'
-  if (phase < 27.68) return '🌘'
-  return '🌑'
-}
-
-export function getMoonPhaseName(): string {
-  const synodicMonth = 29.53058867
-  const known = new Date('2000-01-06T18:14:00Z')
-  const now = new Date()
-  const diff = (now.getTime() - known.getTime()) / 1000 / 60 / 60 / 24
-  const phase = ((diff % synodicMonth) + synodicMonth) % synodicMonth
-  if (phase < 1.85) return 'New Moon'
-  if (phase < 5.54) return 'Waxing Crescent'
-  if (phase < 9.22) return 'First Quarter'
-  if (phase < 12.91) return 'Waxing Gibbous'
-  if (phase < 16.61) return 'Full Moon'
-  if (phase < 20.30) return 'Waning Gibbous'
-  if (phase < 23.99) return 'Last Quarter'
-  if (phase < 27.68) return 'Waning Crescent'
-  return 'New Moon'
 }
 
 export function clamp(val: number, min: number, max: number): number {
@@ -127,17 +89,4 @@ export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return m === 0 ? `${h}h` : `${h}h ${m}m`
-}
-
-export function getPlanetaryDay(): { planet: string; day: string } {
-  const days = [
-    { planet: 'Sun', day: 'Sunday' },
-    { planet: 'Moon', day: 'Monday' },
-    { planet: 'Mars', day: 'Tuesday' },
-    { planet: 'Mercury', day: 'Wednesday' },
-    { planet: 'Jupiter', day: 'Thursday' },
-    { planet: 'Venus', day: 'Friday' },
-    { planet: 'Saturn', day: 'Saturday' },
-  ]
-  return days[new Date().getDay()]
 }

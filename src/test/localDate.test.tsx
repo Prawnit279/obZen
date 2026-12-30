@@ -1,15 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { db } from '@/db/dexie'
-import type { DrumSession } from '@/db/dexie'
 import { todayISO } from '@/lib/utils'
 import { calcWorkoutStreak } from '@/lib/checkin'
-import { calcDrumStreak } from '@/lib/drum'
 import { useAppStore } from '@/store/useAppStore'
-import { MacroComplianceChart } from '@/components/modules/nutrition/MacroComplianceChart'
 import Workout from '@/pages/Workout'
-import { PITTA_NUTRITION } from '@/data/ayurveda'
 
 /**
  * "Today" is the date on the lifter's own clock.
@@ -52,14 +47,8 @@ describe('today, in the evening', () => {
     expect(calcWorkoutStreak([done('2026-12-27'), done('2026-12-26')])).toBe(2)
   })
 
-  it('keeps a drum streak that ends tonight', () => {
-    const done = (date: string) =>
-      ({ date, focusArea: 'Rudiments', duration: 60, completedAt: `${date}T12:00:00` }) as DrumSession
-    expect(calcDrumStreak([done('2026-12-27'), done('2026-12-26')])).toBe(2)
-  })
-
   it('does not call yesterday’s check-in a missed day', () => {
-    const streaks = { workout: 4, drum: 0, nutrition: 0, ayurveda: 0 }
+    const streaks = { workout: 4, ayurveda: 0 }
     useAppStore.setState({ streaks, lastCheckInDate: '2026-12-26' })
     useAppStore.getState().resetStreakIfMissed()
     expect(useAppStore.getState().streaks.workout).toBe(4)
@@ -67,23 +56,6 @@ describe('today, in the evening', () => {
     useAppStore.setState({ lastCheckInDate: '2026-12-25' })
     useAppStore.getState().resetStreakIfMissed()
     expect(useAppStore.getState().streaks.workout).toBe(0)
-  })
-
-  it('ends the seven-day charts on tonight, not tomorrow', async () => {
-    // Six days back is the window's first day, and off its end if tomorrow is
-    // taken for today.
-    await db.nutritionLogs.clear()
-    await db.nutritionLogs.add({
-      date: '2026-12-21', isTrainingDay: true, meals: [],
-      totalProtein: 140, totalCarbs: 200, totalFat: 55, totalCalories: 1855,
-    })
-    const { findByText } = render(
-      <MacroComplianceChart
-        trainingTargets={PITTA_NUTRITION.trainingDay}
-        restTargets={PITTA_NUTRITION.restDay}
-        colors={{ protein: '#000', carbs: '#000', fat: '#000' }}
-      />)
-    expect(await findByText(/macro compliance/i)).toBeInTheDocument()
   })
 })
 

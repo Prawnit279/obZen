@@ -166,7 +166,7 @@ export const PITTA_REMEDIES: PittaRemedy[] = [
     lifestyle: 'Wear light cotton. Avoid midday heat. Sun gaze only at dawn and dusk.',
   },
   {
-    condition: 'Stress / Burnout (INTJ overwork pattern)',
+    condition: 'Stress / Burnout (overwork)',
     remedies: [
       'Meditation daily — minimum 20 minutes',
       'Alternate Nostril Breathing at stress onset',
@@ -178,34 +178,6 @@ export const PITTA_REMEDIES: PittaRemedy[] = [
     lifestyle: 'Honor rest as productive. Schedule downtime with the same discipline as work.',
   },
 ]
-
-export const PITTA_NUTRITION = {
-  trainingDay: {
-    protein: { min: 135, max: 165, unit: 'g' },
-    carbs: { min: 220, max: 320, unit: 'g' },
-    fat: { min: 50, max: 68, unit: 'g' },
-    calories: { min: 2400, max: 2700, unit: 'kcal' },
-    ayurvedicNote: 'Favor cooling proteins: fish, tofu, eggs. Rice over spicy foods. Coconut water for hydration. Ghee in cooking.',
-  },
-  restDay: {
-    protein: { min: 135, max: 155, unit: 'g' },
-    carbs: { min: 180, max: 240, unit: 'g' },
-    fat: { min: 45, max: 60, unit: 'g' },
-    calories: { min: 2100, max: 2400, unit: 'kcal' },
-    ayurvedicNote: 'Kitchari (Pitta version) ideal on rest days. Light dinner. No heavy proteins at night.',
-  },
-  favorFoods: [
-    'rice', 'oats', 'sweet potatoes', 'zucchini', 'asparagus', 'coconut',
-    'ghee', 'fennel', 'coriander', 'mint', 'pomegranate', 'sweet fruits',
-    'tofu', 'eggs', 'fish', 'mung beans', 'cucumber', 'leafy greens',
-  ],
-  avoidFoods: [
-    'chili', 'excess garlic', 'raw onion', 'tomatoes', 'excess citrus',
-    'vinegar', 'alcohol', 'fried foods', 'processed foods', 'caffeine excess',
-  ],
-  herbs: ['turmeric', 'fennel', 'coriander', 'cardamom', 'mint', 'shatavari', 'brahmi', 'neem', 'amalaki'],
-  recipes: ['Pitta Kitchari', 'CCF Tea', 'Golden Milk', 'Daikon Tofu Summer Detox Soup', 'Easy Breakfast Bowl (quinoa version)'],
-}
 
 export const DAILY_AYURVEDA_TIPS: string[] = [
   'Tongue scraping removes Ama (toxins) accumulated overnight — look for yellow coating as Pitta indicator',
@@ -227,11 +199,6 @@ export const DAILY_AYURVEDA_TIPS: string[] = [
   'Pomegranate juice is one of the best Pitta-pacifying fruits — deeply cooling',
   'Raw onion and garlic are Pitta-aggravating — cook them or avoid when imbalanced',
   'Earthing (barefoot on grass/soil) is cooling and grounding for Pitta fire',
-  'Saturn Atmakaraka: your soul purpose is through discipline and patient service',
-  'Rahu Mahadasha brings ambition — channel it into dharmic work, not ego drives',
-  'Ketu on lagna: detachment is a gift, not isolation — engage fully, release outcomes',
-  'Moon Darakaraka (Bharani): your soulmate mirrors emotional depth — develop yours',
-  'Jupiter in Anuradha (7th): deep loyal partnerships are destined — trust the timing',
   'Cooling yoga after intense workouts: Child\'s Pose, Legs Up the Wall, Supine Twist',
   'Bitter tastes (leafy greens, turmeric, neem) are the most underused Pitta pacifiers',
   'Never eat while stressed — cortisol and Pitta fire together damage digestion',

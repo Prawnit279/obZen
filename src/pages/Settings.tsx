@@ -13,7 +13,6 @@ import { WEEK_COMPLETE_DAYS } from '@/lib/progressTrends'
 import { importWorkoutData } from '@/utils/importWorkoutData'
 import { previewStranded, adoptStrandedSessions } from '@/utils/adoptSessions'
 import type { AdoptPreview } from '@/utils/adoptSessions'
-import { SHOW_VEDIC } from '@/config/features'
 import { PROFILES } from '@/config/profiles'
 import { SegmentedPill } from '@/components/ui/SegmentedPill'
 import { useProfileStore } from '@/store/useProfileStore'
@@ -288,8 +287,6 @@ export default function Settings() {
             {profile.body.leanMass && <ProfileRow label="Lean Mass" value={profile.body.leanMass} />}
             <ProfileRow label="Protein" value={`${profile.targets.proteinG} g/day`} />
             {profile.targets.steps && <ProfileRow label="Steps" value={profile.targets.steps} />}
-            {SHOW_VEDIC && profile.mahadasha && <ProfileRow label="Mahadasha" value={profile.mahadasha} />}
-            {SHOW_VEDIC && profile.atmakaraka && <ProfileRow label="Atmakaraka" value={profile.atmakaraka} />}
             {profile.body.goal && (
               <p className="text-[length:var(--text-md)] leading-relaxed pt-1" style={{ color: 'var(--ink-dim)' }}>
                 {profile.body.goal}

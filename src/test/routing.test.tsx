@@ -20,13 +20,13 @@ function at(path: string) {
 const onHome = () => screen.findByText(/log today's check-in/i)
 
 describe('unmatched routes', () => {
-  it('sends a hidden module’s route Home rather than rendering nothing', async () => {
+  it('sends a removed module’s route Home rather than rendering nothing', async () => {
     at('/drum')
     expect(await onHome()).toBeInTheDocument()
   })
 
-  it('does the same for every other hidden module', async () => {
-    for (const path of ['/yoga', '/nutrition', '/vedic']) {
+  it('does the same for the other removed and hidden ones', async () => {
+    for (const path of ['/yoga', '/ayurveda', '/nutrition', '/vedic', '/calendar', '/projects', '/meetings']) {
       at(path)
       expect(await onHome()).toBeInTheDocument()
       cleanup()

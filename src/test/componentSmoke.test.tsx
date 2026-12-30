@@ -1,5 +1,5 @@
 /**
- * Render smoke tests for the leaf components the Train, Progress and Drum
+ * Render smoke tests for the leaf components the Train and Progress
  * views compose.
  *
  * Same rationale as renderSmoke.test.tsx, which covers the views themselves: a
@@ -22,14 +22,12 @@ import { MuscleFigure } from '@/components/modules/workout/MuscleFigure'
 import { ExerciseDetailSheet } from '@/components/modules/workout/ExerciseDetailSheet'
 import { ProgressOverloadChart } from '@/components/modules/workout/progress/ProgressOverloadChart'
 import { DailyMuscleLoadChart } from '@/components/modules/workout/progress/DailyMuscleLoadChart'
-import { NotationViewer } from '@/components/modules/drum/NotationViewer'
 import { FiveThreeOneCard } from '@/components/modules/workout/tools/FiveThreeOneCard'
 import { OneRmCard } from '@/components/modules/workout/tools/OneRmCard'
 import { WilksDotsCard } from '@/components/modules/workout/tools/WilksDotsCard'
 import { EXERCISE_MOTIONS } from '@/data/exercise-motions'
 import { MUSCLE_LABEL } from '@/data/exercise-guides'
 import type { MuscleId } from '@/data/exercise-guides'
-import { RUDIMENT_NOTATION } from '@/data/rudiment-notation'
 import { PROFILES } from '@/config/profiles'
 import { AmrapCard } from '@/components/modules/workout/progress/AmrapCard'
 import { MuscleSets } from '@/components/modules/workout/progress/MuscleVolumeCard'
@@ -654,76 +652,6 @@ describe('Tools fields — every control names itself', () => {
     await userEvent.click(screen.getByRole('button', { name: /^female coefficients$/i }))
     expect(screen.getByRole('button', { name: /^female coefficients$/i })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: /^male coefficients$/i })).toHaveAttribute('aria-pressed', 'false')
-  })
-})
-
-// ── NotationViewer ───────────────────────────────────────────────────────────
-
-describe('NotationViewer — renders without crashing', () => {
-  beforeEach(() => {
-    // VexFlow measures text through a canvas; jsdom has none. It already
-    // handles a null context, so stubbing it keeps the not-implemented noise
-    // out of the run without changing what gets drawn.
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-  })
-
-  afterEach(() => {
-    document.documentElement.removeAttribute('style')
-  })
-
-  it('draws the staves for a rudiment', async () => {
-    const data = RUDIMENT_NOTATION[0]
-    const { container } = render(<NotationViewer data={data} />)
-
-    // VexFlow is imported dynamically, so the SVG lands a tick after mount.
-    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull(), { timeout: 4000 })
-    expect(container.querySelectorAll('svg path').length).toBeGreaterThan(0)
-  })
-
-  it('shows the title, tempo and time signature', () => {
-    const data = RUDIMENT_NOTATION[0]
-    render(<NotationViewer data={data} />)
-    expect(screen.getByText(data.title)).toBeInTheDocument()
-    expect(
-      screen.getByText(`${data.tempo} BPM · ${data.timeSignature.beats}/${data.timeSignature.value}`)
-    ).toBeInTheDocument()
-  })
-
-  it('leaves its own ground transparent so the card behind shows through', async () => {
-    // The score used to paint itself with the page ground, which drew a flat
-    // panel inside a gradient card once the surfaces stopped being flat.
-    const { container } = render(<NotationViewer data={RUDIMENT_NOTATION[0]} />)
-    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull(), { timeout: 4000 })
-
-    const svg = container.querySelector('svg') as SVGElement
-    expect(svg.style.background).toBe('transparent')
-  })
-
-  it('paints the score in the theme foreground, not a fixed white', async () => {
-    // The restyle sweep runs after VexFlow draws, so it is the last word on
-    // colour: if it hardcodes a light hex, a light theme renders the score
-    // near-invisible whatever the stave styles said.
-    document.documentElement.style.setProperty('--ink', 'rgb(28, 28, 33)')
-    document.documentElement.style.setProperty('--ink-faint', 'rgb(90, 90, 100)')
-
-    const { container } = render(<NotationViewer data={RUDIMENT_NOTATION[0]} />)
-    await waitFor(() => expect(container.querySelector('svg path')).not.toBeNull(), { timeout: 4000 })
-
-    const painted = Array.from(container.querySelectorAll('svg path, svg rect, svg polygon, svg text'))
-      .flatMap(el => [el.getAttribute('fill'), el.getAttribute('stroke')])
-      .filter((v): v is string => !!v && v !== 'none')
-
-    expect(painted.length).toBeGreaterThan(0)
-    const offTheme = painted.filter(c => c !== 'rgb(28, 28, 33)' && c !== 'rgb(90, 90, 100)')
-    expect(offTheme).toEqual([])
-  })
-
-  it('mounts every shipped rudiment', async () => {
-    for (const data of RUDIMENT_NOTATION) {
-      const { container, unmount } = render(<NotationViewer data={data} />)
-      await waitFor(() => expect(container.querySelector('svg')).not.toBeNull(), { timeout: 4000 })
-      unmount()
-    }
   })
 })
 

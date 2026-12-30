@@ -1,9 +1,7 @@
 import {
-  CalendarDays, ClipboardList, PersonStanding, Flame, Star, FolderKanban, Users, Settings,
+  ClipboardList, PersonStanding, Flame, Settings,
 } from 'lucide-react'
-import {
-  SHOW_VEDIC, SHOW_YOGA, SHOW_PROJECTS, SHOW_MEETINGS, SHOW_AYURVEDA_LOG, SHOW_CALENDAR,
-} from '@/config/features'
+import { SHOW_YOGA, SHOW_AYURVEDA_LOG } from '@/config/features'
 import { RowLink } from '@/components/ui/RowLink'
 import { useIntakeStore } from '@/store/useIntakeStore'
 import { answeredCount } from '@/lib/intake'
@@ -18,12 +16,6 @@ const GROUPS = [
   ] },
   { name: 'Wellness', items: [
     { path: '/ayurveda', label: 'Ayurveda', sub: 'Pitta routine, remedies', icon: Flame, show: SHOW_AYURVEDA_LOG },
-    { path: '/vedic', label: 'Vedic remedies', sub: 'Planetary practices', icon: Star, show: SHOW_VEDIC },
-  ] },
-  { name: 'Life', items: [
-    { path: '/calendar', label: 'Calendar', sub: 'Month view, events, sessions', icon: CalendarDays, show: SHOW_CALENDAR },
-    { path: '/projects', label: 'Projects', sub: 'Kanban boards', icon: FolderKanban, show: SHOW_PROJECTS },
-    { path: '/meetings', label: 'Meetings', sub: 'Notes and action items', icon: Users, show: SHOW_MEETINGS },
   ] },
   { name: 'App', items: [
     { path: '/settings', label: 'Settings', sub: 'Data, export, profile', icon: Settings, show: true },

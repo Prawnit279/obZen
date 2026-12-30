@@ -57,9 +57,6 @@ export interface Profile {
   /** Coefficient set for the DOTS/Wilks estimate. */
   sex?: 'male' | 'female'
   progress: ProgressConfig
-  /** Astrology fields — only surfaced when SHOW_VEDIC is enabled. */
-  mahadasha?: string
-  atmakaraka?: string
 }
 
 export const PROFILES: Record<ProfileId, Profile> = {
@@ -74,8 +71,6 @@ export const PROFILES: Record<ProfileId, Profile> = {
       keyLiftIds: ['barbell-squat', 'bench-press', 'deadlift'],
       showPowerlifting: true,
     },
-    mahadasha: 'Rahu (~2030)',
-    atmakaraka: 'Saturn',
   },
 }
 

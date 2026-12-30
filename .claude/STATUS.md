@@ -1,7 +1,7 @@
 # obZen — Build Status
 Last updated: 2026-12-30
 
-Local-first training and drum-practice PWA. One profile, one device, no
+Local-first training PWA. One profile, one device, no
 account, no server. Everything lives in IndexedDB and localStorage, and a JSON
 backup is the only way data leaves the phone.
 
@@ -9,9 +9,7 @@ backup is the only way data leaves the phone.
 
 ## Shape of the app
 
-**Navigation:** Home · Train · **Plan** · Progress · More. Plan took the slot
-Drums vacated. Drums is hidden behind `SHOW_DRUMS`, off — the section is
-intact in the tree, not deleted, so turning the flag back on restores it whole.
+**Navigation:** Home · Train · **Plan** · Progress · More.
 
 **One kit of parts** (`components/ui`): `RowLink` for a list of links, `Fold` and
 `CollapsibleCard` for anything that opens in place, `Card` for every card, and
@@ -39,11 +37,13 @@ log and ladder rungs are prefixed by it — but there is no way to change who yo
 are. Name, Ayurvedic type and training days are editable in Settings; key lifts
 and which Progress panels appear stay in `config/profiles.ts` as programme data.
 
-**Feature flags** (`config/features.ts`), all currently off: Nutrition, Yoga,
-Vedic, Astrology, Drums, Calendar, Projects, Meetings and the Ayurveda log. Yoga's screens and data are still in the tree — its
-programme is also the source of fifteen library exercises, so it cannot simply
-be deleted. Drums is the same shape and for the same reason: the flag gates the
-route, both nav surfaces and the dashboard chart, and nothing was removed.
+**Feature flags** (`config/features.ts`), both off: Yoga and the Ayurveda log. Their
+screens and data are still in the tree.
+
+**Removed 2026-12-30, at Pronit's request:** Drums, Nutrition, Calendar, Projects,
+Meetings, Vedic remedies and astrology. Their Dexie tables, and their part of the
+backup format, stay on purpose: dropping them would lose old rows and make old
+backups restore with holes. The code is in git before that date.
 
 ---
 
@@ -60,8 +60,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   logged on an evening before then can be dated a day late. `lib/lateDates.ts` moves
   the eight Pronit reviewed, at launch and when an old backup is restored; one never
   marked finished is judged by its first set. `localDate.test.tsx`
-  fails if the pattern comes back. Weeks run Monday to Sunday everywhere but the
-  Calendar page's grid.
+  fails if the pattern comes back. Weeks run Monday to Sunday everywhere.
 - **Empty days are gone.** Opening a day used to save its template. `lib/emptyDays.ts`
   removes the ones with nothing entered, up to the date Pronit reviewed, at launch and
   on restore, and keeps a copy in `meta` under `removed-empty-days`. A day with a
@@ -98,7 +97,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   bare hex — a chart fill survived the first pass that way.
 - PWA: service worker, manifest, offline-first
 - GitHub Pages deploy on every push to main, with the tests gating it
-- **1,350+ tests**, `src/lib` at 96% of statements
+- **1,280+ tests**, `src/lib` at 96% of statements
 - All type sizes come from `--text-*` tokens (globals.css) — no hardcoded
   `fontSize`/`text-[Npx]` anywhere, including SVG (which needs
   `style={{ fontSize: 'var(...)' }}`, not the `fontSize="N"` attribute — a
@@ -212,9 +211,6 @@ The stat row stays above the tabs. Then:
   block, or choosing a template and its lifts, goes through `StartBlockSheet`.
 
 ### Everything else
-In the tree but switched off: Drums (timer, 39 rudiments, songs, jams, book library, PDF viewer), Calendar,
-Meetings, Projects kanban.
-
 **Settings** is ordered by what you do with it: the two cards you edit
 (Profile, then Appearance) come first, then the one you act on (Data), then the
 ones you only read. Everything in that last group folds — Appearance, Storage,
@@ -255,32 +251,8 @@ A folded section that says nothing only costs a tap.
 ### Untested
 `src/pages` still sits at 0% — several findings from the last review land there.
 
-### Partially built
-| Area | What's missing |
-|---|---|
-| Nutrition | Meal logging UI is a stub; flag-hidden |
-| Meetings | Action items table exists in Dexie, not surfaced |
-| Calendar | Week / day tabs exist, only month renders |
-| Projects | Board cards show a task count of 0 |
-
 ### Waiting on numbers
 **Bigger Leaner Stronger** is untouched, per instruction.
-
-### Rehomed
-Two charts that lost their caller when Home's Weekly tab went have one:
-`MacroComplianceChart` to Nutrition and
-`DrumPieChart` to Drums, above the tabs, since it summarises all of them.
-
-Two needed correcting before they were honest in their new homes. The macro
-chart scored against hardcoded targets of its own (`{ protein: 150, carbs: 270,
-fat: 59 }`, roughly the midpoints of the training-day ranges) while the page
-above it used the real `PITTA_NUTRITION` ranges and swapped them on training
-days; it now takes both targets and colours from that page. The drum donut used
-four literal greys, identical in all ten themes, and now uses `--series-*`.
-
-One limitation stands: the macro chart applies today's targets across its whole
-seven-day window, because nothing records whether a past day was a training
-day — the flag is a single toggle for now, not history.
 
 ### Deferred
 Yoga pose animation rewrite, streaks, focus timer, weekly review, global search,
@@ -333,7 +305,3 @@ does not yet know about rounds.
   top of it; the rest cannot be fixed from here.
 - Tools has both a route and a Train tab, the same duplication the Progress tab
   had before it was removed.
-- **Four charts live under `components/modules/dashboard/` but three are no
-  longer dashboard components** — they moved to Progress, Nutrition and Drums
-  when Home's Weekly tab went. The directory name is now wrong for them; a
-  rename was left for a deliberate decision rather than taken in passing.

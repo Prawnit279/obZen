@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   cn, todayISO, currentSeason,
   clamp, pct, generateId,
-  pluralize, formatDuration, getPlanetaryDay, getMoonPhaseName,
+  pluralize, formatDuration,
 } from '@/lib/utils'
 
 describe('cn', () => {
@@ -50,32 +50,10 @@ describe('formatDuration', () => {
   it('formats hours and minutes', () => expect(formatDuration(90)).toBe('1h 30m'))
 })
 
-describe('getPlanetaryDay', () => {
-  it('returns planet and day', () => {
-    const result = getPlanetaryDay()
-    expect(result).toHaveProperty('planet')
-    expect(result).toHaveProperty('day')
-  })
-  it('returns valid values', () => {
-    const planets = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn']
-    expect(planets).toContain(getPlanetaryDay().planet)
-  })
-})
-
 describe('todayISO', () => {
   it('returns a valid ISO date string', () => {
     const result = todayISO()
     expect(result).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  })
-})
-
-describe('getMoonPhaseName', () => {
-  it('returns a valid moon phase', () => {
-    const phases = [
-      'New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
-      'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent',
-    ]
-    expect(phases).toContain(getMoonPhaseName())
   })
 })
 

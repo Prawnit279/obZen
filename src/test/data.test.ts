@@ -1,39 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { RUDIMENTS, getRudimentsByFamily, getRudimentsByDifficulty } from '@/data/rudiments'
 import { PRONIT_PROGRAM, AISHWARYA_PROGRAM, SWAP_OPTIONS, EXERCISE_LIBRARY, toExerciseId } from '@/data/obzen-program'
 import { RENAMED_EXERCISE_IDS } from '@/data/exercise-renames'
 import type { ProgramDay } from '@/data/obzen-program'
 import { YOGA_POSES, getPosesBySequence } from '@/data/yoga-poses'
 import { PITTA_REMEDIES, PITTA_DINACHARYA } from '@/data/ayurveda'
-import { VEDIC_REMEDIES } from '@/data/vedic-remedies'
-import { DRUM_BOOKS, ALL_LESSONS } from '@/data/drum-lessons'
-
-describe('Rudiments', () => {
-  it('has 39 rudiments', () => {
-    expect(RUDIMENTS.length).toBe(39)
-  })
-  it('all rudiments have required fields', () => {
-    for (const r of RUDIMENTS) {
-      expect(r.id).toBeTruthy()
-      expect(r.name).toBeTruthy()
-      expect(r.family).toBeTruthy()
-      expect(r.notation).toBeTruthy()
-      expect(r.bpmRange.min).toBeGreaterThan(0)
-      expect(r.bpmRange.max).toBeGreaterThan(r.bpmRange.min)
-      expect(r.tips).toHaveLength(4)
-    }
-  })
-  it('filters by family', () => {
-    const singles = getRudimentsByFamily('single-stroke')
-    expect(singles.length).toBeGreaterThan(0)
-    singles.forEach(r => expect(r.family).toBe('single-stroke'))
-  })
-  it('filters by difficulty', () => {
-    const beginners = getRudimentsByDifficulty('beginner')
-    expect(beginners.length).toBeGreaterThan(0)
-    beginners.forEach(r => expect(r.difficulty).toBe('beginner'))
-  })
-})
 
 describe('Obzen Program', () => {
   it('each profile has 3 training days', () => {
@@ -117,37 +87,6 @@ describe('Ayurveda Data', () => {
     for (const p of PITTA_DINACHARYA.morningPractices) {
       expect(p.id).toBeTruthy()
       expect(p.label).toBeTruthy()
-    }
-  })
-})
-
-describe('Vedic Remedies', () => {
-  it('has 7 planetary remedies', () => {
-    expect(VEDIC_REMEDIES).toHaveLength(7)
-  })
-  it('all remedies have affirmations', () => {
-    for (const r of VEDIC_REMEDIES) {
-      expect(r.affirmation).toBeTruthy()
-      expect(r.meditation).toBeTruthy()
-      expect(r.remedies.length).toBeGreaterThan(0)
-    }
-  })
-})
-
-describe('Drum Books', () => {
-  it('has 13 books', () => {
-    expect(DRUM_BOOKS).toHaveLength(13)
-  })
-  it('all books have lessons', () => {
-    for (const book of DRUM_BOOKS) {
-      expect(book.lessons.length).toBeGreaterThan(0)
-    }
-  })
-  it('all lessons have required fields', () => {
-    for (const lesson of ALL_LESSONS) {
-      expect(lesson.id).toBeTruthy()
-      expect(lesson.concept).toBeTruthy()
-      expect(lesson.practiceGoal).toBeTruthy()
     }
   })
 })

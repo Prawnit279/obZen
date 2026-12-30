@@ -4,8 +4,6 @@ import { localDateFromISO, todayISO } from '@/lib/utils'
 
 export type ActiveStreak = {
   workout: number
-  drum: number
-  nutrition: number
   ayurveda: number
 }
 
@@ -25,7 +23,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       todayCheckedIn: false,
       lastCheckInDate: null,
-      streaks: { workout: 0, drum: 0, nutrition: 0, ayurveda: 0 },
+      streaks: { workout: 0, ayurveda: 0 },
       activeNav: 'dashboard',
 
       setActiveNav: (nav) => set({ activeNav: nav }),
@@ -43,7 +41,7 @@ export const useAppStore = create<AppState>()(
         const today = new Date()
         const diff = Math.floor((today.getTime() - last.getTime()) / (1000 * 60 * 60 * 24))
         if (diff > 1) {
-          set({ streaks: { workout: 0, drum: 0, nutrition: 0, ayurveda: 0 } })
+          set({ streaks: { workout: 0, ayurveda: 0 } })
         }
       },
     }),

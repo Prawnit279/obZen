@@ -174,18 +174,12 @@ export function appUsage(sessions: WorkoutDaySession[]): UsageReading {
 export interface EmptyModule { label: string; rows: number }
 
 /**
- * Counted from the tables themselves rather than a list kept by hand, so a
- * module cannot quietly drop off this reading by being forgotten.
+ * The modules in the app and the tables each one writes to. Tables of removed
+ * modules stay in the database, for old backups, and are not listed.
  */
 export const MODULE_TABLES: { label: string; tables: string[] }[] = [
   { label: 'Training',  tables: ['workoutDaySessions'] },
-  { label: 'Drums',     tables: ['drumSessions', 'rudimentLogs', 'jamSessions'] },
-  { label: 'Calendar',  tables: ['calendarEvents'] },
-  { label: 'Nutrition', tables: ['nutritionLogs', 'savedMeals'] },
-  { label: 'Projects',  tables: ['boards', 'tasks'] },
-  { label: 'Meetings',  tables: ['meetings', 'actionItems'] },
   { label: 'Yoga',      tables: ['yogaSessions'] },
   { label: 'Check-ins', tables: ['checkIns', 'progressPhotos'] },
   { label: 'Ayurveda',  tables: ['ayurvedaLogs'] },
-  { label: 'Vedic',     tables: ['vedicLogs'] },
 ]

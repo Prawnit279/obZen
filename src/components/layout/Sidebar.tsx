@@ -3,23 +3,14 @@ import {
   LayoutDashboard,
   Dumbbell,
   TrendingUp,
-  Music2,
-  CalendarDays,
   ClipboardList,
   ListChecks,
-  UtensilsCrossed,
-  FolderKanban,
-  Users,
   Flame,
-  Star,
   PersonStanding,
   Settings,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import {
-  SHOW_NUTRITION, SHOW_VEDIC, SHOW_YOGA, SHOW_DRUMS,
-  SHOW_PROJECTS, SHOW_MEETINGS, SHOW_AYURVEDA_LOG, SHOW_CALENDAR,
-} from '@/config/features'
+import { SHOW_YOGA, SHOW_AYURVEDA_LOG } from '@/config/features'
 
 // `show` sits on the destination it governs. A filter listing every hidden
 // path separately grew a clause per module and had to be read against the
@@ -29,14 +20,8 @@ const NAV_ITEMS = [
   { path: '/workout', label: 'Train', icon: Dumbbell },
   { path: '/plan', label: 'Plan', icon: ClipboardList },
   { path: '/workout/progress', label: 'Progress', icon: TrendingUp },
-  { path: '/drum', label: 'Drums', icon: Music2, show: SHOW_DRUMS },
-  { path: '/calendar', label: 'Calendar', icon: CalendarDays, show: SHOW_CALENDAR },
-  { path: '/nutrition', label: 'Food', icon: UtensilsCrossed, show: SHOW_NUTRITION },
   { path: '/yoga', label: 'Yoga', icon: PersonStanding, show: SHOW_YOGA },
   { path: '/ayurveda', label: 'Ayurveda', icon: Flame, show: SHOW_AYURVEDA_LOG },
-  { path: '/projects', label: 'Projects', icon: FolderKanban, show: SHOW_PROJECTS },
-  { path: '/meetings', label: 'Meetings', icon: Users, show: SHOW_MEETINGS },
-  { path: '/vedic', label: 'Vedic', icon: Star, show: SHOW_VEDIC },
   { path: '/intake', label: 'Questionnaire', icon: ListChecks },
   { path: '/settings', label: 'Settings', icon: Settings },
 ].filter(item => item.show !== false)

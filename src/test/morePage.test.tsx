@@ -22,7 +22,7 @@ describe('More', () => {
   it('drops a group whose every module is switched off', () => {
     show()
     expect(Boolean(screen.queryByRole('region', { name: 'Wellness' })))
-      .toBe(features.SHOW_AYURVEDA_LOG || features.SHOW_VEDIC)
+      .toBe(features.SHOW_AYURVEDA_LOG)
   })
 
   it('says how far through the questionnaire you are', () => {
