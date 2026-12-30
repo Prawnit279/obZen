@@ -165,7 +165,7 @@ a barbell lift is Strength, and a movement where your own body is the load
 beside the weight that body is. Before that, Strength carried eleven cards and
 Body carried one.
 
-The stat row stays above the tabs. Then, at most three cards each:
+The stat row stays above the tabs. Then:
 
 - **Strength:** the lift trend (Est. 1RM or top set, lift and range in the title
   line), Records, and Strength standards folded with lift balance inside.
@@ -173,11 +173,10 @@ The stat row stays above the tabs. Then, at most three cards each:
   older one in the last 14 days; opening a row lists every record it set.
 - **Body:** weight check with each lift against bodyweight, then Calisthenics,
   folded: the ladders, and each bodyweight movement's chart.
-- **Workload:** one Volume card, by muscle or by week, then Attendance.
+- **Workload:** weekly volume, volume history, volume by muscle, then Attendance.
 - `LIFT_MEASURES` still holds ×BW and % change; the trend card offers only two.
 - **Kept but drawn nowhere, at Pronit's request:** `AmrapHistoryCard`, `AmrapCard`,
-  `ProgressOverloadChart`, `WeeklyVolumeCard` and the `VolumeHistoryCard` wrapper
-  (its `WeekRows` is used). Do not delete them as dead code.
+  `ProgressOverloadChart`. Do not delete them as dead code.
 - **Bar mode** — every total and trend can be read with the bar or as plates
   only. DOTS and the strength standards never follow it: they are calibrated
   against real load, so plates-only there would be a wrong score rather than
@@ -186,12 +185,16 @@ The stat row stays above the tabs. Then, at most three cards each:
   in ink on white from any theme)
 
 ### Programmes
-- `data/programs.ts` holds four: **5/3/1** and **Boring But Big** are
-  `available` and fully encoded; **Tactical Barbell** and **Bigger Leaner
-  Stronger** are `needs-source` and prescribe nothing. Tactical Barbell's four
-  templates — Operator, Fighter, Zulu, Gladiator — are declared with every
-  number `null`, and `isTemplateReady` reports all four as not yet followable.
-  A test pins that none holds a number nobody supplied.
+- `data/programs.ts` holds four: **5/3/1**, **Boring But Big** and **Tactical
+  Barbell** are `available`; **Bigger Leaner Stronger** is `needs-source` and
+  prescribes nothing.
+- **Tactical Barbell** has Operator, Fighter, Zulu (Standard) and Gladiator, six
+  weeks each, copied from the tables in the book and pinned by a test. Each lift
+  walks its own sessions in the log; a session counts once every set is made at
+  the asked weight. The max only moves when the lifter changes it. Operator and
+  Gladiator work off a training max, Fighter and Zulu off a one-rep max. Barbell
+  lifts only. Not included: Zulu I/A and Mass. The book's Zulu week 5 asks 85%
+  of one half and 80% of the other on the last session; the app uses 80%.
 - **A 20-question intake** (`data/intake-questions.ts`) across six sections,
   each question recording what it drives. A skipped question is absent, never
   defaulted.
@@ -200,8 +203,8 @@ The stat row stays above the tabs. Then, at most three cards each:
   shows the reasons for *and* against, and what the recommendation is based on.
 - **Starting a block** records programme, start date and the training maxes it
   began with, seeded from logged history via `bestCurrentE1RM`. A lift with
-  nothing logged gets no entry rather than a guessed one. `templateId` is
-  always null — a programme offering a choice says so instead of picking one.
+  nothing logged gets no entry rather than a guessed one. Replacing a running
+  block, or choosing a template and its lifts, goes through `StartBlockSheet`.
 
 ### Everything else
 Drums (timer, 39 rudiments, songs, jams, book library, PDF viewer), Calendar,
@@ -256,12 +259,7 @@ A folded section that says nothing only costs a tap.
 | Projects | Board cards show a task count of 0 |
 
 ### Waiting on numbers
-**Tactical Barbell** cannot prescribe until three things are supplied: the set
-counts and reps per template, the percentages and what they are of (a training
-max and a true max give different weights off the same percentage), and how
-weight moves between blocks. Which templates to offer is settled — all four.
-Nothing here will be guessed; the container holds `null` until the numbers
-arrive. **Bigger Leaner Stronger** is untouched, per instruction.
+**Bigger Leaner Stronger** is untouched, per instruction.
 
 ### Rehomed
 Two charts that lost their caller when Home's Weekly tab went have one:
