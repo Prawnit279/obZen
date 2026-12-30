@@ -12,8 +12,8 @@ import { programById, isTemplateReady } from '@/data/programs'
 import type { Program, ProgramTemplate } from '@/data/programs'
 import { cyclePosition } from '@/lib/programs'
 import { fiveThreeOneWave, bbbSet } from '@/lib/strengthTools'
-import { walkLift, workingWeeksIn } from '@/lib/liftWave'
-import type { LiftStep } from '@/lib/liftWave'
+import { sessionsPerCycle, templateWeight, walkLift } from '@/lib/liftWave'
+import type { LiftStep, PlannedSession } from '@/lib/liftWave'
 import type { WaveSet, WaveWeek, BBBPercent } from '@/lib/strengthTools'
 import { exerciseNameFor } from '@/data/obzen-program'
 import { loadedWeightKg, kgToLb } from '@/lib/progress'
@@ -25,8 +25,9 @@ import type { ActiveBlock } from '@/store/useBlockStore'
 export interface LiftPrescription {
   exerciseId: string
   name: string
-  /** The training max this lift is working from now — see `currentTrainingMax`. */
+  /** The max this lift is working from now, and what kind it is. */
   trainingMaxLb: number
+  maxLabel: 'Training max' | 'One-rep max'
   /** Why it is that number: what the last completed cycle's top set said. */
   tmVerdict: TmVerdict | null
   tmReason: string | null
@@ -45,6 +46,10 @@ export interface LiftPrescription {
   /** Where this lift stands on its own count — see `liftProgress`. */
   week: number
   cycle: number
+  /** Sessions that counted since the block began. */
+  sessionsDone: number
+  /** Where a template is in its week. Null on the 5/3/1 wave. */
+  session: PlannedSession | null
   isDeload: boolean
   sets: WaveSet[]
 }
@@ -101,6 +106,16 @@ function waveWeekFor(week: number, deloadWeek: number): WaveWeek {
   return Math.min(3, Math.max(1, week)) as WaveWeek
 }
 
+/** A template's sets, all alike. The fewest it asks for: more is the lifter's call. */
+function templateSets(maxLb: number, session: PlannedSession): WaveSet[] {
+  return Array.from({ length: session.sets }, () => ({
+    pct: session.percentOfMax,
+    weight: templateWeight(maxLb, session),
+    reps: String(session.reps),
+    isAmrap: false,
+  }))
+}
+
 /** Programmes built on the 5/3/1 wave, which is the one encoded here. */
 const WAVE_PROGRAMS = new Set(['five-three-one', 'bbb'])
 
@@ -137,11 +152,11 @@ export function weekPrescription(
     }
   }
 
-  if (!WAVE_PROGRAMS.has(program.id)) {
+  if (!template && !WAVE_PROGRAMS.has(program.id)) {
     return {
       ...where,
       status: 'unavailable',
-      reason: 'No week-by-week prescription is encoded for this programme.',
+      reason: 'a template. Choose one under Change program.',
     }
   }
 
@@ -151,6 +166,7 @@ export function weekPrescription(
     .map(([exerciseId, baseTm]) => {
       const at = walkLift({
         program,
+        template,
         startedOn: block.startedOn,
         baseTmLb: baseTm,
         exerciseId,
@@ -167,6 +183,9 @@ export function weekPrescription(
         exerciseId,
         name: exerciseNameFor(exerciseId),
         trainingMaxLb: at.trainingMaxLb,
+        maxLabel: template?.worksFrom === 'one-rep max' ? 'One-rep max' as const : 'Training max' as const,
+        sessionsDone: at.sessionsDone,
+        session: at.session,
         tmVerdict: at.tmVerdict,
         tmReason: at.tmReason,
         week: at.week,
@@ -177,10 +196,12 @@ export function weekPrescription(
         lastShort: last && (!lastCounted || last.date > lastCounted.date) ? last : null,
         // A deload is owed before this week, so that is what it asks for. Skip
         // it and the next session that makes the weight becomes this week.
-        sets: fiveThreeOneWave(
-          at.trainingMaxLb,
-          at.isDeload ? 'deload' : waveWeekFor(at.week, program.deloadWeek)
-        ),
+        sets: at.session
+          ? templateSets(at.trainingMaxLb, at.session)
+          : fiveThreeOneWave(
+              at.trainingMaxLb,
+              at.isDeload ? 'deload' : waveWeekFor(at.week, program.deloadWeek)
+            ),
       }
     })
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -219,7 +240,7 @@ export function prescriptionOn(
 }
 
 /**
- * How much of the cycle is done, in top sets made across the lifts.
+ * How much of the cycle is done, in sessions made across the lifts.
  *
  * Counted from the lifts' own positions, so it cannot disagree with them. A
  * calendar week kept the bar moving through weeks nobody trained. The cycle is
@@ -230,10 +251,10 @@ export function prescriptionOn(
 export function blockProgress(
   p: WeekPrescription
 ): { cycle: number; done: number; total: number } | null {
-  const perCycle = workingWeeksIn(p.program)
+  const perCycle = sessionsPerCycle(p.program, p.template)
   if (p.status !== 'ready' || p.lifts.length === 0 || perCycle <= 0) return null
 
-  const made = p.lifts.map(l => (l.cycle - 1) * perCycle + l.week - 1)
+  const made = p.lifts.map(l => l.sessionsDone)
   const finished = Math.floor(Math.min(...made) / perCycle)
   return {
     cycle: finished + 1,

@@ -5,7 +5,26 @@ import { belongsToProfile } from '@/lib/workoutSession'
 import { useProfileStore } from '@/store/useProfileStore'
 import { bestCurrentE1RM, kgToLb } from '@/lib/progress'
 import { trainingMax } from '@/lib/strengthTools'
-import { COMPETITION_LIFT_IDS } from '@/data/obzen-program'
+import { DEFAULT_BAR_LB, barWeightLbFor } from '@/lib/barWeight'
+import { COMPETITION_LIFT_IDS, exerciseNameFor } from '@/data/obzen-program'
+
+/** This profile's sessions. */
+function useMine(): WorkoutDaySession[] {
+  const { activeId } = useProfileStore()
+  const sessions = useLiveQuery<WorkoutDaySession[]>(() => db.workoutDaySessions.toArray(), [])
+  return (sessions ?? []).filter(s => belongsToProfile(s, activeId))
+}
+
+/** Every barbell lift with a max to work from, the competition three first. */
+export function useBarbellMaxes(): { id: string; name: string; e1rmLb: number }[] {
+  const mine = useMine()
+  const rank = (id: string) => (COMPETITION_LIFT_IDS.indexOf(id) + 1) || COMPETITION_LIFT_IDS.length + 1
+  return [...new Set(mine.flatMap(s => s.exercises.map(e => e.exerciseId)))]
+    .filter(id => barWeightLbFor(id) === DEFAULT_BAR_LB)
+    .map(id => ({ id, name: exerciseNameFor(id), e1rmLb: kgToLb(bestCurrentE1RM(mine, id)) }))
+    .filter(l => l.e1rmLb > 0)
+    .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
+}
 
 /**
  * Training maxes to start a block with, from what has actually been lifted.
@@ -19,9 +38,7 @@ import { COMPETITION_LIFT_IDS } from '@/data/obzen-program'
  * a lift that has actually been trained.
  */
 export function useSeedTrainingMaxes(): () => Record<string, number> {
-  const { activeId } = useProfileStore()
-  const sessions = useLiveQuery<WorkoutDaySession[]>(() => db.workoutDaySessions.toArray(), [])
-  const mine = (sessions ?? []).filter(s => belongsToProfile(s, activeId))
+  const mine = useMine()
 
   return () => {
     const out: Record<string, number> = {}

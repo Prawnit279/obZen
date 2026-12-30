@@ -10,7 +10,7 @@ import type { BbbDay, BbbWork } from '@/lib/bbb'
 import type { LiftPrescription } from '@/lib/block'
 import { isRealSet, loadedWeightLb } from '@/lib/progress'
 import { warmupSets } from '@/lib/strengthTools'
-import { SetTable } from './progress/LiftSets'
+import { SetTable, TemplateNote } from './progress/LiftSets'
 import type { SetUnits } from '@/lib/setUnits'
 
 const MAX_SETS = 10
@@ -277,8 +277,10 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
     : Array.from({ length: circuit ? circuit.rounds : 1 }, (_, i) => blank(i + 1))
 
   // A deload is already as light as its warm-up.
-  const warmup = wave && !wave.isDeload ? warmupSets(wave.trainingMaxLb, barLb) : []
-  const workDone = wave ? workSetsDone(wave, sets, warmup[warmup.length - 1]?.weight ?? 0) : 0
+  const warmup = wave && !wave.isDeload && !wave.session ? warmupSets(wave.trainingMaxLb, barLb) : []
+  // A template has no warm-up weights to tell a lighter set by, so only its own weight counts.
+  const warmupTopLb = wave?.session ? Infinity : warmup[warmup.length - 1]?.weight ?? 0
+  const workDone = wave ? workSetsDone(wave, sets, warmupTopLb) : 0
   const work = (wave?.sets ?? []).slice(workDone).map((w, i) => ({
     ask: w,
     set: {
@@ -349,6 +351,10 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
         </div>
       )}
 
+      {wave?.session && workDone === 0 && (
+        <div style={{ marginBottom: 10 }}><TemplateNote session={wave.session} /></div>
+      )}
+
       <div className="space-y-1">
         {rows.map((s, i) => (
           <SetRow
@@ -369,7 +375,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
       {wave && work.length > 0 && (
         <div role="group" aria-label="Work sets" style={{ marginTop: rows.length > 0 ? 10 : 0 }}>
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginBottom: 4 }}>
-            {wave.isDeload ? 'Deload' : `Week ${wave.week}`} work sets · {work.map(w => w.ask.weight).join(', ')} lb
+            {wave.isDeload ? 'Deload' : `Week ${wave.week}`} work sets · {[...new Set(work.map(w => w.ask.weight))].join(', ')} lb
             {barLb > 0 && ' with the bar'}
           </div>
           <div className="space-y-1">

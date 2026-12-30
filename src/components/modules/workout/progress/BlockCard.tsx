@@ -33,8 +33,9 @@ interface Props {
 }
 
 /** A lift's own place in the wave, as the row prints it. */
-function whereItStands(lift: { week: number; cycle: number }): string {
-  return lift.cycle > 1 ? `wk ${lift.week} · cycle ${lift.cycle}` : `wk ${lift.week}`
+function whereItStands({ week, cycle, session }: LiftPrescription): string {
+  const at = session ? `wk ${week}, session ${session.number} of ${session.perWeek}` : `wk ${week}`
+  return cycle > 1 ? `${at} · cycle ${cycle}` : at
 }
 
 /**
@@ -76,7 +77,8 @@ export function BlockCard({
   const progress = blockProgress(p)
   const done = progress?.done ?? p.week
   const total = progress?.total ?? p.program.cycleWeeks
-  const withoutTm = COMPETITION_LIFT_IDS.filter(id => !(block.trainingMaxLb[id] > 0))
+  // A template runs the lifts picked for it, so one left out is a choice.
+  const withoutTm = p.template ? [] : COMPETITION_LIFT_IDS.filter(id => !(block.trainingMaxLb[id] > 0))
 
   return (
     <Card label="Current block">
@@ -89,7 +91,7 @@ export function BlockCard({
         </div>
         <div style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)', marginTop: 2 }}>
           {progress
-            ? <>Cycle {progress.cycle} · {done} of {total} top sets</>
+            ? <>Cycle {progress.cycle} · {done} of {total} {p.template ? 'sessions' : 'top sets'}</>
             : <>Week {p.week} of {p.program.cycleWeeks} · cycle {p.cycle}</>}
         </div>
       </div>
@@ -187,7 +189,7 @@ function LiftRow({ lift, open, onToggle, onCountAnyway, onSetTrainingMax, childr
     <div data-lift={lift.exerciseId} style={{ borderTop: '1px solid var(--hairline-soft)' }}>
       <Fold
         open={open} onToggle={onToggle} printable
-        summary={open ? undefined : `TM ${lift.trainingMaxLb} lb`}
+        summary={open ? undefined : `${lift.maxLabel === 'Training max' ? 'TM' : '1RM'} ${lift.trainingMaxLb} lb`}
         title={
           <>
             <span className="block" style={{ fontSize: 'var(--text-lg)', color: 'var(--ink)' }}>{lift.name}</span>
@@ -202,9 +204,11 @@ function LiftRow({ lift, open, onToggle, onCountAnyway, onSetTrainingMax, childr
         <TrainingMaxEdit
           name={lift.name}
           currentLb={lift.trainingMaxLb}
+          label={lift.maxLabel.toLowerCase()}
+          note={lift.session ? 'It stays until you change it.' : undefined}
           onSave={lb => onSetTrainingMax(lift.exerciseId, lb, lift.lastTrained)}
         >
-          Training max {lift.trainingMaxLb} lb
+          {lift.maxLabel} {lift.trainingMaxLb} lb
           {lift.tmVerdict && TM_BADGE[lift.tmVerdict] && (
             <span title={lift.tmReason ?? undefined} style={{ color: 'var(--violet-100)' }}>
               {' · '}{TM_BADGE[lift.tmVerdict]}
@@ -221,8 +225,9 @@ function LiftRow({ lift, open, onToggle, onCountAnyway, onSetTrainingMax, childr
             style={{ gap: 8, flexWrap: 'wrap', fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}
           >
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {shortDate(lift.lastShort.date)} · lifted {lift.lastShort.liftedLb},
-              {' '}asked {lift.lastShort.askedLb}
+              {shortDate(lift.lastShort.date)} · {lift.lastShort.askedSets
+                ? `${lift.lastShort.madeSets} of ${lift.lastShort.askedSets} sets at ${lift.lastShort.askedLb} lb`
+                : `lifted ${lift.lastShort.liftedLb}, asked ${lift.lastShort.askedLb}`}
             </span>
             <button
               onClick={() => onCountAnyway(lift.exerciseId, lift.lastShort!.date)}

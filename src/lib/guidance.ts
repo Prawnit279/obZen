@@ -158,7 +158,8 @@ export function guidance(r: GuidanceReading): Tip[] {
   // the question the log can answer on its own.
 
   // ── A lift the block has nothing to say about ──────────────────────────────
-  if (r.block) {
+  // A template runs only the lifts picked for it, so one it lacks is not missing.
+  if (r.block && !r.block.templateId) {
     const trained = new Set(
       r.sessions.flatMap(s => s.exercises.filter(e => realSets(e).length > 0).map(e => e.exerciseId))
     )

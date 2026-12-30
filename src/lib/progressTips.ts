@@ -31,7 +31,7 @@ function stallTip({ exerciseId, name, stall }: LiftSignal, planned: boolean): Co
     id: `stall-${exerciseId}`, tone: 'watch',
     headline: `${name} has not moved in ${Math.round(stall.weeksSincePeak)} weeks.`,
     action: planned
-      ? 'Your plan sets its next weights from your top sets, so keep following it.'
+      ? 'Your plan sets its next weights, so keep following it.'
       : `Consider resetting the training max to ${displayLb(stall.resetToKg)} lb.`,
     basis: `Best ${displayLb(stall.peakKg)} lb on ${stall.peakDate}.`,
   }

@@ -8,12 +8,19 @@ interface Props {
   /** Null for a lift the block has no training max for yet. */
   currentLb: number | null
   onSave: (lb: number) => void
+  /** What the number is called, in lower case. */
+  label?: string
+  /** When it is worked out again. */
+  note?: string
   /** What the number looks like until it is tapped. */
   children: ReactNode
 }
 
 /** A lift's training max, editable in place. */
-export function TrainingMaxEdit({ name, currentLb, onSave, children }: Props) {
+export function TrainingMaxEdit({
+  name, currentLb, onSave, children, label = 'training max',
+  note = 'It is worked out again when the cycle ends.',
+}: Props) {
   const [draft, setDraft] = useState<string | null>(null)
 
   if (draft === null) {
@@ -21,8 +28,8 @@ export function TrainingMaxEdit({ name, currentLb, onSave, children }: Props) {
       <button
         onClick={() => setDraft(currentLb === null ? '' : String(currentLb))}
         aria-label={currentLb === null
-          ? `Set training max for ${name}`
-          : `Change training max for ${name}, ${currentLb} lb`}
+          ? `Set ${label} for ${name}`
+          : `Change ${label} for ${name}, ${currentLb} lb`}
         className="flex items-center self-start transition-opacity hover:opacity-70"
         style={{
           flexShrink: 0, gap: 8, minHeight: 44,
@@ -51,7 +58,7 @@ export function TrainingMaxEdit({ name, currentLb, onSave, children }: Props) {
       <div className="flex items-center" style={{ gap: 8 }}>
         <input
           type="number" inputMode="decimal" step="any" min={0} autoFocus
-          aria-label={`Training max for ${name}, in pounds`}
+          aria-label={`${label[0].toUpperCase()}${label.slice(1)} for ${name}, in pounds`}
           className="input" style={{ maxWidth: 110 }}
           value={draft} onChange={e => setDraft(e.target.value)}
         />
@@ -62,7 +69,7 @@ export function TrainingMaxEdit({ name, currentLb, onSave, children }: Props) {
       <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginTop: 4 }}>
         {currentLb === null
           ? 'Sessions since the block began are read against it.'
-          : 'Used from your next session. It is worked out again when the cycle ends.'}
+          : `Used from your next session. ${note}`}
       </p>
     </form>
   )

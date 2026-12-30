@@ -15,15 +15,18 @@
  * Nothing here invents a number: the percentages come from `strengthTools` and
  * the between-cycle decision from `lib/amrap.ts`, both of which have their own
  * tests.
+ *
+ * A template (Tactical Barbell) walks the same way through its own sessions. Its
+ * number only moves when the lifter tests again, so no cycle changes it.
  */
 
-import type { Program } from '@/data/programs'
+import type { Program, ProgramTemplate, TemplateSession } from '@/data/programs'
 import type { WorkoutDaySession } from '@/db/dexie'
 import type { TmVerdict } from '@/lib/amrap'
 import { tmAdvice } from '@/lib/amrap'
 import { fiveThreeOneWave, roundTo5 } from '@/lib/strengthTools'
 import type { WaveWeek } from '@/lib/strengthTools'
-import { loadedWeightLb } from '@/lib/progress'
+import { loadedWeightLb, mainSets } from '@/lib/progress'
 import { workingSetFor } from '@/lib/workingSet'
 
 /**
@@ -70,6 +73,9 @@ export interface LiftStep {
   reps: number
   /** The training max in force that day. */
   tmLb: number
+  /** How many sets a template asked for at that weight, and how many were made. */
+  askedSets?: number
+  madeSets?: number
   counted: boolean
   /** True only when it counted because the lifter accepted it, not on merit. */
   accepted: boolean
@@ -82,6 +88,8 @@ export interface LiftWalk {
   sessionsDone: number
   week: number
   cycle: number
+  /** The template session to do next. Null on the wave. */
+  session: PlannedSession | null
   /** A deload is owed before this week — never something you must log to leave. */
   isDeload: boolean
   trainingMaxLb: number
@@ -90,8 +98,17 @@ export interface LiftWalk {
   tmReason: string | null
 }
 
+/** A template session with its place in the block. */
+export interface PlannedSession extends TemplateSession {
+  week: number
+  /** 1-based, among this lift's sessions that week. */
+  number: number
+  perWeek: number
+}
+
 export interface WalkInput {
   program: Program
+  template?: ProgramTemplate | null
   startedOn: string
   baseTmLb: number
   exerciseId: string
@@ -105,6 +122,8 @@ interface TrainedDay {
   date: string
   topLb: number
   reps: number
+  /** Every main set that day, bar included. */
+  loadsLb: number[]
 }
 
 /**
@@ -119,9 +138,25 @@ export function workingWeeksIn(program: Program): number {
   return program.cycleWeeks - (scheduled ? 1 : 0)
 }
 
+/** One lift's sessions through a whole block, in order. */
+function plannedSessions(template: ProgramTemplate): PlannedSession[] {
+  return (template.weeks ?? []).flatMap((week, w) =>
+    week.map((s, i) => ({ ...s, week: w + 1, number: i + 1, perWeek: week.length })))
+}
+
+/** How many sessions of a lift finish a cycle. */
+export function sessionsPerCycle(program: Program, template?: ProgramTemplate | null): number {
+  return template ? plannedSessions(template).length : workingWeeksIn(program)
+}
+
 /** The 5/3/1 wave week for a position in a cycle. */
 function waveWeekFor(week: number): WaveWeek {
   return Math.min(3, Math.max(1, week)) as WaveWeek
+}
+
+/** What a template session puts on the bar. */
+export function templateWeight(maxLb: number, session: TemplateSession): number {
+  return roundTo5((maxLb * session.percentOfMax) / 100)
 }
 
 /** Every day this lift was trained under the block, oldest first, one per date. */
@@ -139,7 +174,10 @@ function trainedDays(
       const top = workingSetFor(ex)
       if (top === undefined) continue
       const lb = loadedWeightLb(exerciseId, top)
-      if (lb > (byDate.get(s.date)?.topLb ?? -1)) byDate.set(s.date, { date: s.date, topLb: lb, reps: top.reps })
+      if (lb > (byDate.get(s.date)?.topLb ?? -1)) byDate.set(s.date, {
+        date: s.date, topLb: lb, reps: top.reps,
+        loadsLb: mainSets(ex).map(x => loadedWeightLb(exerciseId, x)),
+      })
     }
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
@@ -158,8 +196,9 @@ function trainedDays(
  * is really being lifted rather than from a number that has been overtaken.
  */
 export function walkLift(input: WalkInput): LiftWalk {
-  const { program, startedOn, baseTmLb, exerciseId, sessions, accepted } = input
-  const perCycle = workingWeeksIn(program)
+  const { program, template, startedOn, baseTmLb, exerciseId, sessions, accepted } = input
+  const planned = template ? plannedSessions(template) : null
+  const perCycle = sessionsPerCycle(program, template)
   const days = trainedDays(sessions, startedOn, exerciseId)
 
   const wasAccepted = (date: string) =>
@@ -186,12 +225,19 @@ export function walkLift(input: WalkInput): LiftWalk {
 
   for (const day of days) {
     applyEditsBefore(day.date)
-    const week = perCycle > 0 ? (done % perCycle) + 1 : 1
+    const session = planned?.[done % perCycle]
+    const week = session?.week ?? (perCycle > 0 ? (done % perCycle) + 1 : 1)
     const cycle = perCycle > 0 ? Math.floor(done / perCycle) + 1 : 1
-    const wave = fiveThreeOneWave(tm, waveWeekFor(week))
-    const top = wave[wave.length - 1]
+    const top = session
+      ? { pct: session.percentOfMax, weight: templateWeight(tm, session), reps: String(session.reps) }
+      : fiveThreeOneWave(tm, waveWeekFor(week)).slice(-1)[0]
 
-    const matched = day.topLb >= top.weight - EPSILON_LB
+    // The wave is read off its last set. A template's sets are all alike, so one
+    // of them is not the session.
+    const madeSets = day.loadsLb.filter(lb => lb >= top.weight - EPSILON_LB).length
+    const matched = session
+      ? madeSets >= session.sets
+      : day.topLb >= top.weight - EPSILON_LB
     const takenAnyway = !matched && wasAccepted(day.date)
     const counted = matched || takenAnyway
 
@@ -199,6 +245,7 @@ export function walkLift(input: WalkInput): LiftWalk {
       date: day.date, week, cycle,
       askedLb: top.weight, askedReps: top.reps, liftedLb: day.topLb,
       reps: day.reps, tmLb: tm,
+      ...(session ? { askedSets: session.sets, madeSets } : {}),
       counted, accepted: takenAnyway,
     })
 
@@ -211,7 +258,7 @@ export function walkLift(input: WalkInput): LiftWalk {
     done += 1
 
     // A completed cycle is read the way 5/3/1 reads one: off its top sets.
-    if (perCycle > 0 && done % perCycle === 0) {
+    if (!planned && perCycle > 0 && done % perCycle === 0) {
       const [advice] = tmAdvice(sessions.filter(s => s.date <= day.date), [exerciseId])
       if (advice) {
         tm = advice.nextTmLb
@@ -230,12 +277,15 @@ export function walkLift(input: WalkInput): LiftWalk {
   const lastCounted = steps.map(x => x.counted).lastIndexOf(true)
   const deloadTaken = lastCounted >= 0 && lastCounted < steps.length - 1
 
+  const session = planned?.[done % perCycle] ?? null
+
   return {
     steps,
     sessionsDone: done,
-    week: perCycle > 0 ? (done % perCycle) + 1 : 1,
+    session,
+    week: session?.week ?? (perCycle > 0 ? (done % perCycle) + 1 : 1),
     cycle: perCycle > 0 ? Math.floor(done / perCycle) + 1 : 1,
-    isDeload: done > 0 && perCycle > 0 && done % perCycle === 0 && !deloadTaken,
+    isDeload: !planned && done > 0 && perCycle > 0 && done % perCycle === 0 && !deloadTaken,
     trainingMaxLb: tm,
     tmVerdict: verdict,
     tmReason: reason,

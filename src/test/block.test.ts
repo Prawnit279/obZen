@@ -233,22 +233,18 @@ describe('supplemental volume', () => {
 
 describe('a programme whose numbers were never supplied', () => {
   it('says what it is waiting for, not merely that it cannot', () => {
-    const p = unavailable(weekPrescription(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(1), NOTHING))
-    // No `lifts` to assert empty any more — the type does not carry them on
-    // this branch at all, which is the point of the union.
-    //
-    // The specific message matters. "No prescription encoded" is true of any
-    // programme without a wave; this one has to name the numbers it wants, or
-    // there is nothing to act on.
-    expect(p.reason).toMatch(/set counts|percentages|blocks/i)
-    expect(p.reason).toBe(programById('tactical-barbell')!.needs)
+    const p = unavailable(weekPrescription(block({ programId: 'bigger-leaner-stronger' }), wk(1), NOTHING))
+    expect(p.reason).toBe(programById('bigger-leaner-stronger')!.needs)
   })
 
   it('still reports where in the cycle you are', () => {
     // The block is real even when the prescription is not.
-    const p = weekPrescription(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(2), NOTHING)!
-    expect(p.week).toBe(2)
-    expect(p.template?.name).toBe('Operator')
+    expect(weekPrescription(block({ programId: 'bigger-leaner-stronger' }), wk(2), NOTHING)!.week).toBe(2)
+  })
+
+  it('asks for a template when the programme needs one and has none', () => {
+    const p = unavailable(weekPrescription(block({ programId: 'tactical-barbell' }), wk(1), NOTHING))
+    expect(p.reason).toMatch(/template/)
   })
 })
 
@@ -274,7 +270,7 @@ describe('blockProgress', () => {
 
   it('has nothing to count without lifts, or without a prescription', () => {
     expect(at(block({ trainingMaxLb: {} }), wk(1), [])).toBeNull()
-    expect(at(block({ programId: 'tactical-barbell', templateId: 'operator' }), wk(2), [])).toBeNull()
+    expect(at(block({ programId: 'bigger-leaner-stronger' }), wk(2), [])).toBeNull()
   })
 })
 

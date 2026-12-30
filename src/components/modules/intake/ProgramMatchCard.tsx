@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, AlertCircle, Lock } from 'lucide-react'
 import { recommendProgram } from '@/lib/programs'
@@ -6,6 +7,8 @@ import type { IntakeAnswers } from '@/lib/intake'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { useBlockStore } from '@/store/useBlockStore'
+import type { Program } from '@/data/programs'
+import { StartBlockSheet } from './StartBlockSheet'
 import { useSeedTrainingMaxes } from './useSeedTrainingMaxes'
 import { todayISO } from '@/lib/utils'
 
@@ -26,9 +29,6 @@ export function ProgramMatch({ answers }: Props) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { matches, missing, undecidable } = recommendProgram(answers)
-  const running = useBlockStore(st => st.block)
-  const startBlock = useBlockStore(st => st.start)
-  const seedTrainingMaxes = useSeedTrainingMaxes()
 
   if (undecidable) {
     return (
@@ -51,48 +51,7 @@ export function ProgramMatch({ answers }: Props) {
     <>
       <Recommendation match={best} lead />
 
-      {best.program.status === 'available' && (
-        running?.programId === best.program.id ? (
-          <p style={{ fontSize: 'var(--text-md)', color: 'var(--ok)', marginTop: 12 }}>
-            Running since {running.startedOn}.
-          </p>
-        ) : (best.program.templates?.length ?? 0) > 0 ? (
-          // Reachable only once a templated programme becomes followable. It
-          // says so rather than starting one, because which template is the
-          // lifter's call and there is nowhere yet to make it.
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginTop: 12 }}>
-            Pick one of the {best.program.templates!.length} templates to start this block.
-          </p>
-        ) : (
-          // `Button`'s primary variant, not a hand-rolled fill. The first
-          // version set `background: var(--accent)`, which is a legacy noircut
-          // alias for `var(--ink)` — the *text* colour — so the button came out
-          // near-white and its `--on-accent` white label was invisible on it.
-          <Button
-            variant="primary"
-            fullWidth
-            style={{ marginTop: 14 }}
-            onClick={() => startBlock({
-              programId: best.program.id,
-              // Null, never the first template. A programme that offers a
-              // choice has to be asked for one — picking Operator on the
-              // lifter's behalf is exactly the decision they wanted. No
-              // available programme has templates yet, so this is null today
-              // regardless; the guard below is what keeps it honest when one
-              // does.
-              templateId: null,
-              startedOn: todayISO(),
-              // Seeded from the training maxes already on record rather than
-              // invented. A lift with nothing logged gets no entry; the tip on
-              // Home is what names it, not the block card, which shows only
-              // the lifts that have one.
-              trainingMaxLb: seedTrainingMaxes(),
-            })}
-          >
-            {running ? 'Switch to this block' : 'Start this block'}
-          </Button>
-        )
-      )}
+      {best.program.status === 'available' && <StartProgram program={best.program} lead />}
 
       {missing.length > 0 && (
         <p
@@ -122,7 +81,12 @@ export function ProgramMatch({ answers }: Props) {
           >
             Also fits
           </div>
-          {usableRest.map(m => <Recommendation key={m.program.id} match={m} />)}
+          {usableRest.map(m => (
+            <div key={m.program.id} style={{ marginBottom: 18 }}>
+              <Recommendation match={m} />
+              <StartProgram program={m.program} />
+            </div>
+          ))}
         </div>
       )}
 
@@ -157,6 +121,38 @@ export function ProgramMatch({ answers }: Props) {
           ))}
         </div>
       )}
+    </>
+  )
+}
+
+/**
+ * Starts a programme. Straight away when there is nothing to choose or replace,
+ * else through a sheet that says what goes and asks which template and lifts.
+ */
+function StartProgram({ program, lead }: { program: Program; lead?: boolean }) {
+  const running = useBlockStore(st => st.block)
+  const startBlock = useBlockStore(st => st.start)
+  const seedTrainingMaxes = useSeedTrainingMaxes()
+  const [open, setOpen] = useState(false)
+
+  if (running?.programId === program.id && !program.templates) {
+    return <p style={{ fontSize: 'var(--text-md)', color: 'var(--ok)', marginTop: 12 }}>Running since {running.startedOn}.</p>
+  }
+
+  return (
+    <>
+      <Button
+        variant={lead ? 'primary' : 'default'} fullWidth style={{ marginTop: 14 }}
+        onClick={() => {
+          if (running || program.templates) return setOpen(true)
+          // Seeded from what is on record rather than invented. A lift with nothing
+          // logged gets no entry, and the tip on Home is what names it.
+          startBlock({ programId: program.id, templateId: null, startedOn: todayISO(), trainingMaxLb: seedTrainingMaxes() })
+        }}
+      >
+        {program.templates ? 'Choose a template' : running ? 'Switch to this block' : 'Start this block'}
+      </Button>
+      {open && <StartBlockSheet program={program} onClose={() => setOpen(false)} />}
     </>
   )
 }

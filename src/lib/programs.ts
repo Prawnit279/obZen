@@ -89,7 +89,7 @@ function matchFit(program: Program, answers: IntakeAnswers): ProgramMatch {
   const cond = choice(answers, 'conditioning')
   check(cond !== null, cond !== null && fit.conditioning.includes(cond),
     'works alongside your conditioning',
-    'does not leave much room for conditioning')
+    cond === 'none' ? 'is built around conditioning you do not do' : 'does not leave much room for conditioning')
 
   const accessory = choice(answers, 'accessory-appetite')
   check(accessory !== null, accessory !== null && fit.accessoryAppetite.includes(accessory),

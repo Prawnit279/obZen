@@ -1,5 +1,6 @@
 import type { LiftPrescription } from '@/lib/block'
 import type { BbbWork } from '@/lib/bbb'
+import type { PlannedSession } from '@/lib/liftWave'
 import { barWeightLbFor, platesLabel } from '@/lib/barWeight'
 import { warmupSets } from '@/lib/strengthTools'
 
@@ -40,15 +41,27 @@ export function SetTable({ label, exerciseId, rows }: { label: string; exerciseI
   )
 }
 
+/** What a template says around its sets. Its book gives a warm-up in words, not percentages. */
+export function TemplateNote({ session }: { session: PlannedSession }) {
+  return (
+    <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
+      Warm up first: two light sets of 5 to 10, then a heavier set of 4 or 5. Rest two minutes or more between sets.
+      {session.maxSets && ` Do ${session.sets} or ${session.maxSets} work sets.`}
+    </p>
+  )
+}
+
 /** Everything a lift asks for this session. A deload is already as light as its warm-up. */
 export function LiftSets({ lift, bbb }: {
   lift: Pick<LiftPrescription, 'exerciseId' | 'isDeload' | 'trainingMaxLb' | 'sets'>
+    & Partial<Pick<LiftPrescription, 'session'>>
   bbb: BbbWork | null
 }) {
   const { exerciseId, isDeload, trainingMaxLb } = lift
   return (
     <div className="flex flex-col" style={{ gap: 14 }}>
-      {!isDeload && (
+      {lift.session && <TemplateNote session={lift.session} />}
+      {!isDeload && !lift.session && (
         <SetTable
           label="Warm-up" exerciseId={exerciseId}
           rows={warmupSets(trainingMaxLb, barWeightLbFor(exerciseId))}

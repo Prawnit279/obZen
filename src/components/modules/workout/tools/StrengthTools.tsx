@@ -12,7 +12,7 @@ export function StrengthTools() {
     <div className="space-y-3">
       <OneRmCard last={latestTopSet(sessions ?? [], COMPETITION_LIFT_IDS)} />
       <WilksDotsCard />
-      <FiveThreeOneCard lifts={plan?.status === 'ready' ? plan.lifts : []} />
+      <FiveThreeOneCard lifts={plan?.status === 'ready' && !plan.template ? plan.lifts : []} />
     </div>
   )
 }

@@ -69,9 +69,9 @@ describe('the programme list', () => {
     }
   })
 
-  it('offers the two whose numbers are already encoded', () => {
+  it('offers the three whose numbers are encoded', () => {
     expect(AVAILABLE_PROGRAMS.map(p => p.id).sort())
-      .toEqual(['bbb', 'five-three-one'])
+      .toEqual(['bbb', 'five-three-one', 'tactical-barbell'])
   })
 
   it('looks one up by id', () => {
@@ -84,9 +84,8 @@ describe('the programme list', () => {
 
 describe('recommendProgram', () => {
   it('offers nothing that cannot be followed yet', () => {
-    // Tactical Barbell and Bigger Leaner Stronger are declared but have no
-    // numbers, so they can only ever read "not ready yet". Hidden by default;
-    // the declarations and their tests stay.
+    // Bigger Leaner Stronger is declared but has no numbers, so it can only ever
+    // read "not ready yet". Hidden by default; the declaration stays.
     const { matches } = recommendProgram(concurrentProfile)
     expect(matches.map(m => m.program.status)).not.toContain('needs-source')
     expect(matches.length).toBeGreaterThan(0)
@@ -112,8 +111,8 @@ describe('recommendProgram', () => {
     expect(matches[0].score).toBeLessThan(best.score)
   })
 
-  it('still ranks an unfinished programme where it belongs', () => {
-    const { matches } = recommendProgram(concurrentProfile, { includeUnsourced: true })
+  it('ranks the concurrent programme above the volume one for a runner', () => {
+    const { matches } = recommendProgram(concurrentProfile)
     const tb = matches.find(m => m.program.id === 'tactical-barbell')!
     const bbb = matches.find(m => m.program.id === 'bbb')!
     expect(tb.score).toBeGreaterThan(bbb.score)
@@ -131,6 +130,11 @@ describe('recommendProgram', () => {
     const bbb = matches.find(m => m.program.id === 'bbb')!
     expect(bbb.against.join(' ')).toMatch(/75 minutes/)
     expect(matches[0].program.id).not.toBe('bbb')
+  })
+
+  it('says why a conditioning programme suits someone who does none less', () => {
+    const tb = recommendProgram(bbbProfile).matches.find(m => m.program.id === 'tactical-barbell')!
+    expect(tb.against).toContain('is built around conditioning you do not do')
   })
 
   it('gives reasons in words, not just a number', () => {
@@ -250,36 +254,27 @@ describe('programme templates', () => {
     expect(templatesFor('five-three-one')).toEqual([])
   })
 
-  it('holds no template numbers that were not supplied', () => {
-    // The guard this whole structure exists for. A percentage invented here
-    // would read exactly like one from the book.
-    for (const t of templatesFor('tactical-barbell')) {
-      expect(t.weeks, t.id).toBeNull()
-      expect(t.daysPerWeek, t.id).toBeNull()
-      expect(t.worksFrom, t.id).toBeNull()
-      expect(t.progression, t.id).toBeNull()
-    }
+  it('has every template ready to follow', () => {
+    for (const t of templatesFor('tactical-barbell')) expect(isTemplateReady(t), t.id).toBe(true)
   })
 
-  it('reports every template as not yet followable', () => {
-    for (const t of templatesFor('tactical-barbell')) {
-      expect(isTemplateReady(t), t.id).toBe(false)
-    }
+  it('does not call a template ready before its numbers are there', () => {
+    expect(isTemplateReady({ ...templatesFor('tactical-barbell')[0], weeks: null })).toBe(false)
   })
 
-  it('recognises a template as ready once its numbers are there', () => {
-    // What supplying them looks like, and the check that will flip.
-    const filled = {
-      id: 'operator', name: 'Operator', blurb: '',
-      daysPerWeek: 3, liftCount: 3, worksFrom: 'training max',
-      progression: 'add weight each block',
-      weeks: [
-        { week: 1, sets: 5, reps: '5', percentOfMax: 70 },
-        { week: 2, sets: 5, reps: '5', percentOfMax: 80 },
-        { week: 3, sets: 5, reps: '5', percentOfMax: 90 },
-      ],
-    }
-    expect(isTemplateReady(filled)).toBe(true)
+  // Copied from the tables in the book, one week to a line. Weeks whose sessions
+  // are alike are written once.
+  it.each([
+    ['operator', 3, ['3x5@70', '3x5@80', '3x3@90', '3x5@75', '3x5@85', '3x2@95']],
+    ['fighter', 2, ['3-4x5@75', '3-4x5@80', '3-4x3@90', '3-4x5@75', '3-4x5@80', '3-4x3@90']],
+    ['zulu', 2, ['3x5@70 3x5@75', '3x5@80', '4x3@90', '3x5@70', '3x5@80', '4x3@90']],
+    ['gladiator', 3, ['5x5@70', '5x5@80', '5x3@90', '5x5@75', '5x5@85', '5x3@90 5x2@95 5x1@95']],
+  ])('holds the numbers from the book for %s', (id, perWeek, weeks) => {
+    const t = templatesFor('tactical-barbell').find(x => x.id === id)!
+    const written = t.weeks!.map(w => [...new Set(w.map(s =>
+      `${s.sets}${s.maxSets ? `-${s.maxSets}` : ''}x${s.reps}@${s.percentOfMax}`))].join(' '))
+    expect(written).toEqual(weeks)
+    for (const w of t.weeks!) expect(w).toHaveLength(perWeek)
   })
 
   it('names each template and says who it is for', () => {

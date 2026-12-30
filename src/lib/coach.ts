@@ -70,7 +70,22 @@ const MIN_TEST_REPS = 3
 const isTestTurn = (week: number, cycle: number) =>
   week === 1 && cycle > 1 && (cycle - 1) % CYCLES_PER_TEST === 0
 
+/** A finished Tactical Barbell block. Repeating it is as much by the book as testing again. */
+function blockDoneTip(lift: LiftPrescription, sore: SoreArea[]): CoachTip | null {
+  if (lift.cycle < 2 || lift.week !== 1 || lift.session?.number !== 1) return null
+  const isSore = soreFor(lift.exerciseId, sore).length > 0
+  return {
+    id: `block-done-${lift.exerciseId}`, tone: 'suggest',
+    headline: `You finished a block of ${lift.name}.`,
+    action: isSore
+      ? 'Run it again on the same number, or lower it.'
+      : 'Run it again on the same number, or rest two or three days and test a new max.',
+    basis: 'Tactical Barbell tests every 6 or 12 weeks, never sooner than 6.',
+  }
+}
+
 function testTip(lift: LiftPrescription, sore: SoreArea[]): CoachTip | null {
+  if (lift.session) return blockDoneTip(lift, sore)
   const last = lift.lastStep
   // Lowering a number is safe whatever is sore, so this one is never held back.
   if (last && isTestTurn(last.week, last.cycle)
