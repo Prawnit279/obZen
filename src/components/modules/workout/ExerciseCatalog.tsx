@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Check, Plus, Search } from 'lucide-react'
 import { EXERCISE_LIBRARY, formatTarget, toExerciseId } from '@/data/obzen-program'
 import type { LibraryExercise, MuscleGroup } from '@/data/obzen-program'
 import { equipmentFor, styleFor } from '@/lib/exerciseStyle'
@@ -9,6 +9,12 @@ import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
 import { Fold } from '@/components/ui/Fold'
 import { InlineSelect } from '@/components/ui/InlineSelect'
 import { ExerciseDetailSheet } from './ExerciseDetailSheet'
+
+interface Props {
+  /** What today's session already holds. */
+  todayIds: string[]
+  onAdd: (ex: LibraryExercise) => void
+}
 
 const STYLES: { id: ExerciseStyle; label: string }[] = [
   { id: 'power', label: 'Powerlifting' },
@@ -32,12 +38,13 @@ const EQUIPMENT: { value: Equipment | 'all'; label: string }[] = [
 const equipmentLabel = (ex: LibraryExercise) => EQUIPMENT.find(e => e.value === equipmentFor(ex))!.label
 
 /** Every exercise the app knows, by style and then by muscle. */
-export function ExerciseCatalog() {
+export function ExerciseCatalog({ todayIds, onAdd }: Props) {
   const [search, setSearch] = useState('')
   const [equipment, setEquipment] = useState<Equipment | 'all'>('all')
   const [shown, setShown] = useState<LibraryExercise | null>(null)
 
   const query = search.trim().toLowerCase()
+  const row = { onPick: setShown, onAdd, todayIds }
   const hits = query ? EXERCISE_LIBRARY.filter(ex => ex.name.toLowerCase().includes(query)) : []
 
   return (
@@ -62,7 +69,7 @@ export function ExerciseCatalog() {
             ? <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>No exercises found.</p>
             : (
               <Rows
-                list={hits} onPick={setShown}
+                list={hits} {...row}
                 note={ex => styleFor(ex) === 'power' ? equipmentLabel(ex) : STYLES.find(s => s.id === styleFor(ex))!.label}
               />
             )}
@@ -86,7 +93,7 @@ export function ExerciseCatalog() {
                       summary={members.length}
                     >
                       <Rows
-                        list={members} onPick={setShown}
+                        list={members} {...row}
                         note={isPower && equipment === 'all' ? equipmentLabel : undefined}
                       />
                     </Fold>
@@ -111,25 +118,37 @@ export function ExerciseCatalog() {
   )
 }
 
-function Rows({ list, note, onPick }: {
+function Rows({ list, note, onPick, onAdd, todayIds }: Props & {
   list: LibraryExercise[]
   note?: (ex: LibraryExercise) => string
   onPick: (ex: LibraryExercise) => void
 }) {
   return (
     <ul>
-      {list.map(ex => (
-        <li key={ex.name}>
+      {list.map(ex => {
+        const isOnToday = todayIds.includes(toExerciseId(ex.name))
+        return (
+        <li key={ex.name} className="flex items-center">
           <button
             onClick={() => onPick(ex)}
-            className="w-full flex items-center justify-between text-left transition-opacity hover:opacity-80"
+            className="flex-1 min-w-0 flex items-center justify-between text-left transition-opacity hover:opacity-80"
             style={{ gap: 12, minHeight: 44 }}
           >
             <span style={{ fontSize: 'var(--text-md)', color: 'var(--ink-2)' }}>{ex.name}</span>
             {note && <span className="shrink-0" style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>{note(ex)}</span>}
           </button>
+          <button
+            onClick={() => onAdd(ex)}
+            disabled={isOnToday}
+            aria-label={isOnToday ? `${ex.name} is on today` : `Add ${ex.name} to today`}
+            className="shrink-0 flex items-center justify-end transition-opacity hover:opacity-70"
+            style={{ width: 44, height: 44, color: isOnToday ? 'var(--complete-text)' : 'var(--ink-dim)' }}
+          >
+            {isOnToday ? <Check size={16} aria-hidden /> : <Plus size={16} aria-hidden />}
+          </button>
         </li>
-      ))}
+        )
+      })}
     </ul>
   )
 }

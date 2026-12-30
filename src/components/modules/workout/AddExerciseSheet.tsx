@@ -25,7 +25,7 @@ interface Props {
   onClose: () => void
 }
 
-function makeExerciseState(
+export function makeExerciseState(
   name: string,
   addedFrom: ExerciseSessionState['addedFrom'],
   opts?: { exerciseId?: string; muscle?: string; target?: string }

@@ -77,6 +77,35 @@ describe('the exercise list in Train', () => {
   })
 })
 
+describe('adding from the Exercises section', () => {
+  const addPlank = async () => {
+    fireEvent.click(await row(/^Calisthenics/))
+    fireEvent.click(await row(/^Core/))
+    fireEvent.click(await row(/^Add Plank to today$/))
+    await row(/^Plank is on today$/)
+  }
+
+  it('puts the exercise on the day already under way, once', async () => {
+    render(<MemoryRouter initialEntries={['/workout?tab=exercises']}><Workout /></MemoryRouter>)
+    await addPlank()
+    expect(screen.getByRole('button', { name: 'Plank is on today' })).toBeDisabled()
+    const [day] = await db.workoutDaySessions.toArray()
+    expect(day.order).toEqual(['deadlift', 'bar-dips', 'face-pulls', 'plank'])
+  })
+
+  it('saves nothing before a set is logged, and still leaves the plan to load', async () => {
+    await db.workoutDaySessions.clear()
+    render(<MemoryRouter initialEntries={['/workout?tab=exercises']}><Workout /></MemoryRouter>)
+    await addPlank()
+    expect(await db.workoutDaySessions.count()).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Program' }))
+    expect(await row(/^Load Day 1/)).toBeInTheDocument()
+    await useWorkoutDayStore.getState().startSession('Day 1', 'deadlift', TODAY)
+    const [day] = Object.values(useWorkoutDayStore.getState().sessions)
+    expect(day.order).toEqual(expect.arrayContaining(['plank', 'deadlift', 'weighted-pull-ups']))
+  })
+})
+
 describe('Start session on Home', () => {
   const start = async (lift: string) => {
     render(<MemoryRouter initialEntries={[`/workout?start=${lift}`]}><Workout /></MemoryRouter>)

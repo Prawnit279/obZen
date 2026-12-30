@@ -210,7 +210,8 @@ export const useWorkoutDayStore = create<WorkoutDayState>((set, get) => {
       const session = get().sessions[key]
       if (!session || sessionHasActivity(session)) return
 
-      if (session.exercises.length === 0) await get().loadTemplate(dayLabel, date)
+      // The plan stamps a focus. Anything added before it was loaded does not.
+      if (!session.focus) await get().loadTemplate(dayLabel, date)
       if (!liftId) return
       set(st => {
         const day = st.sessions[key]

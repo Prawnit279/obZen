@@ -44,7 +44,7 @@ describe('how the catalog is sorted', () => {
 
 describe('the Exercises section', () => {
   it('opens a style, then a muscle group, then the exercise', () => {
-    render(<ExerciseCatalog />)
+    render(<ExerciseCatalog todayIds={[]} onAdd={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: /^Kettlebell/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Core/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Kettlebell Windmill' }))
@@ -52,7 +52,7 @@ describe('the Exercises section', () => {
   })
 
   it('narrows powerlifting to one kind of equipment', () => {
-    render(<ExerciseCatalog />)
+    render(<ExerciseCatalog todayIds={[]} onAdd={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: /^Powerlifting/ }))
     expect(screen.getByRole('button', { name: /^Legs/ })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Equipment'), { target: { value: 'ez-bar' } })
@@ -63,7 +63,7 @@ describe('the Exercises section', () => {
   })
 
   it('searches every style at once', () => {
-    render(<ExerciseCatalog />)
+    render(<ExerciseCatalog todayIds={[]} onAdd={() => {}} />)
     fireEvent.change(screen.getByLabelText('Search exercises'), { target: { value: 'squat' } })
     expect(screen.getByRole('button', { name: /^Pistol Squat/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Barbell Squat/ })).toBeInTheDocument()

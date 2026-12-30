@@ -2,11 +2,11 @@ import { useState, useEffect, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { getProgram, EXERCISE_LIBRARY, toExerciseId } from '@/data/obzen-program'
+import { formatTarget, getProgram, EXERCISE_LIBRARY, toExerciseId } from '@/data/obzen-program'
 import type { ProgramExercise } from '@/data/obzen-program'
 import { canonicalExerciseId } from '@/data/exercise-renames'
 import { useProfileStore } from '@/store/useProfileStore'
-import { belongsToProfile } from '@/lib/workoutSession'
+import { belongsToProfile, sessionHasActivity } from '@/lib/workoutSession'
 import { suggestProgression } from '@/lib/progress'
 import type { ProgressionSuggestion } from '@/lib/progress'
 import { db } from '@/db/dexie'
@@ -27,7 +27,7 @@ import type { ExerciseSessionState } from '@/db/dexie'
 import { DaySummaryBar } from '@/components/modules/workout/DaySummaryBar'
 import { SortableExerciseList } from '@/components/modules/workout/SortableExerciseList'
 import { CircuitsCard } from '@/components/modules/workout/CircuitsCard'
-import { AddExerciseSheet } from '@/components/modules/workout/AddExerciseSheet'
+import { AddExerciseSheet, makeExerciseState } from '@/components/modules/workout/AddExerciseSheet'
 import { ExerciseCatalog } from '@/components/modules/workout/ExerciseCatalog'
 import { WorkoutHistory } from '@/components/modules/workout/WorkoutHistory'
 import { CoachCard } from '@/components/modules/workout/progress/CoachCard'
@@ -92,6 +92,24 @@ const bottomButton = { padding: '14px 4px', letterSpacing: '0.06em' }
 function CoachRow() {
   const { tips, sore, setSore, acceptTrainingMax } = useCoach()
   return <CoachCard folded tips={tips} sore={sore} onSoreChange={setSore} onSetTrainingMax={acceptTrainingMax} />
+}
+
+/** The catalog, adding to whichever day today is. Nothing is saved until a set is logged. */
+function TodayCatalog({ dayLabel, today }: { dayLabel: DayLabel; today: string }) {
+  const { sessions, loadSession, addExercise } = useWorkoutDayStore()
+  const activeId = useProfileStore(s => s.activeId)
+  const session = selectDaySession(sessions, dayLabel, today, activeId)
+
+  useEffect(() => { void loadSession(dayLabel, today) }, [dayLabel, today, activeId, loadSession])
+
+  return (
+    <ExerciseCatalog
+      todayIds={(session?.exercises ?? []).map(e => canonicalExerciseId(e.exerciseId))}
+      onAdd={ex => void addExercise(
+        dayLabel, makeExerciseState(ex.name, 'library', { muscle: ex.muscle, target: formatTarget(ex) }), today
+      )}
+    />
+  )
 }
 
 interface DayViewProps {
@@ -180,8 +198,8 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
         exercises={session.exercises}
       />
 
-      {/* Empty state — load a template or build the day manually */}
-      {orderedExercises.length === 0 && (
+      {/* No plan yet: load it, or build the day by hand. An exercise added early does not hide it. */}
+      {(orderedExercises.length === 0 || (!session.focus && !sessionHasActivity(session))) && (
         <div
           className="text-center space-y-3"
           style={{
@@ -190,7 +208,9 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
           }}
         >
           <p style={{ fontSize: 'var(--text-lg)', color: 'var(--ink-dim)' }}>
-            No exercises yet — load the {dayLabel} template as a starting point, or add your own below.
+            {orderedExercises.length === 0
+              ? `No exercises yet — load the ${dayLabel} template as a starting point, or add your own below.`
+              : `The ${dayLabel} template is not loaded yet.`}
           </p>
           {/* The one primary action on this screen, so it takes the primary fill. */}
           <button
@@ -477,7 +497,9 @@ export default function Workout() {
         ]}
       />
 
-      {tab === 'exercises' && <ExerciseCatalog />}
+      {tab === 'exercises' && thisWeek && (
+        <TodayCatalog dayLabel={thisWeek.find(s => s.date === today)?.dayLabel ?? nextDay} today={today} />
+      )}
       {tab === 'history' && <WorkoutHistory />}
 
       {tab === 'tools' && <StrengthTools />}
