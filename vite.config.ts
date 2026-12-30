@@ -17,6 +17,12 @@ export default defineConfig(({ command }) => ({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
+      // Too big to download up front: each figure is kept once it has been opened.
+      workbox: {
+        runtimeCaching: [
+          { urlPattern: /\/figures\/.*\.webp$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'figures' } },
+        ],
+      },
       manifest: {
         name: 'Obzen',
         short_name: 'Obzen',

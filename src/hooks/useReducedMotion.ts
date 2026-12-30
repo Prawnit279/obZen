@@ -13,9 +13,8 @@ function prefersReduced(): boolean {
 /**
  * Whether the viewer has asked their OS to reduce motion.
  *
- * Nothing uses it while the exercise figures are being redrawn. The new ones
- * are looping images, which no stylesheet can stop: the still has to be shown
- * instead, and this is what decides.
+ * The exercise figures are looping images, which no stylesheet can stop: the
+ * still has to be shown instead, and this is what decides.
  *
  * CSS-animated figures — the yoga poses — are fine with `animation: none` in a
  * reduced-motion media query and do not need this.

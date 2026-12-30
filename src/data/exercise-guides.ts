@@ -1,9 +1,8 @@
 /**
  * How each movement is performed, and what it works.
  *
- * Kept as static data (no images to ship, works offline) and rendered as a
- * highlighted body diagram plus written steps. Muscle ids match the regions
- * drawn in MuscleFigure.
+ * Kept as static data and shown as muscle names plus written steps. Muscle ids
+ * match the shapes in `scripts/figure-render/muscles.py`.
  */
 
 import { EXTRA_GUIDES } from './exercise-guides-extra'

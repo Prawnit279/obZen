@@ -257,9 +257,11 @@ progress photos, analytics (external tool). Circuits exist but the set logger
 does not yet know about rounds.
 
 ### Traps worth knowing
-- **The stick figures are gone** (2026-12-30, Pronit: "it looks childish"). A sheet
-  shows the muscle map until rendered anatomical figures replace them, one body
-  posed in Blender (`scripts/figure-render/`).
+- **No stick figures and no front/back muscle maps** (2026-12-30, Pronit: "it looks
+  childish", "they look pathetic"). A sheet names the muscles, and shows an
+  anime-style looping figure where one is drawn (`FIGURES` in `ExerciseDetailSheet`):
+  one faceless body posed in Blender by `scripts/figure-render/`, worked muscles in
+  orange and blue. The body mesh stays out of the repo.
 - A new theme needs three accent channels as well as its ramp. Ship the ramp
   alone and every tinted surface silently falls back to the violet in `:root`.
 - **Renaming a movement strands its history.** A session stores the slug of the

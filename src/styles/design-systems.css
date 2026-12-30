@@ -82,8 +82,6 @@
   --space-16: 64px;
   --space-20: 80px;
 
-  --muscle-secondary: #009D9A;
-
   color-scheme: dark;
 }
 
@@ -377,8 +375,6 @@
   --space-5: 16px;
   --space-6: 24px;
   --space-8: 32px;
-
-  --muscle-secondary: #938BDB;
 
   color-scheme: dark;
 }

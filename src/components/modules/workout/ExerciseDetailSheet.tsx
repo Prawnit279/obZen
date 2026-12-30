@@ -2,8 +2,17 @@ import { useState } from 'react'
 import { Sheet } from '@/components/ui/Sheet'
 import { Repeat } from 'lucide-react'
 import { guideFor, coreDetailFor, MUSCLE_LABEL } from '@/data/exercise-guides'
-import { MuscleFigure, MUSCLE_PRIMARY_COLOR, MUSCLE_SECONDARY_COLOR } from './MuscleFigure'
 import { libraryFor, toExerciseId } from '@/data/obzen-program'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
+
+/** Exercise id to its drawing in `public/figures`, made by `scripts/figure-render`. */
+const FIGURES: Record<string, string> = {
+  'barbell-row': 'barbell-row',
+  'barbell-squat': 'barbell-squat',
+  'barbell-back-squat': 'barbell-squat',
+  'deadlift': 'deadlift',
+  'bench-press': 'bench-press',
+}
 
 interface Props {
   exerciseId: string
@@ -20,11 +29,11 @@ interface Props {
   onClose: () => void
 }
 
-function Legend({ colour, label, muscles }: { colour: string; label: string; muscles: string[] }) {
+function Legend({ colour, label, muscles }: { colour?: string; label: string; muscles: string[] }) {
   if (muscles.length === 0) return null
   return (
     <div className="flex items-start gap-2">
-      <span className="w-3 h-3 rounded-[var(--r-control)] mt-0.5 shrink-0" style={{ background: colour }} />
+      {colour && <span className="w-3 h-3 rounded-[var(--r-control)] mt-0.5 shrink-0" style={{ background: colour }} />}
       <div>
         <div className="text-[length:var(--text-xs)] uppercase tracking-widest" style={{ color: 'var(--ink-faint)' }}>{label}</div>
         <div className="text-[length:var(--text-base)]" style={{ color: 'var(--ink)' }}>{muscles.join(' · ')}</div>
@@ -45,6 +54,8 @@ export function ExerciseDetailSheet({
   const guide = guideFor(exerciseId, muscle)
   const swaps = libraryFor(exerciseId)?.swaps ?? []
   const detail = coreDetailFor(exerciseId)
+  const reducedMotion = useReducedMotion()
+  const figure = FIGURES[exerciseId]
 
   // Swapping replaces the slot outright, so anything already logged is lost.
   // Mirrors the confirm the remove button has used all along.
@@ -61,20 +72,25 @@ export function ExerciseDetailSheet({
   return (
     <Sheet title={name} subtitle={target} onClose={onClose} noPadding>
       <div className="p-4 space-y-5">
+          {figure && (
+            <img
+              src={`${import.meta.env.BASE_URL}figures/${figure}${reducedMotion ? '-still' : ''}.webp`}
+              alt={`${name}, with the muscles it works coloured in`}
+              width={640} height={640} className="w-full max-w-sm mx-auto h-auto"
+            />
+          )}
+
           {/* What it works */}
           {guide && (
-            <section>
-              <MuscleFigure primary={guide.primary} secondary={guide.secondary} />
-              <div className="space-y-2 mt-3">
-                <Legend
-                  colour={MUSCLE_PRIMARY_COLOR} label="Primary"
-                  muscles={guide.primary.map(m => MUSCLE_LABEL[m])}
-                />
-                <Legend
-                  colour={MUSCLE_SECONDARY_COLOR} label="Also works"
-                  muscles={(guide.secondary ?? []).map(m => MUSCLE_LABEL[m])}
-                />
-              </div>
+            <section className="space-y-2">
+              <Legend
+                colour={figure ? 'var(--muscle-primary)' : undefined} label="Primary"
+                muscles={guide.primary.map(m => MUSCLE_LABEL[m])}
+              />
+              <Legend
+                colour={figure ? 'var(--muscle-secondary)' : undefined} label="Also works"
+                muscles={(guide.secondary ?? []).map(m => MUSCLE_LABEL[m])}
+              />
             </section>
           )}
 

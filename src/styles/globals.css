@@ -210,14 +210,10 @@
     --skip-text:       #FCA5A5;
     --skip-bg:         rgba(127,29,29,0.08);
 
-    /* Muscle map — purple primary, blue assisting, both named in the legend so
-       meaning never rests on colour. */
-    --muscle-primary:   var(--violet-400);
-    --muscle-secondary: #4F46E5;
-    --muscle-body:      #2A2536;
-    --muscle-outline:   #453E56;
-    --equip-iron:       #8B8F98;
-    --equip-plate:      #6B7079;
+    /* Legend for the exercise figures: the colours painted into the pictures,
+       so they are the same in every theme. */
+    --muscle-primary:   #FF8519;
+    --muscle-secondary: #508EED;
 
     /* Chart series, for charts that are not about lifts. The order matters:
        neighbours in a stack are the pairs that have to be told apart. */

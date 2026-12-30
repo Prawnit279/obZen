@@ -32,7 +32,7 @@ coaching tips and Start session.
 **Train**
 - Set-by-set logging of weight and reps, with drag to reorder, swaps and circuits.
 - 141 exercises by style (powerlifting, calisthenics, kettlebell) and by muscle,
-  with steps and muscle maps. Tap the plus to add one to today.
+  with steps and the muscles worked. Tap the plus to add one to today.
 - A training week of 2 to 6 days, session history, and tools: 1-rep max,
   Wilks/DOTS and a 5/3/1 calculator.
 

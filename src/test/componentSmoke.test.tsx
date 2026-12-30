@@ -17,15 +17,12 @@ import userEvent from '@testing-library/user-event'
 import { db } from '@/db/dexie'
 import type { LoggedSet } from '@/db/dexie'
 import { useProfileStore } from '@/store/useProfileStore'
-import { MuscleFigure } from '@/components/modules/workout/MuscleFigure'
 import { ExerciseDetailSheet } from '@/components/modules/workout/ExerciseDetailSheet'
 import { ProgressOverloadChart } from '@/components/modules/workout/progress/ProgressOverloadChart'
 import { DailyMuscleLoadChart } from '@/components/modules/workout/progress/DailyMuscleLoadChart'
 import { FiveThreeOneCard } from '@/components/modules/workout/tools/FiveThreeOneCard'
 import { OneRmCard } from '@/components/modules/workout/tools/OneRmCard'
 import { WilksDotsCard } from '@/components/modules/workout/tools/WilksDotsCard'
-import { MUSCLE_LABEL } from '@/data/exercise-guides'
-import type { MuscleId } from '@/data/exercise-guides'
 import { PROFILES } from '@/config/profiles'
 import { AmrapCard } from '@/components/modules/workout/progress/AmrapCard'
 import { MuscleSets } from '@/components/modules/workout/progress/MuscleVolumeCard'
@@ -106,54 +103,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// ── MuscleFigure ─────────────────────────────────────────────────────────────
-
-describe('MuscleFigure — renders without crashing', () => {
-  const ALL_MUSCLES = Object.keys(MUSCLE_LABEL) as MuscleId[]
-
-  it('draws both the front and the back view', () => {
-    render(<MuscleFigure primary={['glutes']} secondary={['hamstrings']} />)
-    expect(screen.getByRole('img', { name: /front view of the muscles worked/i })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /back view of the muscles worked/i })).toBeInTheDocument()
-  })
-
-  it('mounts with no muscles highlighted', () => {
-    const { container } = render(<MuscleFigure primary={[]} />)
-    expect(container.querySelectorAll('svg').length).toBe(2)
-  })
-
-  it('shades every muscle the guides can name', () => {
-    // Each MuscleId has to reach a drawn shape on one of the two figures,
-    // otherwise a guide can list a muscle the diagram never highlights.
-    const unshaded: MuscleId[] = []
-    for (const id of ALL_MUSCLES) {
-      const { container, unmount } = render(<MuscleFigure primary={[id]} />)
-      if (!container.innerHTML.includes('var(--muscle-primary)')) unshaded.push(id)
-      unmount()
-    }
-    expect(unshaded).toEqual([])
-  })
-
-  it('distinguishes primary movers from assisting muscles', () => {
-    const { container } = render(<MuscleFigure primary={['chest']} secondary={['triceps']} />)
-    expect(container.innerHTML).toContain('var(--muscle-primary)')
-    expect(container.innerHTML).toContain('var(--muscle-secondary)')
-  })
-
-  it('takes every colour from a CSS variable', () => {
-    const { container } = render(<MuscleFigure primary={['quads']} secondary={['glutes']} />)
-    const colours = Array.from(container.querySelectorAll('svg *')).flatMap(el =>
-      ['fill', 'stroke'].map(a => el.getAttribute(a)).filter((v): v is string => !!v && v !== 'none')
-    )
-    expect(colours.length).toBeGreaterThan(0)
-    expect(colours.filter(c => !c.startsWith('var(--'))).toEqual([])
-  })
-})
-
 // ── ExerciseDetailSheet ──────────────────────────────────────────────────────
 
 describe('ExerciseDetailSheet — renders without crashing', () => {
-  it('shows its muscles and its steps, and no stick figure', () => {
+  it('shows its figure, its muscles and its steps', () => {
     render(
       <ExerciseDetailSheet
         exerciseId="deadlift" name="Deadlift" muscle="legs" target="4 × 5"
@@ -162,10 +115,39 @@ describe('ExerciseDetailSheet — renders without crashing', () => {
     )
     expect(screen.getByRole('heading', { name: 'Deadlift' })).toBeInTheDocument()
     expect(screen.getByText('4 × 5')).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /animated demonstration/i })).toBeNull()
-    expect(screen.getByRole('img', { name: /front view of the muscles worked/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /deadlift, with the muscles it works/i })).toBeInTheDocument()
+    expect(screen.getByText(/hamstrings · glutes/i)).toBeInTheDocument()
     expect(screen.getByText(/how to perform it/i)).toBeInTheDocument()
     expect(screen.getByText(/setting up/i)).toBeInTheDocument()
+  })
+
+  it('has a loop and a still on disk for every figure, and each one is shown', () => {
+    const files = Object.keys(import.meta.glob('/public/figures/*.webp')).map(f => f.split('/').pop()!.replace('.webp', ''))
+    const ids = files.filter(f => !f.endsWith('-still'))
+    expect(ids.length).toBeGreaterThan(0)
+    for (const id of ids) {
+      expect(files).toContain(`${id}-still`)
+      const { unmount } = render(<ExerciseDetailSheet exerciseId={id} name={id} onClose={() => {}} />)
+      expect(screen.getByRole('img').getAttribute('src')).toContain(`figures/${id}.webp`)
+      unmount()
+    }
+  })
+
+  it('shows the still to anyone who asks for less motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    render(<ExerciseDetailSheet exerciseId="deadlift" name="Deadlift" onClose={() => {}} />)
+    expect(screen.getByRole('img').getAttribute('src')).toContain('figures/deadlift-still.webp')
+  })
+
+  it('shows the squat under the name the programme uses for it', () => {
+    render(<ExerciseDetailSheet exerciseId="barbell-back-squat" name="Barbell Back Squat" onClose={() => {}} />)
+    expect(screen.getByRole('img').getAttribute('src')).toContain('figures/barbell-squat.webp')
+  })
+
+  it('names the muscles without a picture where no figure is drawn yet', () => {
+    render(<ExerciseDetailSheet exerciseId="walking-lunge" name="Walking Lunge" onClose={() => {}} />)
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getByText(/glutes · quads/i)).toBeInTheDocument()
   })
 
   it('mounts for an exercise with no guide', () => {
