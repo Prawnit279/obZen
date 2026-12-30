@@ -18,7 +18,7 @@ export default function Tools() {
 
       <div className="pt-1">
         <div className="text-[length:var(--text-sm)] uppercase tracking-widest" style={{ color: 'var(--ink-dim)' }}>Lab</div>
-        <h1 className="text-[length:var(--text-4xl)] uppercase tracking-wide" style={{ color: 'var(--ink)' }}>Tools</h1>
+        <h1 style={{ fontSize: 'var(--text-6xl)', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--ink)' }}>Tools</h1>
       </div>
 
       <StrengthTools />
