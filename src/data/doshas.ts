@@ -15,6 +15,8 @@
  * the Ayurveda screen's checklists. This file is the part that varies by dosha.
  */
 
+import { PITTA_TIPS } from './pitta-guide'
+
 export const DOSHAS = ['Vata', 'Pitta', 'Kapha'] as const
 export type Dosha = typeof DOSHAS[number]
 
@@ -139,11 +141,13 @@ export function guidanceFor(dosha: string | undefined): DoshaGuidance {
 
 /**
  * One rotating daily line for a dosha, chosen by date so it is stable through
- * the day rather than changing on every render.
+ * the day rather than changing on every render. `skip` moves on from it.
  */
-export function dailyTipFor(dosha: string | undefined, dateISO: string): string {
-  const tips = guidanceFor(dosha).daily
+export function dailyTipFor(dosha: string | undefined, dateISO: string, skip = 0): string {
+  const guidance = guidanceFor(dosha)
+  const more = guidance.dosha === 'Pitta' ? PITTA_TIPS.flatMap(g => g.lines) : []
+  const tips = [...guidance.daily, ...more]
   const dayNumber = Math.floor(Date.parse(`${dateISO}T00:00:00Z`) / 86_400_000)
-  const index = Number.isFinite(dayNumber) ? Math.abs(dayNumber) % tips.length : 0
-  return tips[index]
+  const index = Number.isFinite(dayNumber) ? Math.abs(dayNumber) : 0
+  return tips[(index + skip) % tips.length]
 }
