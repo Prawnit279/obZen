@@ -41,6 +41,8 @@ export interface TemplateSession {
   maxSets?: number
   reps: number
   percentOfMax: number
+  /** Rest until ready, rather than two minutes at least. */
+  restAsNeeded?: true
 }
 
 /**
@@ -144,7 +146,7 @@ export const PROGRAMS: Program[] = [
     status: 'available',
     blurb:
       'Built for lifting and conditioning at once, rather than lifting with '
-      + 'conditioning bolted on. Four templates to choose between.',
+      + 'conditioning bolted on. Six templates to choose between.',
     cycleWeeks: 6,
     deloadWeek: 0,
     templates: [
@@ -171,7 +173,7 @@ export const PROGRAMS: Program[] = [
         ],
       },
       {
-        id: 'zulu', name: 'Zulu',
+        id: 'zulu', name: 'Zulu Standard',
         blurb:
           'More lifts, split into two halves: one on days 1 and 4, the other on days 2 and 5. '
           + 'Each lift is done twice a week.',
@@ -185,6 +187,20 @@ export const PROGRAMS: Program[] = [
         ],
       },
       {
+        id: 'zulu-ia', name: 'Zulu I/A',
+        blurb:
+          'Zulu Standard with heavier weeks and three to five sets, as you choose. '
+          + 'For intermediate and advanced lifters.',
+        daysPerWeek: 4, liftCount: [4, 6], worksFrom: 'one-rep max',
+        progression: 'Test again after 6 or 12 weeks, or run it again on the same numbers.',
+        weeks: [
+          [work(3, 5, 70, 5), work(3, 5, 75, 5)], [work(3, 5, 80, 5), work(3, 5, 85, 5)],
+          [work(3, 3, 90, 5), work(3, 2, 95, 5)],
+          [work(3, 5, 70, 5), work(3, 5, 75, 5)], [work(3, 5, 80, 5), work(3, 5, 85, 5)],
+          [work(3, 3, 90, 5), work(3, 2, 95, 5)],
+        ],
+      },
+      {
         id: 'gladiator', name: 'Gladiator',
         blurb: 'Two lifts and a lot of sets, to push a lift that is lagging. Not for all year round.',
         daysPerWeek: 3, liftCount: [2, 2], worksFrom: 'training max',
@@ -194,6 +210,14 @@ export const PROGRAMS: Program[] = [
           same(3, work(5, 5, 75)), same(3, work(5, 5, 85)),
           [work(5, 3, 90), work(5, 2, 95), work(5, 1, 95)],
         ],
+      },
+      {
+        id: 'mass', name: 'Mass',
+        blurb: 'For size. Three or four lifts, all of them every session, with little energy left for anything else.',
+        daysPerWeek: 3, liftCount: [3, 4], worksFrom: 'one-rep max',
+        progression: 'Test again after 6 or 12 weeks. Take an easy week or two every 12 to 15.',
+        weeks: [[6, 75], [5, 80], [3, 90], [6, 75], [4, 85], [3, 90]]
+          .map(([reps, pct]) => same(3, { ...work(4, reps, pct), restAsNeeded: true })),
       },
     ],
     fit: {

@@ -243,10 +243,10 @@ describe('recoveryHeadroom', () => {
 // ── Templates ────────────────────────────────────────────────────────────────
 
 describe('programme templates', () => {
-  it('offers four templates to choose between for the concurrent programme', () => {
+  it('offers six templates to choose between for the concurrent programme', () => {
     const tb = programById('tactical-barbell')!
-    expect(tb.templates?.map(t => t.id)).toEqual(['operator', 'fighter', 'zulu', 'gladiator'])
-    expect(templatesFor('tactical-barbell')).toHaveLength(4)
+    expect(tb.templates?.map(t => t.id)).toEqual(['operator', 'fighter', 'zulu', 'zulu-ia', 'gladiator', 'mass'])
+    expect(templatesFor('tactical-barbell')).toHaveLength(6)
   })
 
   it('leaves programmes with one shape without templates', () => {

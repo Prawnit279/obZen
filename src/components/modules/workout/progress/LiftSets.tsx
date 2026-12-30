@@ -45,8 +45,9 @@ export function SetTable({ label, exerciseId, rows }: { label: string; exerciseI
 export function TemplateNote({ session }: { session: PlannedSession }) {
   return (
     <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
-      Warm up first: two light sets of 5 to 10, then a heavier set of 4 or 5. Rest two minutes or more between sets.
-      {session.maxSets && ` Do ${session.sets} or ${session.maxSets} work sets.`}
+      Warm up first: two light sets of 5 to 10, then a heavier set of 4 or 5.{' '}
+      {session.restAsNeeded ? 'Rest until you can finish the next set.' : 'Rest two minutes or more between sets.'}
+      {session.maxSets && ` Do ${session.sets} ${session.maxSets - session.sets > 1 ? 'to' : 'or'} ${session.maxSets} work sets.`}
     </p>
   )
 }

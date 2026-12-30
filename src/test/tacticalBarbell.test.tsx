@@ -66,7 +66,7 @@ describe('walking a template', () => {
     expect(squatOf(block('fighter'), []).maxLabel).toBe('One-rep max')
   })
 
-  it.each([['operator', 3], ['fighter', 2], ['zulu', 2], ['gladiator', 3]])(
+  it.each([['operator', 3], ['fighter', 2], ['zulu', 2], ['zulu-ia', 2], ['gladiator', 3], ['mass', 3]])(
     'moves %s on a week after %i sessions, and to a new cycle after six weeks', (id, perWeek) => {
       const b = block(id)
       expect(placeOf(squatOf(b, follow(b, perWeek - 1)))).toEqual([1, 1, perWeek])
@@ -76,6 +76,20 @@ describe('walking a template', () => {
       // Only the lifter moves the number.
       expect(done).toMatchObject({ trainingMaxLb: 300, isDeload: false, tmVerdict: null })
     })
+
+  it('follows the Zulu I/A and Mass tables', () => {
+    const asks = (id: string, n: number) => {
+      const { sets, session } = squatOf(block(id), follow(block(id), n))
+      return [sets.length, session!.maxSets, Number(sets[0].reps), sets[0].pct]
+    }
+    expect([0, 1, 2, 3, 4, 5].map(n => asks('zulu-ia', n))).toEqual([
+      [3, 5, 5, 70], [3, 5, 5, 75], [3, 5, 5, 80], [3, 5, 5, 85], [3, 5, 3, 90], [3, 5, 2, 95],
+    ])
+    expect([0, 3, 6, 9, 12, 15].map(n => asks('mass', n))).toEqual([
+      [4, undefined, 6, 75], [4, undefined, 5, 80], [4, undefined, 3, 90],
+      [4, undefined, 6, 75], [4, undefined, 4, 85], [4, undefined, 3, 90],
+    ])
+  })
 
   it('changes the second session of a week when the book does', () => {
     const b = block('zulu')
@@ -175,7 +189,7 @@ describe('starting a template', () => {
     const sheet = await openPicker()
     await userEvent.selectOptions(sheet.getByLabelText('Template'), 'zulu')
     expect(sheet.getByText('Pick 1 more lift.')).toBeInTheDocument()
-    expect(sheet.getByRole('button', { name: 'Start Zulu' })).toBeDisabled()
+    expect(sheet.getByRole('button', { name: 'Start Zulu Standard' })).toBeDisabled()
 
     await userEvent.selectOptions(sheet.getByLabelText('Template'), 'fighter')
     await userEvent.click(sheet.getByRole('checkbox', { name: 'Deadlift' }))
