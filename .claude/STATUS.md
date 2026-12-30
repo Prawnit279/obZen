@@ -182,7 +182,8 @@ The stat row stays above the tabs. Then, at most three cards each:
   only. DOTS and the strength standards never follow it: they are calibrated
   against real load, so plates-only there would be a wrong score rather than
   the same strength read differently.
-- Print to PDF through the browser's own dialog
+- Print to PDF through the browser's own dialog (all pages and folded cards,
+  in ink on white from any theme)
 
 ### Programmes
 - `data/programs.ts` holds four: **5/3/1** and **Boring But Big** are

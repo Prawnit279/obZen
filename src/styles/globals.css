@@ -508,6 +508,25 @@
     color: #000000 !important;
   }
 
+  /* On screen the page scrolls inside a fixed frame; on paper that frame would
+     cut it off after the first sheet. */
+  html, body, #root, #root > *, main, .page-container {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* The opening fade restarts as closed folds appear for print, so they came
+     out blank. */
+  .fold-body {
+    animation: none !important;
+  }
+
+  /* A dark scheme paints the paper's margins black. */
+  :root {
+    color-scheme: light !important;
+  }
+
   /* Bars and chart fills carry meaning, so they have to survive the browser's
      default of dropping backgrounds. */
   * {
