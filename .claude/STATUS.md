@@ -26,6 +26,8 @@ training max, a lighter week) is tips here, built in `lib/progressTips.ts`.
 
 **The next lift** is the block lift trained longest ago (`lib/nextLift.ts`). Home's
 dropdown changes it, Plan follows, and the choice is not saved past the visit.
+Start session passes it to Train as `?start=`, which loads the week's next day and opens
+that lift, adding it first when the day lacks it. A day already under way is left alone.
 
 **Plan is what the training is meant to be.** The next lift is open and the others
 are rows with their training max. End block is in the header menu, and Change

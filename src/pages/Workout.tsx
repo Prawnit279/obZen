@@ -97,17 +97,26 @@ interface DayViewProps {
   forearmFatigue: boolean
   /** The date being logged — today unless the user picked a past one. */
   sessionDate: string
+  /** The lift Home asked to start on, '' for just the day, null when not asked. */
+  start: string | null
+  /** Called once `start` is acted on, so coming back does not start over. */
+  onStarted: () => void
 }
 
-function DayView({ dayLabel, forearmFatigue, sessionDate }: DayViewProps) {
+function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: DayViewProps) {
   const store = useWorkoutDayStore()
   const activeId = useProfileStore(s => s.activeId)
   const session = selectDaySession(store.sessions, dayLabel, sessionDate, activeId)
   const [showAddSheet, setShowAddSheet] = useState(false)
+  const [startWith] = useState(start && LIBRARY_BY_ID[start] ? start : null)
 
   // Load this profile's session for this day+date (reloads when any changes)
   useEffect(() => {
-    store.loadSession(dayLabel, sessionDate)
+    void store.loadSession(dayLabel, sessionDate).then(async () => {
+      if (start === null) return
+      await store.startSession(dayLabel, startWith, sessionDate)
+      onStarted()
+    })
   }, [dayLabel, activeId, sessionDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const block = useBlockStore(s => s.block)
@@ -204,6 +213,7 @@ function DayView({ dayLabel, forearmFatigue, sessionDate }: DayViewProps) {
           onSwapExercise={(exerciseId, toName) => store.swapExercise(dayLabel, exerciseId, toName, sessionDate)}
           progressions={progressions}
           bbb={bbb}
+          startWith={startWith}
         />
       )}
 
@@ -512,6 +522,12 @@ export default function Workout() {
               dayLabel={selectedDay}
               forearmFatigue={forearmFatigue}
               sessionDate={sessionDate}
+              start={searchParams.get('start')}
+              onStarted={() => setSearchParams(p => {
+                const rest = new URLSearchParams(p)
+                rest.delete('start')
+                return rest
+              }, { replace: true })}
             />
           )}
         </>

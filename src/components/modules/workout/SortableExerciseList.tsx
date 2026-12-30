@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -43,6 +43,8 @@ interface Props {
    * to come down here.
    */
   session?: WorkoutDaySession
+  /** The lift Start session was tapped for: open, and in view, until it is done. */
+  startWith?: string | null
 }
 
 export function SortableExerciseList({
@@ -59,13 +61,21 @@ export function SortableExerciseList({
   onSwapExercise,
   progressions,
   bbb,
+  startWith,
 }: Props) {
   // The first unfinished exercise is open until another is tapped. Finishing one
   // hands the turn back, so the next opens by itself.
+  const pending = exercises.filter(e => e.status === 'pending')
   const [tapped, setTapped] = useState<string | null | undefined>(undefined)
   const openId = tapped === undefined
-    ? exercises.find(e => e.status === 'pending')?.exerciseId
+    ? (pending.find(e => e.exerciseId === startWith) ?? pending[0])?.exerciseId
     : tapped
+
+  const list = useRef<HTMLDivElement>(null)
+  const hasStart = !!startWith && exercises.some(e => e.exerciseId === startWith)
+  useEffect(() => {
+    if (hasStart) list.current?.querySelector('[data-open="true"]')?.scrollIntoView?.({ block: 'center' })
+  }, [hasStart])
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -109,7 +119,7 @@ export function SortableExerciseList({
       }}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div className="space-y-2">
+        <div ref={list} className="space-y-2">
           {exercises.map(ex => (
             <ExerciseCard
               circuit={session ? circuitFor(session, ex.exerciseId) : null}

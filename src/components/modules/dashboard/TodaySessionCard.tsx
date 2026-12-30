@@ -33,9 +33,11 @@ export function TodaySessionCard({ coach }: { coach: Coach }) {
           />
         </>
       ) : (
-        <p style={{ fontSize: 'var(--text-lg)', color: 'var(--ink-dim)' }}>Pick a day in Train and log as you go.</p>
+        <p style={{ fontSize: 'var(--text-lg)', color: 'var(--ink-dim)' }}>Loads the day's workout, ready to log.</p>
       )}
-      <Button variant="primary" size="lg" fullWidth onClick={() => navigate('/workout')}>Start session</Button>
+      <Button variant="primary" size="lg" fullWidth onClick={() => navigate(`/workout?start=${next?.exerciseId ?? ''}`)}>
+        Start session
+      </Button>
     </Card>
   )
 }

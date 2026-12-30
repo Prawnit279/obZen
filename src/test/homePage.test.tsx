@@ -1,7 +1,7 @@
 /** Home: today's readiness, the lift to do, and advice moved here from Progress. Invented dates. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { db } from '@/db/dexie'
 import type { CheckIn, LoggedSet, WorkoutDaySession } from '@/db/dexie'
 import { PROFILE_ID } from '@/config/profiles'
@@ -17,6 +17,7 @@ import { progressTips } from '@/lib/progressTips'
 import { weekPrescription } from '@/lib/block'
 
 const TODAY = '2027-06-09'
+const Train = () => <p>Train is open {useLocation().search}</p>
 const set = (weight: number, reps: number, extra: Partial<LoggedSet> = {}): LoggedSet =>
   ({ setNumber: 1, weight, reps, unit: 'lbs', timestamp: '2027-06-01T12:00:00.000Z', ...extra })
 const session = (date: string, exerciseId: string, sets: LoggedSet[]): WorkoutDaySession => ({
@@ -113,7 +114,7 @@ describe('Home', () => {
   })
   const home = () => render(
     <MemoryRouter><Routes>
-      <Route path="/" element={<Dashboard />} /><Route path="/workout" element={<p>Train is open</p>} />
+      <Route path="/" element={<Dashboard />} /><Route path="/workout" element={<Train />} />
     </Routes></MemoryRouter>
   )
 
@@ -123,7 +124,7 @@ describe('Home', () => {
     expect(screen.getByText(/Training max 340 lb/)).toBeInTheDocument()
     expect(within(screen.getByRole('group', { name: 'Work sets' })).getByText('65%')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
-    expect(screen.getByText('Train is open')).toBeInTheDocument()
+    expect(screen.getByText('Train is open ?start=deadlift')).toBeInTheDocument()
   })
 
   it('leads with the check-in’s warning and folds the rest', async () => {

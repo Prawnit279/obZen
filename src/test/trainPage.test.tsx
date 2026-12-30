@@ -76,3 +76,42 @@ describe('the exercise list in Train', () => {
     expect(screen.getByRole('button', { name: 'Finish workout' })).toBeInTheDocument()
   })
 })
+
+describe('Start session on Home', () => {
+  const start = async (lift: string) => {
+    render(<MemoryRouter initialEntries={[`/workout?start=${lift}`]}><Workout /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Finish workout' }, { timeout: 5000 })
+  }
+  const today = () => db.workoutDaySessions.where('date').equals(TODAY).count()
+
+  it('loads the day and opens it at the lift', async () => {
+    await db.workoutDaySessions.clear()
+    await start('deadlift')
+    expect(await isOpen(/^Deadlift.*0 sets$/)).toBe(true)
+    expect(await isOpen(/^Weighted Pull-ups/)).toBe(false)
+    expect(await today()).toBe(0)
+  })
+
+  it('puts the lift first when the day does not hold it', async () => {
+    await db.workoutDaySessions.clear()
+    await start('bench-press')
+    expect(await isOpen(/^Bench Press/)).toBe(true)
+    expect(Object.values(useWorkoutDayStore.getState().sessions)[0].order.slice(0, 2)).toEqual(['bench-press', 'weighted-pull-ups'])
+  })
+
+  it('leaves a day already under way as it stands', async () => {
+    await start('bench-press')
+    expect(await isOpen(/^Deadlift.*1 set$/)).toBe(true)
+    expect(screen.queryByRole('button', { name: /^Bench Press/ })).toBeNull()
+  })
+
+  it('does not bring back a lift taken out after starting', async () => {
+    await db.workoutDaySessions.clear()
+    await start('bench-press')
+    await useWorkoutDayStore.getState().removeExercise('Day 1', 'bench-press', TODAY)
+    fireEvent.click(screen.getByRole('button', { name: 'History' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Program' }))
+    expect(await isOpen(/^Weighted Pull-ups/)).toBe(true)
+    expect(screen.queryByRole('button', { name: /^Bench Press/ })).toBeNull()
+  })
+})

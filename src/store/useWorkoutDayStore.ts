@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { db } from '@/db/dexie'
 import type { WorkoutDaySession, ExerciseSessionState, LoggedSet, DayLabel, Circuit } from '@/db/dexie'
 import { todayISO } from '@/lib/utils'
-import { getProgram, formatTarget, toExerciseId, LIBRARY_BY_ID } from '@/data/obzen-program'
+import { getProgram, formatTarget, toExerciseId, exerciseNameFor, LIBRARY_BY_ID } from '@/data/obzen-program'
 import {
   addCircuit, removeCircuit, setCircuitRounds, removeFromCircuit, emptyCircuitIds,
 } from '@/lib/circuits'
@@ -49,6 +49,8 @@ interface WorkoutDayState {
 
   loadSession: (dayLabel: DayLabel, date?: string) => Promise<void>
   loadTemplate: (dayLabel: DayLabel, date?: string) => Promise<void>
+  /** Home's Start session: the day's template, plus the lift when the day lacks it. */
+  startSession: (dayLabel: DayLabel, liftId: string | null, date?: string) => Promise<void>
   completeSession: (dayLabel: DayLabel, date?: string) => Promise<void>
   updateExerciseStatus: (dayLabel: DayLabel, exerciseId: string, status: ExerciseSessionState['status'], date?: string) => Promise<void>
   addLoggedSet: (dayLabel: DayLabel, exerciseId: string, set: LoggedSet, date?: string) => Promise<void>
@@ -198,6 +200,32 @@ export const useWorkoutDayStore = create<WorkoutDayState>((set, get) => {
           },
         },
       }))
+    },
+
+    // A day with something logged is under way, so it is left as it stands: the
+    // lift Home shows moves on once a top set is made. In memory only, for the
+    // reason `loadTemplate` gives.
+    startSession: async (dayLabel, liftId, date = todayISO()) => {
+      const key = `${activeProfile()}::${dayLabel}::${date}`
+      const session = get().sessions[key]
+      if (!session || sessionHasActivity(session)) return
+
+      if (session.exercises.length === 0) await get().loadTemplate(dayLabel, date)
+      if (!liftId) return
+      set(st => {
+        const day = st.sessions[key]
+        if (!day || day.order.includes(liftId)) return {}
+        const lift: ExerciseSessionState = {
+          exerciseId: liftId, name: exerciseNameFor(liftId), muscle: LIBRARY_BY_ID[liftId]?.muscle,
+          status: 'pending', sets: [], addedFrom: 'library',
+        }
+        return {
+          sessions: {
+            ...st.sessions,
+            [key]: { ...day, exercises: [lift, ...day.exercises], order: [liftId, ...day.order] },
+          },
+        }
+      })
     },
 
     // Mark the day's workout complete (stamps completedAt for history/streaks).
