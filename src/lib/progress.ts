@@ -369,16 +369,14 @@ export interface RepPR {
 export interface ExercisePRs {
   exerciseId: string
   name: string
-  /** Heaviest weight lifted at each rep count 1–12, when one exists. */
+  /** Heaviest weight lifted at each rep count, however high, when one exists. */
   byRep: RepPR[]
   /** All-time best e1RM and the session that set it. */
   bestE1RM?: { e1rm: number; date: string }
 }
 
-const MAX_PR_REPS = 12
-
 /**
- * Best weight at each rep count 1–12 plus the all-time e1RM PR, for one exercise.
+ * Best weight at each rep count plus the all-time e1RM PR, for one exercise.
  *
  * Scoped to `load`-tracking exercises: "heaviest weight" as a personal record
  * only makes sense when a heavier logged weight means more resistance overcome.
@@ -406,7 +404,6 @@ export function exercisePRs(
     if (!ex) continue
 
     for (const s of realSets(ex)) {
-      if (s.reps < 1 || s.reps > MAX_PR_REPS) continue
       const weightKg = loadedWeightKg(exerciseId, s)
       const current = byRep.get(s.reps)
       if (!current || weightKg > current.weightKg) {

@@ -352,9 +352,9 @@ describe('exercisePRs', () => {
     expect(prs.bestE1RM?.e1rm).toBeCloseTo(150 + BAR, 2)
     expect(prs.bestE1RM?.date).toBe('2026-08-08')
   })
-  it('ignores rep counts above 12', () => {
-    const prs = exercisePRs([session('2026-08-01', 'deadlift', [set(40, 20)])], 'deadlift')
-    expect(prs.byRep).toHaveLength(0)
+  it('counts a set however many reps it held', () => {
+    const [pr] = recentPRs([session('2026-08-01', 'pull-ups', [set(0, 9), set(0, 15)])])
+    expect(pr.reps).toBe(15)
   })
   it('resolves the display name from the library', () => {
     expect(exercisePRs(sessions, 'deadlift').name).toBe('Deadlift')
