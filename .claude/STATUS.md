@@ -131,13 +131,18 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   the lift's last session, so sessions already judged keep their result.
 - Three day templates (Pull/Legs/Arms, Zercher/Quad/Shoulders, Posterior/Delts)
   load as a starting point; slots beyond them start empty.
-- Set-by-set logging, drag-to-reorder, swap, add from a **121-exercise
+- Set-by-set logging, drag-to-reorder, swap, add from a **141-exercise
   library**. The catalog is derived from both programme templates plus their
   swaps and `EXTRA_LIBRARY`; the free-weight set added there covers EZ bar (six
   movements, the first in the app), barbell, dumbbell, and the cable, machine
-  and kettlebell work that came with them. Every entry has a movement
-  animation — a test enforces it, so a library addition without one fails.
-- The picker groups those 121 into **29 families by parent lift**
+  and kettlebell work that came with them. Every entry but
+  the 15 newest has a movement animation. A test enforces it, so any other
+  addition without one fails.
+- **Train → Exercises** lists the whole catalog by style (Powerlifting,
+  Calisthenics, Kettlebell), then by muscle, with an equipment filter. The sorting
+  is `src/lib/exerciseStyle.ts`. Kettlebell drills carry no sets or reps, and 15
+  new movements have no animation yet (named in `exerciseGuides.test.ts`).
+- The picker groups those 141 into **29 families by parent lift**
   (`exercise-families.ts`) — Squat, Deadlift, Curl, Rear Delt and so on.
   Families are collapsed while browsing, so the list reads as an index, and
   open automatically while searching, because a hit inside a collapsed family
