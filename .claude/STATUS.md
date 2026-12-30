@@ -1,5 +1,5 @@
 # obZen — Build Status
-Last updated: 2026-12-29 | SHA: 0e2ce438
+Last updated: 2026-12-30
 
 Local-first training and drum-practice PWA. One profile, one device, no
 account, no server. Everything lives in IndexedDB and localStorage, and a JSON
@@ -10,9 +10,7 @@ backup is the only way data leaves the phone.
 ## Shape of the app
 
 **Navigation:** Home · Train · **Plan** · Progress · More. Plan took the slot
-Drums vacated and Calendar stepped back into More — it is a month grid you
-visit deliberately, not something consulted between sets. The sidebar has the
-room and keeps both. Drums is hidden behind `SHOW_DRUMS`, off — the section is
+Drums vacated. Drums is hidden behind `SHOW_DRUMS`, off — the section is
 intact in the tree, not deleted, so turning the flag back on restores it whole.
 
 **One kit of parts** (`components/ui`): `RowLink` for a list of links, `Fold` and
@@ -42,7 +40,7 @@ are. Name, Ayurvedic type and training days are editable in Settings; key lifts
 and which Progress panels appear stay in `config/profiles.ts` as programme data.
 
 **Feature flags** (`config/features.ts`), all currently off: Nutrition, Yoga,
-Vedic, Astrology, Drums. Yoga's screens and data are still in the tree — its
+Vedic, Astrology, Drums, Calendar, Projects, Meetings and the Ayurveda log. Yoga's screens and data are still in the tree — its
 programme is also the source of fifteen library exercises, so it cannot simply
 be deleted. Drums is the same shape and for the same reason: the flag gates the
 route, both nav surfaces and the dashboard chart, and nothing was removed.
@@ -89,8 +87,8 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
 - **The coach** (`lib/coach.ts`, `useCoach`, on Home, Train and Plan) gives tips from rules
   Pronit approved, each with its source in a comment. Sore areas are the
   questionnaire's `injuries` answer, so they stay on the device: anything that
-  loads one gets no nudge to do more, there or in Train. Front lever and pistol
-  squat steps are approved but not built: they need new exercises.
+  loads one gets no nudge to do more, there or in Train. Front lever steps are
+  approved but not built. The pistol squat has its steps in the catalog.
 - Tinted surfaces mix from `--accent-rgb` / `--accent-soft-rgb` /
   `--accent-deep-rgb` rather than literal violet rgba. Until they did, every
   theme wore a violet wash: a selected day tab came out lavender in the blue
@@ -100,7 +98,7 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
   bare hex — a chart fill survived the first pass that way.
 - PWA: service worker, manifest, offline-first
 - GitHub Pages deploy on every push to main, with the tests gating it
-- **1,295 tests**, `src/lib` at 96% of statements
+- **1,350+ tests**, `src/lib` at 96% of statements
 - All type sizes come from `--text-*` tokens (globals.css) — no hardcoded
   `fontSize`/`text-[Npx]` anywhere, including SVG (which needs
   `style={{ fontSize: 'var(...)' }}`, not the `fontSize="N"` attribute — a
@@ -141,7 +139,9 @@ route, both nav surfaces and the dashboard chart, and nothing was removed.
 - **Train → Exercises** lists the whole catalog by style (Powerlifting,
   Calisthenics, Kettlebell), then by muscle, with an equipment filter. The sorting
   is `src/lib/exerciseStyle.ts`. Kettlebell drills carry no sets or reps, and 15
-  new movements have no animation yet (named in `exerciseGuides.test.ts`).
+  new movements have no animation yet (named in `exerciseGuides.test.ts`). The plus
+  beside each exercise adds it to today's session; nothing is saved until a set
+  is logged.
 - The picker groups those 141 into **29 families by parent lift**
   (`exercise-families.ts`) — Squat, Deadlift, Curl, Rear Delt and so on.
   Families are collapsed while browsing, so the list reads as an index, and
@@ -193,12 +193,12 @@ The stat row stays above the tabs. Then:
 - `data/programs.ts` holds four: **5/3/1**, **Boring But Big** and **Tactical
   Barbell** are `available`; **Bigger Leaner Stronger** is `needs-source` and
   prescribes nothing.
-- **Tactical Barbell** has Operator, Fighter, Zulu (Standard) and Gladiator, six
-  weeks each, copied from the tables in the book and pinned by a test. Each lift
+- **Tactical Barbell** has Operator, Fighter, Zulu Standard, Zulu I/A, Gladiator
+  and Mass, six weeks each, copied from the tables in the book and pinned by a test. Each lift
   walks its own sessions in the log; a session counts once every set is made at
   the asked weight. The max only moves when the lifter changes it. Operator and
-  Gladiator work off a training max, Fighter and Zulu off a one-rep max. Barbell
-  lifts only. Not included: Zulu I/A and Mass. The book's Zulu week 5 asks 85%
+  Gladiator work off a training max, the other four off a one-rep max. Barbell
+  lifts only. The book's Zulu week 5 asks 85%
   of one half and 80% of the other on the last session; the app uses 80%.
 - **A 20-question intake** (`data/intake-questions.ts`) across six sections,
   each question recording what it drives. A skipped question is absent, never
@@ -212,7 +212,7 @@ The stat row stays above the tabs. Then:
   block, or choosing a template and its lifts, goes through `StartBlockSheet`.
 
 ### Everything else
-Drums (timer, 39 rudiments, songs, jams, book library, PDF viewer), Calendar,
+In the tree but switched off: Drums (timer, 39 rudiments, songs, jams, book library, PDF viewer), Calendar,
 Meetings, Projects kanban.
 
 **Settings** is ordered by what you do with it: the two cards you edit

@@ -1,4 +1,8 @@
 # obZen — Project Memory
+
+> **Kept as history (September 2026).** The current status is in
+> [`.claude/STATUS.md`](../.claude/STATUS.md).
+
 _Authoritative status: 2026-08-09. Supersedes the 2026-07-17 version._
 
 ## What it is

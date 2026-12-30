@@ -1,5 +1,8 @@
 # obZen — Project Status
 
+> **Kept as history (September 2026).** The current status is in
+> [`.claude/STATUS.md`](../.claude/STATUS.md).
+
 > Snapshot of how the app is put together and why, written to bring a new
 > session (or a new pair of eyes) up to speed without re-deriving decisions.
 > Last updated at commit `7d54baf6`.
