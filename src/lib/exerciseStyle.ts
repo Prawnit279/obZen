@@ -1,4 +1,4 @@
-import { EXERCISE_MOTIONS } from '@/data/exercise-motions'
+import { EXERCISE_EQUIPMENT } from '@/data/exercise-equipment'
 import { toExerciseId } from '@/data/obzen-program'
 import type { LibraryExercise } from '@/data/obzen-program'
 import { barWeightLbFor, DEFAULT_BAR_LB, EZ_BAR_LOADED } from './barWeight'
@@ -16,13 +16,13 @@ export function equipmentFor(ex: LibraryExercise): Equipment {
   const id = toExerciseId(ex.name)
   if (EZ_BAR_LOADED.has(id)) return 'ez-bar'
   if (barWeightLbFor(id) === DEFAULT_BAR_LB || ANCHORED_BARBELL.has(id)) return 'barbell'
-  return EXERCISE_MOTIONS[id]?.equipment === 'dumbbell' ? 'dumbbell' : 'machine'
+  return EXERCISE_EQUIPMENT[id] === 'dumbbell' ? 'dumbbell' : 'machine'
 }
 
 export function styleFor(ex: LibraryExercise): ExerciseStyle {
   const id = toExerciseId(ex.name)
   if (id.startsWith('kettlebell-')) return 'kettlebell'
-  const equipment = EXERCISE_MOTIONS[id]?.equipment
+  const equipment = EXERCISE_EQUIPMENT[id]
   // A timed carry is still a dumbbell lift.
   if (equipment === 'dumbbell') return 'power'
   return equipment === 'fixedBar' || ex.trackingMode !== 'load' || ex.bodyweightFactor || BODYWEIGHT.has(id)

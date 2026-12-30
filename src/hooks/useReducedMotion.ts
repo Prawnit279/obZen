@@ -13,11 +13,9 @@ function prefersReduced(): boolean {
 /**
  * Whether the viewer has asked their OS to reduce motion.
  *
- * Read in JS rather than left to a stylesheet because the exercise figures
- * animate with SMIL, and SMIL ignores CSS: `display: none` on an <animate>
- * element computes to `none` and the animation keeps running regardless
- * (verified in Chrome — the animated value advances exactly as it does with
- * the rule absent). Skipping the elements is what actually stops them.
+ * Nothing uses it while the exercise figures are being redrawn. The new ones
+ * are looping images, which no stylesheet can stop: the still has to be shown
+ * instead, and this is what decides.
  *
  * CSS-animated figures — the yoga poses — are fine with `animation: none` in a
  * reduced-motion media query and do not need this.

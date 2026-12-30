@@ -3,8 +3,6 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Repeat } from 'lucide-react'
 import { guideFor, coreDetailFor, MUSCLE_LABEL } from '@/data/exercise-guides'
 import { MuscleFigure, MUSCLE_PRIMARY_COLOR, MUSCLE_SECONDARY_COLOR } from './MuscleFigure'
-import { ExerciseAnimation } from './ExerciseAnimation'
-import { motionFor } from '@/data/exercise-motions'
 import { libraryFor, toExerciseId } from '@/data/obzen-program'
 
 interface Props {
@@ -46,7 +44,6 @@ export function ExerciseDetailSheet({
 }: Props) {
   const guide = guideFor(exerciseId, muscle)
   const swaps = libraryFor(exerciseId)?.swaps ?? []
-  const motion = motionFor(exerciseId)
   const detail = coreDetailFor(exerciseId)
 
   // Swapping replaces the slot outright, so anything already logged is lost.
@@ -64,9 +61,6 @@ export function ExerciseDetailSheet({
   return (
     <Sheet title={name} subtitle={target} onClose={onClose} noPadding>
       <div className="p-4 space-y-5">
-          {/* The movement itself */}
-          {motion && <ExerciseAnimation motion={motion} label={name} />}
-
           {/* What it works */}
           {guide && (
             <section>

@@ -2,8 +2,8 @@
  * Guides for the free-weight additions — EZ bar, barbell, dumbbell, and the
  * cable and machine movements that came with them.
  *
- * Separate module for the same reason the motion table is split: `exercise-
- * guides.ts` is near the file-size budget. It merges this in.
+ * Separate module because `exercise-guides.ts` is near the file-size budget. It
+ * merges this in.
  *
  * Worth writing rather than leaning on the group fallback: `arms` falls back to
  * biceps *and* triceps, so without an entry a skull crusher highlights the

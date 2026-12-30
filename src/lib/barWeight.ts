@@ -7,11 +7,11 @@
  * you typed stays the number you typed, and the correction cannot be applied
  * twice.
  *
- * Which lifts count comes from the `equipment` tag on the motion table rather
+ * Which lifts count comes from the tag in `exercise-equipment.ts` rather
  * than from matching names, because the names lie in both directions: "Bench
  * Press" and "Deadlift" carry a bar without saying so, while several lifts
  * tagged `bar` are not loaded by a free 45 lb bar at all. Those are listed as
- * exclusions below, each with its reason, so a lift added to the motion table
+ * exclusions below, each with its reason, so a lift tagged `bar`
  * later is picked up automatically and only the genuine exceptions need
  * maintaining. The EZ-bar lifts are the second kind of exception: genuinely
  * bar-loaded, but by a lighter bar than the tag implies.
@@ -21,7 +21,7 @@
  * an import cycle.
  */
 
-import { EXERCISE_MOTIONS } from '@/data/exercise-motions'
+import { EXERCISE_EQUIPMENT } from '@/data/exercise-equipment'
 import { canonicalExerciseId } from '@/data/exercise-renames'
 
 /** A standard Olympic barbell. */
@@ -52,10 +52,8 @@ export const DEFAULT_BAR_LB = 45
 export const EZ_BAR_LB = 25
 
 /**
- * Tagged `bar` and drawn as one, but racked on an EZ bar rather than an Olympic
- * one. Listed by id because the motion table has a single `bar` tag: the
- * renderer wants a bar through both hands for these, and the load maths wants a
- * lighter one.
+ * Tagged `bar`, but racked on an EZ bar rather than an Olympic one, so the load
+ * maths wants a lighter one.
  */
 export const EZ_BAR_LOADED: ReadonlySet<string> = new Set([
   'ez-bar-curl',
@@ -81,7 +79,7 @@ export const NOT_BAR_LOADED: ReadonlySet<string> = new Set([
 
 /**
  * Bar weight in pounds for a logged exercise, or 0 when the movement is not
- * bar-loaded. Unknown ids — custom additions the motion table has never heard
+ * bar-loaded. Unknown ids — custom additions the equipment list has never heard
  * of — get 0, because guessing a bar onto an unknown movement would silently
  * inflate it.
  */
@@ -93,7 +91,7 @@ export function barWeightLbFor(exerciseId: string, mode: BarMode = 'with-bar'): 
   const id = canonicalExerciseId(exerciseId)
   if (NOT_BAR_LOADED.has(id)) return 0
   if (EZ_BAR_LOADED.has(id)) return EZ_BAR_LB
-  return EXERCISE_MOTIONS[id]?.equipment === 'bar' ? DEFAULT_BAR_LB : 0
+  return EXERCISE_EQUIPMENT[id] === 'bar' ? DEFAULT_BAR_LB : 0
 }
 
 

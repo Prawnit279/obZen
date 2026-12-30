@@ -5,14 +5,14 @@
  * was logged, and nothing rewrites that stored value — the same rule the bar
  * weight follows. So renaming a movement in the catalog strands every set
  * already logged under the old slug: the lift loses its name, its tracking mode
- * and its animation, and the history shows a raw slug instead.
+ * and the history shows a raw slug instead.
  *
  * Mapping old id to new here keeps that history attached. Entries are permanent
  * once added; a logged session from any past build has to keep resolving.
  *
  * A leaf module on purpose. Everything a logged id reaches resolves through it —
  * `libraryFor` (and so `exerciseNameFor`, `trackingModeFor`, `bodyweightFactorFor`),
- * `motionFor`, `guideFor`, `coreDetailFor`, `barWeightLbFor`, and the picker's
+ * `guideFor`, `coreDetailFor`, `barWeightLbFor`, and the picker's
  * already-added check — and none of them should have to import each other to do
  * so. A lookup that skips it fails silently: the set stays in the database and
  * quietly stops matching the catalog.

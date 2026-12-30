@@ -4,7 +4,6 @@ import {
 } from '@/data/exercise-families'
 import { EXERCISE_LIBRARY, toExerciseId, libraryFor, exerciseNameFor } from '@/data/obzen-program'
 import { canonicalExerciseId, RENAMED_EXERCISE_IDS } from '@/data/exercise-renames'
-import { motionFor } from '@/data/exercise-motions'
 import { guideFor } from '@/data/exercise-guides'
 import { barWeightLbFor } from '@/lib/barWeight'
 
@@ -173,9 +172,7 @@ describe('renamed movements keep their history', () => {
     expect(exerciseNameFor(OLD)).toBe('Rear Delt Fly Machine')
   })
 
-  it('still finds the animation and the guide', () => {
-    expect(motionFor(OLD)).toBeDefined()
-    expect(motionFor(OLD)).toBe(motionFor(NEW))
+  it('still finds the guide', () => {
     expect(guideFor(OLD, 'shoulders')).toEqual(guideFor(NEW, 'shoulders'))
   })
 
@@ -188,7 +185,7 @@ describe('renamed movements keep their history', () => {
   })
 
   it('keeps the bar weight attached across a rename', () => {
-    // barWeightLbFor resolves the id itself rather than borrowing motionFor, so
+    // barWeightLbFor resolves the id itself, so
     // it needs its own guard: this is the lookup that silently drops 45 lb off
     // a lift's whole history if it stops following renames.
     for (const [from, to] of Object.entries(RENAMED_EXERCISE_IDS)) {

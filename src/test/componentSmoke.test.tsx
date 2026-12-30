@@ -6,7 +6,7 @@
  * crash inside a component that nothing mounts is invisible to `tsc` and to the
  * pure-function suite, and surfaces only as a blank screen. These six had no
  * test mounting them at all. Mounting each one under real data — the shipped
- * motion table, the shipped guides, seeded sessions — is the point; the
+ * guides, seeded sessions — is the point; the
  * assertions stay behavioural so the SVG geometry can be redrawn freely.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -17,7 +17,6 @@ import userEvent from '@testing-library/user-event'
 import { db } from '@/db/dexie'
 import type { LoggedSet } from '@/db/dexie'
 import { useProfileStore } from '@/store/useProfileStore'
-import { ExerciseAnimation } from '@/components/modules/workout/ExerciseAnimation'
 import { MuscleFigure } from '@/components/modules/workout/MuscleFigure'
 import { ExerciseDetailSheet } from '@/components/modules/workout/ExerciseDetailSheet'
 import { ProgressOverloadChart } from '@/components/modules/workout/progress/ProgressOverloadChart'
@@ -25,7 +24,6 @@ import { DailyMuscleLoadChart } from '@/components/modules/workout/progress/Dail
 import { FiveThreeOneCard } from '@/components/modules/workout/tools/FiveThreeOneCard'
 import { OneRmCard } from '@/components/modules/workout/tools/OneRmCard'
 import { WilksDotsCard } from '@/components/modules/workout/tools/WilksDotsCard'
-import { EXERCISE_MOTIONS } from '@/data/exercise-motions'
 import { MUSCLE_LABEL } from '@/data/exercise-guides'
 import type { MuscleId } from '@/data/exercise-guides'
 import { PROFILES } from '@/config/profiles'
@@ -108,175 +106,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// ── ExerciseAnimation ────────────────────────────────────────────────────────
-
-describe('ExerciseAnimation — renders without crashing', () => {
-  const ids = Object.keys(EXERCISE_MOTIONS)
-
-  it('mounts every motion in the shipped table', () => {
-    expect(ids.length).toBeGreaterThan(0)
-    for (const id of ids) {
-      const { container, unmount } = render(
-        <ExerciseAnimation motion={EXERCISE_MOTIONS[id]} label={id} />
-      )
-      expect(container.querySelector('svg')).not.toBeNull()
-      unmount()
-    }
-  })
-
-  it('emits no NaN geometry for any motion', () => {
-    // The renderer derives every coordinate from the pose data. A missing joint
-    // or a bad spread calculation shows up as NaN in an attribute rather than
-    // as a thrown error, so the figure silently disappears instead of crashing.
-    const bad: string[] = []
-    for (const id of ids) {
-      const { container, unmount } = render(
-        <ExerciseAnimation motion={EXERCISE_MOTIONS[id]} label={id} />
-      )
-      if (numericAttributes(container).some(v => v.includes('NaN'))) bad.push(id)
-      unmount()
-    }
-    expect(bad).toEqual([])
-  })
-
-  it('labels the figure with the exercise name', () => {
-    render(<ExerciseAnimation motion={EXERCISE_MOTIONS['barbell-squat']} label="Barbell Squat" />)
-    expect(screen.getByRole('img', { name: /animated demonstration of barbell squat/i })).toBeInTheDocument()
-  })
-
-  it('shows the motion caption', () => {
-    const motion = EXERCISE_MOTIONS['deadlift']
-    render(<ExerciseAnimation motion={motion} label="Deadlift" />)
-    expect(screen.getByText(motion.caption)).toBeInTheDocument()
-  })
-
-  it('animates each drawn element', () => {
-    // SMIL <animate> children are the whole mechanism — a figure with none is
-    // a still frame, which is what a broken timing helper would produce.
-    const { container } = render(
-      <ExerciseAnimation motion={EXERCISE_MOTIONS['barbell-squat']} label="Barbell Squat" />
-    )
-    expect(container.querySelectorAll('animate').length).toBeGreaterThan(0)
-  })
-
-  it('draws a bench for both the profile and the head-on rig', () => {
-    // Regression guard: the head-on bench rect is centred on the body rather
-    // than following the pose's x, and previously rendered off-canvas.
-    const benched = ids.filter(id => EXERCISE_MOTIONS[id].bench)
-    expect(benched.length).toBeGreaterThan(0)
-
-    for (const id of benched) {
-      const { container, unmount } = render(
-        <ExerciseAnimation motion={EXERCISE_MOTIONS[id]} label={id} />
-      )
-      const rects = Array.from(container.querySelectorAll('rect'))
-      expect(rects.length, `${id} draws no bench`).toBeGreaterThan(0)
-      // Inside the 200-unit canvas, at a real width.
-      for (const r of rects) {
-        const x = Number(r.getAttribute('x'))
-        const w = Number(r.getAttribute('width'))
-        expect(x, `${id} bench x`).toBeGreaterThanOrEqual(0)
-        expect(x + w, `${id} bench right edge`).toBeLessThanOrEqual(200)
-        expect(w, `${id} bench width`).toBeGreaterThan(0)
-      }
-      unmount()
-    }
-  })
-
-  it('omits the floor line when the motion opts out', () => {
-    const grounded = ids.find(id => EXERCISE_MOTIONS[id].ground !== false)!
-    const airborne = ids.find(id => EXERCISE_MOTIONS[id].ground === false)!
-
-    const a = render(<ExerciseAnimation motion={EXERCISE_MOTIONS[grounded]} label={grounded} />)
-    const withGround = a.container.querySelectorAll('line[stroke-dasharray]').length
-    a.unmount()
-
-    const b = render(<ExerciseAnimation motion={EXERCISE_MOTIONS[airborne]} label={airborne} />)
-    const withoutGround = b.container.querySelectorAll('line[stroke-dasharray]').length
-
-    expect(withGround).toBeGreaterThan(0)
-    expect(withoutGround).toBe(0)
-  })
-
-  it('hangs loaded iron only on the movements that carry it', () => {
-    // Bars and dumbbells are loaded, so they draw in the iron and plate tokens.
-    // A pull-up bar is fixed apparatus and a bodyweight movement holds nothing,
-    // so neither should put iron in the lifter's hands.
-    const byEquipment = (kind: string) => ids.find(id => EXERCISE_MOTIONS[id].equipment === kind)
-
-    for (const kind of ['bar', 'dumbbell'] as const) {
-      const id = byEquipment(kind)
-      expect(id, `no motion uses ${kind}`).toBeDefined()
-      const { container, unmount } = render(
-        <ExerciseAnimation motion={EXERCISE_MOTIONS[id!]} label={id!} />
-      )
-      expect(container.innerHTML, `${kind} draws no iron`).toContain('--equip-iron')
-      expect(container.innerHTML, `${kind} draws no plates`).toContain('--equip-plate')
-      unmount()
-    }
-
-    for (const kind of ['fixedBar', 'none'] as const) {
-      const id = byEquipment(kind)
-      expect(id, `no motion uses ${kind}`).toBeDefined()
-      const { container, unmount } = render(
-        <ExerciseAnimation motion={EXERCISE_MOTIONS[id!]} label={id!} />
-      )
-      expect(container.innerHTML, `${kind} loads the lifter up`).not.toContain('--equip-iron')
-      unmount()
-    }
-  })
-
-  it('holds the opening pose when the viewer prefers reduced motion', () => {
-    // SMIL ignores CSS, so the <animate> elements have to be left out rather
-    // than hidden. Every shape carries pose 0 in its own attributes, so what
-    // remains is the first frame, standing still.
-    const motion = EXERCISE_MOTIONS['barbell-squat']
-    const moving = render(<ExerciseAnimation motion={motion} label="Barbell Squat" />)
-    const movingLimb = moving.container.querySelector('line[stroke-width="8"]')!
-    const movingY = movingLimb.getAttribute('y1')
-    moving.unmount()
-
-    prefersReducedMotion(true)
-    const { container } = render(<ExerciseAnimation motion={motion} label="Barbell Squat" />)
-
-    expect(container.querySelectorAll('animate').length).toBe(0)
-    // Same first frame as the animated figure — the shapes are all still there.
-    expect(container.querySelectorAll('line').length).toBeGreaterThan(0)
-    expect(container.querySelector('line[stroke-width="8"]')!.getAttribute('y1')).toBe(movingY)
-    expect(movingY).toBe(String(motion.poses[0].hip[1]))
-  })
-
-  it('describes a still figure as a starting position, not a demonstration', () => {
-    prefersReducedMotion(true)
-    render(<ExerciseAnimation motion={EXERCISE_MOTIONS['deadlift']} label="Deadlift" />)
-    expect(screen.getByRole('img', { name: /starting position for deadlift/i })).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /animated demonstration/i })).not.toBeInTheDocument()
-  })
-
-  it('keeps every motion drawable with animation switched off', () => {
-    prefersReducedMotion(true)
-    for (const id of ids) {
-      const { container, unmount } = render(
-        <ExerciseAnimation motion={EXERCISE_MOTIONS[id]} label={id} />
-      )
-      expect(container.querySelectorAll('animate').length, `${id} still animates`).toBe(0)
-      expect(numericAttributes(container).some(v => v.includes('NaN')), `${id} NaN`).toBe(false)
-      unmount()
-    }
-  })
-
-  it('takes every colour from a CSS variable', () => {
-    const { container } = render(
-      <ExerciseAnimation motion={EXERCISE_MOTIONS['bench-press']} label="Bench Press" />
-    )
-    const colours = Array.from(container.querySelectorAll('svg *')).flatMap(el =>
-      ['fill', 'stroke'].map(a => el.getAttribute(a)).filter((v): v is string => !!v && v !== 'none')
-    )
-    expect(colours.length).toBeGreaterThan(0)
-    expect(colours.filter(c => !c.startsWith('var(--'))).toEqual([])
-  })
-})
-
 // ── MuscleFigure ─────────────────────────────────────────────────────────────
 
 describe('MuscleFigure — renders without crashing', () => {
@@ -324,7 +153,7 @@ describe('MuscleFigure — renders without crashing', () => {
 // ── ExerciseDetailSheet ──────────────────────────────────────────────────────
 
 describe('ExerciseDetailSheet — renders without crashing', () => {
-  it('shows the movement, its muscles and its steps', () => {
+  it('shows its muscles and its steps, and no stick figure', () => {
     render(
       <ExerciseDetailSheet
         exerciseId="deadlift" name="Deadlift" muscle="legs" target="4 × 5"
@@ -333,13 +162,13 @@ describe('ExerciseDetailSheet — renders without crashing', () => {
     )
     expect(screen.getByRole('heading', { name: 'Deadlift' })).toBeInTheDocument()
     expect(screen.getByText('4 × 5')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /animated demonstration of deadlift/i })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /animated demonstration/i })).toBeNull()
     expect(screen.getByRole('img', { name: /front view of the muscles worked/i })).toBeInTheDocument()
     expect(screen.getByText(/how to perform it/i)).toBeInTheDocument()
     expect(screen.getByText(/setting up/i)).toBeInTheDocument()
   })
 
-  it('mounts for an exercise with no guide and no motion', () => {
+  it('mounts for an exercise with no guide', () => {
     render(<ExerciseDetailSheet exerciseId="not-a-real-lift" name="Mystery Lift" onClose={() => {}} />)
     expect(screen.getByText(/no guide for this movement yet/i)).toBeInTheDocument()
   })

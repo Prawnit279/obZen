@@ -97,7 +97,7 @@ backups restore with holes. The code is in git before that date.
   bare hex — a chart fill survived the first pass that way.
 - PWA: service worker, manifest, offline-first
 - GitHub Pages deploy on every push to main, with the tests gating it
-- **1,280+ tests**, `src/lib` at 96% of statements
+- **1,200+ tests**, `src/lib` at 96% of statements
 - All type sizes come from `--text-*` tokens (globals.css) — no hardcoded
   `fontSize`/`text-[Npx]` anywhere, including SVG (which needs
   `style={{ fontSize: 'var(...)' }}`, not the `fontSize="N"` attribute — a
@@ -132,13 +132,10 @@ backups restore with holes. The code is in git before that date.
   library**. The catalog is derived from both programme templates plus their
   swaps and `EXTRA_LIBRARY`; the free-weight set added there covers EZ bar (six
   movements, the first in the app), barbell, dumbbell, and the cable, machine
-  and kettlebell work that came with them. Every entry but
-  the 15 newest has a movement animation. A test enforces it, so any other
-  addition without one fails.
+  and kettlebell work that came with them.
 - **Train → Exercises** lists the whole catalog by style (Powerlifting,
   Calisthenics, Kettlebell), then by muscle, with an equipment filter. The sorting
-  is `src/lib/exerciseStyle.ts`. Kettlebell drills carry no sets or reps, and 15
-  new movements have no animation yet (named in `exerciseGuides.test.ts`). The plus
+  is `src/lib/exerciseStyle.ts`. Kettlebell drills carry no sets or reps. The plus
   beside each exercise adds it to today's session; nothing is saved until a set
   is logged.
 - The picker groups those 141 into **29 families by parent lift**
@@ -232,7 +229,7 @@ A folded section that says nothing only costs a tap.
 - **The bar counts.** Sets are logged as plates; the bar is added wherever load
   is computed, for 22 Olympic-bar lifts at 45 lb and 6 EZ-bar lifts at 25 lb.
   Stored values are never rewritten, so it cannot be applied twice. Which lifts
-  count comes from the motion table's `equipment` tag, with two id lists for the
+  count comes from the tags in `data/exercise-equipment.ts`, with two id lists for the
   exceptions: the EZ bar (drawn as a bar, but not a 45 lb one) and the six that
   carry no free bar at all (cable stacks, the Smith machine, the landmine, the
   T-bar).
@@ -260,17 +257,15 @@ progress photos, analytics (external tool). Circuits exist but the set logger
 does not yet know about rounds.
 
 ### Traps worth knowing
-- `exercise-motions-data.ts` type-imports from `exercise-motions.ts`, which
-  value-imports the data back. Safe only because that import is `import type`.
-  The same shape now holds for `exercise-motions-extra.ts` and
-  `exercise-guides-extra.ts`, which exist because their parents were at the
-  file-size ceiling. Both tables are merged by the module that owns the types.
+- **The stick figures are gone** (2026-12-30, Pronit: "it looks childish"). A sheet
+  shows the muscle map until rendered anatomical figures replace them, one body
+  posed in Blender (`scripts/figure-render/`).
 - A new theme needs three accent channels as well as its ramp. Ship the ramp
   alone and every tinted surface silently falls back to the violet in `:root`.
 - **Renaming a movement strands its history.** A session stores the slug of the
   name it was logged under and nothing rewrites it, so the old id has to keep
-  resolving: add it to `exercise-renames.ts`, which `libraryFor`, `motionFor`
-  and `guideFor` all pass through. Entries there are permanent. Reverse Pec Deck
+  resolving: add it to `exercise-renames.ts`, which `libraryFor`
+  and `guideFor` both pass through. Entries there are permanent. Reverse Pec Deck
   → Rear Delt Fly Machine is the one that exists, and the test for it is the
   template.
 - `epley1RM` exists twice with different units — `progress.ts` in kg,

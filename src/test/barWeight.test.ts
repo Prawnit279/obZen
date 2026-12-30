@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   barWeightLbFor, isBarLoaded, platesLabel, DEFAULT_BAR_LB, EZ_BAR_LB, EZ_BAR_LOADED, NOT_BAR_LOADED,
 } from '@/lib/barWeight'
-import { EXERCISE_MOTIONS } from '@/data/exercise-motions'
-import { trackingModeFor } from '@/data/obzen-program'
+import { EXERCISE_EQUIPMENT } from '@/data/exercise-equipment'
+import { EXERCISE_LIBRARY, toExerciseId, trackingModeFor } from '@/data/obzen-program'
 import {
   bestE1RM, exerciseTonnage, loadedWeightLb, loadedWeightKg,
   setWeightLb, setLoadKg, lbToKg, kgToLb, sbdTotal,
@@ -27,7 +27,7 @@ describe('barWeightLbFor', () => {
   it('leaves cable and machine work alone even when it is tagged as a bar', () => {
     // The logged number on these is already the whole load.
     for (const id of ['lat-pulldown', 'seated-cable-row', 'smith-machine-squat', 'landmine-press']) {
-      expect(EXERCISE_MOTIONS[id].equipment).toBe('bar')  // the tag really does say bar
+      expect(EXERCISE_EQUIPMENT[id]).toBe('bar')  // the tag really does say bar
       expect(barWeightLbFor(id)).toBe(0)                  // and we still refuse it
     }
   })
@@ -52,14 +52,22 @@ describe('barWeightLbFor', () => {
   })
 
   it('gives the EZ bar its own weight rather than the Olympic one', () => {
-    // These are tagged `bar` because that is what the renderer should draw. The
-    // load maths must not read the tag as 45 lb: a curl logged on a 25 lb bar
+    // The load maths must not read the `bar` tag as 45 lb here: a curl logged on a 25 lb bar
     // would gain twenty pounds it never had.
     for (const id of ['ez-bar-curl', 'ez-bar-skull-crusher', 'ez-bar-upright-row']) {
-      expect(EXERCISE_MOTIONS[id].equipment).toBe('bar')
+      expect(EXERCISE_EQUIPMENT[id]).toBe('bar')
       expect(barWeightLbFor(id)).toBe(EZ_BAR_LB)
     }
     expect(EZ_BAR_LB).toBeLessThan(DEFAULT_BAR_LB)
+  })
+
+  it('has a tag for every catalog lift that names its equipment', () => {
+    // A barbell lift added without one logs 45 lb light, and nothing else says so.
+    const tagFor = (name: string) => /barbell|ez bar/i.test(name) ? 'bar' : /dumbbell|\bdb\b/i.test(name) ? 'dumbbell' : null
+    const wrong = EXERCISE_LIBRARY
+      .filter(e => tagFor(e.name) && EXERCISE_EQUIPMENT[toExerciseId(e.name)] !== tagFor(e.name))
+      .map(e => e.name)
+    expect(wrong).toEqual([])
   })
 
   it('keeps the two exception lists honest', () => {
@@ -68,7 +76,7 @@ describe('barWeightLbFor', () => {
     // construction — `barWeightLbFor` returns one of three values, so the three
     // buckets could never fail to sum. These are the properties that can fail.
     const tagged = new Set(
-      Object.entries(EXERCISE_MOTIONS).filter(([, m]) => m.equipment === 'bar').map(([id]) => id)
+      Object.entries(EXERCISE_EQUIPMENT).filter(([, tag]) => tag === 'bar').map(([id]) => id)
     )
 
     // An exception only means anything for a lift the tag actually caught.
@@ -131,7 +139,7 @@ describe('the bar reaches every metric', () => {
     // `setLoadKg` returns early for assisted lifts, so a bar weight there would
     // be silently ignored. This is the invariant that makes that safe: nothing
     // hangs from a fixed bar and loads a free one at the same time.
-    const assistedAndBarLoaded = Object.keys(EXERCISE_MOTIONS)
+    const assistedAndBarLoaded = Object.keys(EXERCISE_EQUIPMENT)
       .filter(id => trackingModeFor(id) === 'assisted' && isBarLoaded(id))
     expect(assistedAndBarLoaded).toEqual([])
   })
