@@ -193,6 +193,7 @@ const TRACKING_MODES: Record<string, TrackingMode> = {
   'Inverted Row': 'bodyweight-reps',
   'Bench Dip': 'bodyweight-reps',
   'Nordic Negative': 'bodyweight-reps',
+  'Pistol Squat': 'bodyweight-reps',
 }
 
 /** The three powerlifting competition lifts (Pronit's SBD total). */
@@ -259,9 +260,9 @@ function buildLibrary(programs: Record<string, ProgramDay>[]): LibraryExercise[]
       ...entry,
       trackingMode,
       isCompetitionLift: COMPETITION_LIFTS.has(entry.name),
-      progressionPath: trackingMode === 'assisted' || trackingMode === 'bodyweight-reps'
+      progressionPath: entry.progressionPath ?? (trackingMode === 'assisted' || trackingMode === 'bodyweight-reps'
         ? DEFAULT_PROGRESSION_PATH
-        : undefined,
+        : undefined),
       bodyweightFactor: BODYWEIGHT_FACTORS[entry.name],
     }
   }
@@ -441,6 +442,26 @@ const EXTRA_LIBRARY: Omit<LibraryExercise, 'trackingMode' | 'isCompetitionLift'>
     swaps: ['Standing Calf Raises'] },
   { name: 'Incline Chest Press Machine', muscle: 'chest', sets: 3, reps: '8–12', rest: '90s',
     swaps: ['Chest Press Machine', 'Incline Dumbbell Press', 'Incline Bench Press'] },
+
+  // Kettlebell drills from The Russian Kettlebell Challenge. No target:
+  // the book caps presses at five reps a set but gives no fixed sets.
+  { name: 'Kettlebell One-Arm Swing', muscle: 'legs', swaps: ['Kettlebell Swing'] },
+  { name: 'Kettlebell Clean', muscle: 'legs', swaps: ['Kettlebell One-Arm Swing'] },
+  { name: 'Kettlebell Snatch', muscle: 'legs', swaps: ['Kettlebell One-Arm Swing', 'Kettlebell Clean'] },
+  { name: 'Kettlebell Good Morning', muscle: 'legs', swaps: ['Kettlebell Deadlift'] },
+  { name: 'Kettlebell Press', muscle: 'shoulders', swaps: ['Kettlebell Side Press'] },
+  { name: 'Kettlebell Side Press', muscle: 'shoulders', swaps: ['Kettlebell Press'] },
+  { name: 'Kettlebell Bent Press', muscle: 'shoulders', swaps: ['Kettlebell Side Press'] },
+  { name: 'Kettlebell Jerk', muscle: 'shoulders', swaps: ['Kettlebell Press'] },
+  { name: 'Kettlebell Clean and Jerk', muscle: 'shoulders', swaps: ['Kettlebell Jerk'] },
+  { name: 'Kettlebell Jump Shrug', muscle: 'shoulders', swaps: ['Dumbbell Shrug'] },
+  { name: 'Kettlebell Floor Pullover and Press', muscle: 'chest', swaps: ['Dumbbell Pullover'] },
+  { name: 'Kettlebell Windmill', muscle: 'core', swaps: ['Kettlebell Get-Up'] },
+  { name: 'Kettlebell Leg Pass', muscle: 'core', swaps: ['Kettlebell Windmill'] },
+  { name: 'Kettlebell Get-Up', muscle: 'core', swaps: ['Kettlebell Windmill'] },
+
+  { name: 'Pistol Squat', muscle: 'legs', swaps: ['Bulgarian Split Squat'],
+    progressionPath: ['Full squat', 'Box pistol', 'Assisted pistol', 'Free pistol'] },
 ]
 
 /** Combined catalog — every movement from both programs is pickable. */

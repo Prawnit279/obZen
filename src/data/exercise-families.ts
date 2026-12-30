@@ -96,7 +96,7 @@ const MEMBERS: Record<FamilyId, string[]> = {
   squat: [
     'barbell-squat', 'barbell-back-squat', 'front-squat', 'zercher-squat',
     'goblet-squat', 'hack-squat', 'smith-machine-squat', 'leg-press',
-    'pendulum-squat',
+    'pendulum-squat', 'pistol-squat',
   ],
   lunge: [
     'bulgarian-split-squat', 'front-foot-elevated-split-squat', 'walking-lunge',
@@ -108,7 +108,8 @@ const MEMBERS: Record<FamilyId, string[]> = {
   ],
   hinge: [
     'romanian-deadlift', 'dumbbell-rdl', 'single-leg-rdl', 'good-morning',
-    'cable-pull-through', 'kettlebell-swing',
+    'cable-pull-through', 'kettlebell-swing', 'kettlebell-one-arm-swing',
+    'kettlebell-clean', 'kettlebell-snatch', 'kettlebell-good-morning',
   ],
   'hip-thrust': [
     'hip-thrust-machine', 'barbell-hip-thrust', 'single-leg-hip-thrust',
@@ -132,6 +133,8 @@ const MEMBERS: Record<FamilyId, string[]> = {
   'overhead-press': [
     'shoulder-press-bar', 'db-shoulder-press', 'dumbbell-shoulder-press',
     'machine-shoulder-press', 'arnold-press', 'landmine-press', 'barbell-push-press',
+    'kettlebell-press', 'kettlebell-side-press', 'kettlebell-bent-press',
+    'kettlebell-jerk', 'kettlebell-clean-and-jerk',
   ],
   'lateral-raise': ['db-lateral-raises', 'dumbbell-lateral-raises', 'cable-lateral-raises'],
   'front-raise': ['barbell-front-raises', 'dumbbell-front-raise'],
@@ -139,7 +142,7 @@ const MEMBERS: Record<FamilyId, string[]> = {
     'rear-delt-fly', 'rear-delt-raises', 'rear-delt-fly-machine', 'face-pull',
     'band-pull-apart', 'barbell-rear-delt-row', 'dumbbell-rear-delt-row',
   ],
-  shrug: ['barbell-shrug', 'dumbbell-shrug', 'ez-bar-upright-row', 'trap-raises'],
+  shrug: ['barbell-shrug', 'dumbbell-shrug', 'ez-bar-upright-row', 'trap-raises', 'kettlebell-jump-shrug'],
 
   curl: [
     'barbell-curls', 'ez-bar-curl', 'ez-bar-preacher-curl', 'ez-bar-reverse-curl',
@@ -158,7 +161,7 @@ const MEMBERS: Record<FamilyId, string[]> = {
   ],
   dip: ['bar-dips', 'assisted-dip', 'bench-dip'],
   'push-up': ['push-up', 'weighted-push-ups'],
-  fly: ['dumbbell-fly', 'cable-fly', 'pec-deck', 'dumbbell-pullover'],
+  fly: ['dumbbell-fly', 'cable-fly', 'pec-deck', 'dumbbell-pullover', 'kettlebell-floor-pullover-and-press'],
 
   'leg-raise': [
     'hanging-leg-raises', 'hanging-knee-raise', 'bar-knee-raises', 'leg-lowers',
@@ -167,7 +170,10 @@ const MEMBERS: Record<FamilyId, string[]> = {
   crunch: ['cable-crunch', 'russian-twists'],
   plank: ['plank', 'side-plank', 'hollow-body-hold', 'dead-bug', 'bird-dog'],
   'ab-wheel': ['ab-wheel', 'ab-wheel-from-knees'],
-  'anti-rotation': ['cable-pallof-press', 'half-kneeling-chop', 'suitcase-carry'],
+  'anti-rotation': [
+    'cable-pallof-press', 'half-kneeling-chop', 'suitcase-carry',
+    'kettlebell-windmill', 'kettlebell-leg-pass', 'kettlebell-get-up',
+  ],
 }
 
 /** Family for an exercise id, inverted from the membership lists above. */

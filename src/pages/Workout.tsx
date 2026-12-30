@@ -28,6 +28,7 @@ import { DaySummaryBar } from '@/components/modules/workout/DaySummaryBar'
 import { SortableExerciseList } from '@/components/modules/workout/SortableExerciseList'
 import { CircuitsCard } from '@/components/modules/workout/CircuitsCard'
 import { AddExerciseSheet } from '@/components/modules/workout/AddExerciseSheet'
+import { ExerciseCatalog } from '@/components/modules/workout/ExerciseCatalog'
 import { WorkoutHistory } from '@/components/modules/workout/WorkoutHistory'
 import { CoachCard } from '@/components/modules/workout/progress/CoachCard'
 import { useCoach } from '@/hooks/useCoach'
@@ -42,7 +43,7 @@ import { StrengthTools } from '@/components/modules/workout/tools/StrengthTools'
 
 
 /** Progress is its own top-level section, so Train does not repeat it here. */
-type Tab = 'program' | 'history' | 'tools'
+type Tab = 'program' | 'exercises' | 'history' | 'tools'
 
 const ALL_DAYS: DayLabel[] = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6']
 
@@ -307,7 +308,7 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
 // Main page
 // ---------------------------------------------------------------------------
 
-const TABS: Tab[] = ['program', 'history', 'tools']
+const TABS: Tab[] = ['program', 'exercises', 'history', 'tools']
 
 export default function Workout() {
   // Read on each render, not once per load: an app left open overnight would
@@ -470,11 +471,13 @@ export default function Workout() {
         grow
         options={[
           { value: 'program' as Tab, label: 'Program' },
+          { value: 'exercises' as Tab, label: 'Exercises' },
           { value: 'history' as Tab, label: 'History' },
           { value: 'tools' as Tab, label: 'Tools' },
         ]}
       />
 
+      {tab === 'exercises' && <ExerciseCatalog />}
       {tab === 'history' && <WorkoutHistory />}
 
       {tab === 'tools' && <StrengthTools />}

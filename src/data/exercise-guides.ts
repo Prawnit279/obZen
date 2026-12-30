@@ -7,6 +7,7 @@
  */
 
 import { EXTRA_GUIDES } from './exercise-guides-extra'
+import { KETTLEBELL_GUIDES } from './exercise-guides-kettlebell'
 import { canonicalExerciseId } from './exercise-renames'
 
 export type MuscleId =
@@ -386,6 +387,7 @@ const PROGRAMME_GUIDES: Record<string, ExerciseGuide> = {
 export const EXERCISE_GUIDES: Record<string, ExerciseGuide> = {
   ...PROGRAMME_GUIDES,
   ...EXTRA_GUIDES,
+  ...KETTLEBELL_GUIDES,
 }
 
 const GROUP_FALLBACK: Record<string, MuscleId[]> = {
