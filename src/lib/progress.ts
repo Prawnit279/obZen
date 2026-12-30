@@ -451,9 +451,10 @@ export function recentPRs(sessions: WorkoutDaySession[], bodyweightKg = 0): Rece
   return [...ids]
     .map(id => {
       const pr = exercisePRs(sessions, id, bodyweightKg)
-      // Heaviest actual set across every rep count.
+      // Heaviest actual set across every rep count. `byRep` runs fewest reps
+      // first, so `>=` gives a tie to the set with more of them.
       const heaviest = pr.byRep.reduce<RepPR | undefined>(
-        (best, row) => (!best || row.weightKg > best.weightKg ? row : best),
+        (best, row) => (!best || row.weightKg >= best.weightKg ? row : best),
         undefined
       )
       if (!heaviest) return null

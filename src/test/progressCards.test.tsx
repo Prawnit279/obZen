@@ -59,6 +59,18 @@ describe('RecordsCard', () => {
   })
 })
 
+describe('RecordsCard without added weight', () => {
+  it('counts the most reps instead of showing 0 lb', () => {
+    const pullUps = (date: string, reps: number) => {
+      const s = pulldown(date, 0, reps)
+      return { ...s, exercises: s.exercises.map(e => ({ ...e, exerciseId: 'pull-ups', name: 'Pull-Ups' })) }
+    }
+    render(<RecordsCard records={liftRecords([pullUps('2026-01-05', 5), pullUps('2026-03-18', 8)], 80, TODAY)} />)
+    expect(screen.getByText('8 reps')).toBeInTheDocument()
+    expect(screen.queryByText(/0 lb ×/)).not.toBeInTheDocument()
+  })
+})
+
 describe('VolumeCard', () => {
   it('shows this week by muscle, and offers a range only for the weeks', async () => {
     const { container } = render(<VolumeCard sessions={[pulldown('2026-03-18', 100)]} bodyweightKg={80} todayISO={TODAY} />)

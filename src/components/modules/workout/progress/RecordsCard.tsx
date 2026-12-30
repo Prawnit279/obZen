@@ -72,7 +72,7 @@ function RecordRow({ record: r }: { record: LiftRecord }) {
             </span>
           </>
         }
-        summary={<span style={{ color: 'var(--ink-2)' }}>{displayLb(r.weightKg)} lb × {r.reps}</span>}
+        summary={<span style={{ color: 'var(--ink-2)' }}>{r.weightKg > 0 ? `${displayLb(r.weightKg)} lb × ${r.reps}` : `${r.reps} ${r.reps === 1 ? 'rep' : 'reps'}`}</span>}
       >
         <ul className="flex flex-col" style={{ gap: 6 }} aria-label={`${r.name} record history`}>
           {r.history.map(e => (
