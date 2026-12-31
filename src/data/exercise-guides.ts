@@ -5,6 +5,7 @@
  * match the shapes in `scripts/figure-render/muscles.py`.
  */
 
+import { DRAWN_GUIDES } from './exercise-guides-drawn'
 import { EXTRA_GUIDES } from './exercise-guides-extra'
 import { KETTLEBELL_GUIDES } from './exercise-guides-kettlebell'
 import { canonicalExerciseId } from './exercise-renames'
@@ -386,6 +387,7 @@ const PROGRAMME_GUIDES: Record<string, ExerciseGuide> = {
 export const EXERCISE_GUIDES: Record<string, ExerciseGuide> = {
   ...PROGRAMME_GUIDES,
   ...EXTRA_GUIDES,
+  ...DRAWN_GUIDES,
   ...KETTLEBELL_GUIDES,
 }
 
@@ -553,43 +555,170 @@ const CORE_DETAIL: Record<string, Pick<ExerciseGuide, 'setup' | 'mistakes' | 'cu
     ],
     cues: ['Shoulders stay below the elbows at the bottom', 'No shrug at any point'],
   },
+
+  // ── Done another way, so with faults of their own. Their steps cover setting up ──
+  'smith-machine-squat': {
+    mistakes: [
+      { wrong: 'Knees cave in on the way up', fix: 'Push them out in line with the toes.' },
+      { wrong: 'Hips tuck under at the bottom', fix: 'Stop a little higher, or move the feet slightly forward.' },
+    ],
+  },
+  'goblet-squat': {
+    mistakes: [
+      { wrong: 'The dumbbell drifts away and pulls the chest down', fix: 'Keep it touching the chest and the elbows under it.' },
+      { wrong: 'Heels lift off the floor', fix: 'Push through the whole foot, and only go as deep as the heels stay down.' },
+    ],
+  },
+  'front-squat': {
+    mistakes: [
+      { wrong: 'Elbows drop and the bar rolls forward', fix: 'Lift the elbows first on the way up.' },
+      { wrong: 'Knees cave in on the way up', fix: 'Push them out in line with the toes.' },
+    ],
+  },
+  'trap-bar-deadlift': {
+    mistakes: [
+      { wrong: 'Hips shoot up before the bar moves', fix: 'Push with the legs so hips and chest rise together.' },
+      { wrong: 'The frame tips forward or back', fix: 'Take hold of the exact middle of the handles.' },
+    ],
+  },
+  'sumo-deadlift': {
+    mistakes: [
+      { wrong: 'Knees fall in as the bar leaves the floor', fix: 'Keep pushing them out over the toes.' },
+      { wrong: 'Hips start too high, so the back does the work', fix: 'Sit closer to the bar with the chest up before you pull.' },
+    ],
+  },
+  'rack-pull': {
+    mistakes: [
+      { wrong: 'Bouncing the bar off the supports', fix: 'Let it settle, brace again, then pull.' },
+      { wrong: 'Leaning back at the top', fix: 'Finish tall with the glutes squeezed and the ribs down.' },
+    ],
+  },
+  'kettlebell-deadlift': {
+    mistakes: [
+      { wrong: 'Squatting it up with the chest leaning over', fix: 'Send the hips back, not the knees forward.' },
+      { wrong: 'Rounding the back to reach the handle', fix: 'Bend the knees a little more, or raise the bell on a block.' },
+    ],
+  },
+  'dumbbell-rdl': {
+    mistakes: [
+      { wrong: 'Squatting the weight down instead of hinging', fix: 'Push the hips back. The knees barely bend.' },
+      { wrong: 'Dumbbells swinging away from the legs', fix: 'Keep them close enough to brush the thighs and shins.' },
+    ],
+  },
+  'single-leg-rdl': {
+    mistakes: [
+      { wrong: 'The hip of the lifted leg opens to the side', fix: 'Point those toes at the floor.' },
+      { wrong: 'Rushing and losing balance', fix: 'Look at one spot on the floor and slow down.' },
+    ],
+  },
+  'single-leg-hip-thrust': {
+    mistakes: [
+      { wrong: 'The free side of the hips drops', fix: 'Keep both hip bones level the whole way.' },
+      { wrong: 'Arching the lower back for extra height', fix: 'Keep the ribs down and stop when the hips are straight.' },
+    ],
+  },
+  'glute-bridge': {
+    mistakes: [
+      { wrong: 'Arching the lower back to get higher', fix: 'Stop when shoulders, hips and knees line up.' },
+      { wrong: 'Feeling it mostly in the hamstrings', fix: 'Bring the feet a little closer and push through the heels.' },
+    ],
+  },
+  'chin-ups': {
+    mistakes: [
+      { wrong: 'Half reps that never reach a full hang', fix: 'Lower until the arms are straight.' },
+      { wrong: 'Swinging to get up', fix: 'Squeeze the glutes, brace the abs and keep the legs still.' },
+    ],
+  },
+  'neutral-grip-pull-ups': {
+    mistakes: [
+      { wrong: 'Half reps that never reach a full hang', fix: 'Lower until the arms are straight.' },
+      { wrong: 'Shrugging at the start of the pull', fix: 'Pull the shoulders down first, then bend the elbows.' },
+    ],
+  },
+  'band-assisted-pull-up': {
+    mistakes: [
+      { wrong: 'Bouncing out of the bottom on the band', fix: 'Pause in the hang, then pull.' },
+      { wrong: 'Dropping quickly on the way down', fix: 'Lower slowly. That half builds the strength.' },
+    ],
+  },
+  'dumbbell-bench-press': {
+    mistakes: [
+      { wrong: 'Elbows straight out to the sides', fix: 'Bring them in a little, between the ribs and the shoulders.' },
+      { wrong: 'Shoulders roll forward at the top', fix: 'Keep the blades pinned back from the first rep to the last.' },
+    ],
+  },
+  'close-grip-bench-press': {
+    mistakes: [
+      { wrong: 'Hands so close that the wrists bend', fix: 'Move them out until the wrists sit straight above the elbows.' },
+      { wrong: 'Elbows drifting out to the sides', fix: 'Keep them close to the ribs all the way down.' },
+    ],
+  },
+  'incline-bench-press': {
+    mistakes: [
+      { wrong: 'Bouncing the bar off the chest', fix: 'Touch lightly, then press.' },
+      { wrong: 'Shoulders roll forward at the top', fix: 'Keep the blades pinned back from the first rep to the last.' },
+    ],
+  },
+  'incline-dumbbell-press': {
+    mistakes: [
+      { wrong: 'Arching until it turns into a flat press', fix: 'Keep the hips and upper back on the bench.' },
+      { wrong: 'Shoulders roll forward at the top', fix: 'Keep the blades pinned back from the first rep to the last.' },
+    ],
+  },
+  't-bar-row': {
+    mistakes: [
+      { wrong: 'Standing up a little on every rep', fix: 'Use less weight and hold the hinge still.' },
+      { wrong: 'Shrugging the weight up', fix: 'Lead with the elbows and keep the shoulders down.' },
+    ],
+  },
+  'seated-cable-row': {
+    mistakes: [
+      { wrong: 'Rocking back to move the weight', fix: 'Sit still and let the arms and shoulder blades do it.' },
+      { wrong: 'Shoulders creeping up to the ears', fix: 'Pull them down before the elbows bend.' },
+    ],
+  },
+  'one-arm-db-row': {
+    mistakes: [
+      { wrong: 'Twisting the torso to lift the dumbbell', fix: 'Keep both shoulders facing the floor.' },
+      { wrong: 'Pulling straight up to the armpit', fix: 'Sweep the elbow back toward the hip.' },
+    ],
+  },
+  'chest-supported-row': {
+    mistakes: [
+      { wrong: 'Lifting the chest off the pad', fix: 'Use less weight and stay down.' },
+      { wrong: 'Shrugging at the top', fix: 'Lead with the elbows and keep the neck long.' },
+    ],
+  },
+  'machine-row': {
+    mistakes: [
+      { wrong: 'Leaning back to finish the rep', fix: 'Keep the chest on the pad.' },
+      { wrong: 'Letting the weight yank the arms forward', fix: 'Slow the return until the arms are straight.' },
+    ],
+  },
+  'bench-dip': {
+    mistakes: [
+      { wrong: 'Going too deep and straining the shoulders', fix: 'Stop as soon as the front of the shoulder feels a stretch.' },
+      { wrong: 'Hips drifting away from the bench', fix: 'Keep the back close enough to brush it.' },
+    ],
+  },
+  'leg-lowers': {
+    mistakes: [
+      { wrong: 'The lower back lifts off the floor', fix: 'Stop higher, or bend the knees a little.' },
+      { wrong: 'Letting the legs drop', fix: 'Lower at the same speed all the way.' },
+    ],
+  },
 }
 
-/** Variants that share a core lift's setup, faults and cues. */
+/** Variants that share a core lift's setup, faults and cues, where every word holds for them too. */
 const DETAIL_ALIASES: Record<string, string> = {
   'barbell-back-squat': 'barbell-squat',
-  'smith-machine-squat': 'barbell-squat',
-  'goblet-squat': 'barbell-squat',
-  'trap-bar-deadlift': 'deadlift',
-  'sumo-deadlift': 'deadlift',
-  'rack-pull': 'deadlift',
-  'kettlebell-deadlift': 'deadlift',
-  'dumbbell-rdl': 'romanian-deadlift',
-  'single-leg-rdl': 'romanian-deadlift',
   'barbell-hip-thrust': 'hip-thrust-machine',
-  'single-leg-hip-thrust': 'hip-thrust-machine',
-  'glute-bridge': 'hip-thrust-machine',
-  'chin-ups': 'pull-ups',
-  'neutral-grip-pull-ups': 'pull-ups',
   'weighted-pull-ups': 'pull-ups',
   'assisted-pull-up': 'pull-ups',
-  'band-assisted-pull-up': 'pull-ups',
-  'dumbbell-bench-press': 'bench-press',
-  'close-grip-bench-press': 'bench-press',
-  'incline-bench-press': 'bench-press',
-  'incline-dumbbell-press': 'bench-press',
-  'front-squat': 'barbell-squat',
-  't-bar-row': 'barbell-row',
   'weighted-push-ups': 'push-up',
-  'seated-cable-row': 'barbell-row',
-  'one-arm-db-row': 'barbell-row',
-  'chest-supported-row': 'barbell-row',
-  'machine-row': 'barbell-row',
   'assisted-dip': 'bar-dips',
-  'bench-dip': 'bar-dips',
   'bar-knee-raises': 'hanging-leg-raises',
   'hanging-knee-raise': 'hanging-leg-raises',
-  'leg-lowers': 'hanging-leg-raises',
 }
 
 /** Setup/faults/cues for a lift, following variant aliases. */
