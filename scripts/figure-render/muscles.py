@@ -1,108 +1,153 @@
 """
-Draws the muscle maps the exercise figure wears: one for the front of the body,
-one for the back.
+Paints the muscles the exercise figure wears, onto its skin.
 
-    <Blender>/Contents/Resources/4.5/python/bin/python3.11 \
-        scripts/figure-render/muscles.py --out <dir>
+    blender --background <figure.blend> --python scripts/figure-render/muscles.py -- --out <dir>
 
-Blender's own Python, because it is the one here that has numpy.
+Each muscle is two edges, both running from where the muscle starts to where it
+attaches, on one of six charts of the resting body (right half; the left is its
+mirror). `front` and `back` look straight at it: centimetres sideways from the
+midline and up from the floor. The others wrap round it, so a muscle on the side
+of a limb is as true as one on its front: degrees (0 is the front, 90 the outer
+side, 180 the back, -90 the inner side), and then centimetres up from the floor
+for `leg` and `trunk`, or down from the shoulder joint for `arm` and
+`shoulder`, which also reaches the trunk around the joint.
 
-A map is a flat picture laid over the resting body, right half only; the shader
-mirrors it. Each muscle is two edges, both running from where the muscle starts
-to where it attaches, in centimetres (sideways from the midline, up from the
-floor), measured off the base mesh. The fibres are the lines in between, so they
-follow the muscle without being drawn one by one.
-
-Writes, for each side: `<side>-relief.png` (red: how far the muscle bulges,
-green: fibre streaks, blue: inside any muscle) and `<side>-<muscle>.png`, the
-shape of each muscle the app names.
+Writes `muscles.png`, laid out as the body's own skin map. Red: how far the
+muscle bulges. Green: ink. Blue: which muscle it is, a step of 10 for each name
+in `NAMES`, or 0 for none.
 """
 
 from __future__ import annotations
 
 import argparse
-import struct
-import zlib
+import sys
+from dataclasses import dataclass
 from pathlib import Path
 
+import bpy
 import numpy as np
 
-Edge = list[tuple[float, float]]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-PX_PER_CM = 22
-WIDTH_CM, HEIGHT_CM = 50, 175
-FIBRES = 90
-BULGE_CM = 1.5
+from anatomy import AB_BREAKS_CM, MUSCLES, NAMES, Edge  # noqa: E402
 
-# The app's muscle ids; `other` is drawn on the body but never lit.
-# Later entries sit on top of earlier ones.
-BACK: list[tuple[str, Edge, Edge]] = [
-    ('lowerBack', [(0.4, 118), (0.4, 108), (0.4, 91)], [(1.8, 118), (4.4, 108), (6.6, 99), (4.6, 91.5)]),
-    ('obliques', [(16, 107), (17.5, 102), (17.5, 95)], [(9.5, 101), (9.8, 98), (8.5, 95)]),
-    ('other', [(6.4, 131), (13, 129.5), (20, 127.2)], [(7.8, 120.8), (13, 121.4), (17.5, 124), (20.3, 126.6)]),
-    ('lats', [(1.6, 118.5), (8, 120.4), (14, 121.2), (19, 124.6)],
-     [(6.9, 98.5), (11, 101.8), (16, 108), (18.6, 115), (20, 124.2)]),
-    ('traps', [(0.3, 151.5), (2.6, 148.6), (5.4, 145.8), (10, 144.2), (18, 140.4)],
-     [(0.3, 111.5), (2.3, 117.5), (4.4, 124.5), (6.8, 131.6)]),
-    ('triceps', [(20.5, 126.5), (23.5, 119), (26, 112.5), (29.2, 107)],
-     [(17, 124.5), (18, 117), (22.5, 110), (28.3, 105.5)]),
-    ('triceps', [(26.6, 121), (30.5, 118), (32, 112.5), (30.8, 107.6)],
-     [(20.9, 126.5), (23.9, 119), (26.4, 112.5), (29.6, 107)]),
-    ('rearDelts', [(17.5, 138.9), (21.6, 134), (24.6, 128), (26.8, 120.8)],
-     [(8.2, 132.4), (14, 129.7), (20, 127.4), (24.4, 123.4), (26.3, 120.8)]),
-    ('sideDelts', [(18, 142), (26, 139), (30, 130), (28.5, 119.5)],
-     [(17.8, 139), (22, 134), (25, 128), (27.1, 120.4)]),
-    ('forearms', [(32, 113.5), (38, 105), (40.5, 98), (40.5, 89.5)],
-     [(30.9, 108.6), (34.6, 102), (37.2, 96), (38.6, 89.5)]),
-    ('forearms', [(30.6, 107.8), (34.3, 101.5), (36.9, 96), (38.3, 89.5)],
-     [(29, 105.2), (31.4, 99.6), (34.3, 94.5), (37.2, 89)]),
-    ('forearms', [(28.7, 105), (31.1, 99.5), (34, 94.4), (36.9, 88.8)],
-     [(25, 107), (26, 99), (31.5, 92), (35.5, 88)]),
-    ('adductors', [(3.4, 75.5), (5.8, 64), (7.2, 54)], [(-0.5, 77), (-0.5, 68), (3, 60), (6.4, 52)]),
-    ('quads', [(18.6, 78), (22, 66), (21, 55), (19.4, 46)], [(16.6, 73.5), (17.6, 64), (17.6, 54), (18, 46)]),
-    ('hamstrings', [(16.2, 74), (17.3, 64), (17.3, 54), (18.3, 43)],
-     [(9.6, 76), (11.4, 64), (12.9, 54), (16.4, 43)]),
-    ('hamstrings', [(9.2, 76), (11, 64), (12.5, 54), (11.6, 42)],
-     [(3.6, 76), (6.1, 64), (7.4, 54), (8.8, 47), (9.8, 41)]),
-    ('glutes', [(7.4, 96.5), (13, 96.5), (18, 92), (19.5, 82)], [(6.8, 94.8), (11.6, 91.4), (15.8, 86), (18, 80)]),
-    ('glutes', [(6.4, 94.4), (11.3, 91), (15.6, 85.4), (18.6, 75.5)],
-     [(0.5, 91.5), (0.5, 82), (2, 77), (7, 75.2), (12, 76), (16.6, 72.6)]),
-    ('calves', [(10, 28), (12.5, 20), (16.3, 11)], [(22, 29), (21, 20), (18.4, 11)]),
-    ('calves', [(15, 43.5), (15.4, 34), (16, 26.5)], [(10.4, 43), (7.5, 35), (8.8, 28.5), (13.5, 23.8)]),
-    ('calves', [(18.6, 43.5), (23, 36), (23, 30.5), (18.6, 25)], [(15.4, 43.5), (15.8, 34), (16.4, 26.5)]),
-]
+TILES_WIDE, TILES_HIGH = 9, 2  # the skin map's tiles; the left half repeats the right two rows down
+TILE_PX = 640
+CHART_PX_PER_CM = 16
+BULGE_CM = 1.3
+BORDER_CM = 0.10           # half a border line; the neighbour draws the other half
+FIBRE_GAP_CM = 0.95        # between two fibre strokes where the muscle is widest
+FIBRE_CM = 0.065           # half a stroke at its thickest
+CLOSEST_FIBRES_CM = 0.42   # nearer than this, every other stroke stops
+GROW_PX = 5                # past the seams of the skin map
 
-FRONT: list[tuple[str, Edge, Edge]] = [
-    ('traps', [(7.6, 145.5), (9, 145.1), (12, 144.5), (18, 141.5)], [(7.7, 143.4), (8.6, 141.8), (11, 140), (15.4, 139)]),
-    ('other', [(4.6, 144.6), (3.4, 142), (1.2, 138.6)], [(2.8, 144.4), (1.8, 142), (0.5, 138.6)]),
-    ('lats', [(17.4, 125), (15.8, 119), (14, 112), (14.6, 106.5)], [(21, 124), (20, 116), (18, 109), (17, 106.5)]),
-    ('other', [(16.6, 122.4), (14.2, 119.4), (10.4, 117.6)], [(16.2, 113.4), (13, 111.6), (8.4, 111.8)]),
-    ('obliques', [(6.8, 117.4), (7.1, 108), (6.9, 97), (3.6, 88.5)], [(16.4, 113), (18, 104), (18, 97), (11.5, 91.5)]),
-    ('abs', [(0.35, 119.6), (0.35, 105), (0.35, 83)], [(5.6, 118), (6.5, 105), (6, 95), (1.6, 83)]),
-    ('triceps', [(20, 126), (20.8, 119), (23.8, 112.5), (27.4, 107)], [(15.8, 124), (16, 118), (21, 110), (25.6, 105)]),
-    ('biceps', [(25.6, 121), (28.8, 117), (30.2, 112), (29.8, 107.4)],
-     [(20.4, 126.6), (21.2, 119), (24.2, 112.5), (28.4, 106.6)]),
-    ('triceps', [(29, 121), (33, 116), (34.5, 110)], [(26.6, 120), (29.2, 117), (30.6, 112), (31, 108.4)]),
-    ('chest', [(0.5, 136.2), (6, 137.2), (13, 135.4), (21, 130)],
-     [(0.5, 121.8), (4, 118.8), (9, 117.9), (14, 119.6), (17.2, 124.6), (20.8, 128)]),
-    ('frontDelts', [(14.6, 138.9), (19.8, 136.6), (23.4, 130.4), (26.8, 120.4)],
-     [(11.8, 137), (16, 132), (20.8, 127), (25.4, 120.6)]),
-    ('sideDelts', [(17, 142), (26, 139), (30, 130), (28.5, 119)],
-     [(15, 139.1), (20.2, 136.7), (23.8, 130.4), (27.2, 120)]),
-    ('forearms', [(31, 113), (37, 106), (41, 99), (41.5, 89)], [(29.4, 108), (32.4, 102), (35, 96), (37.8, 88.6)]),
-    ('forearms', [(29.1, 107.8), (32.1, 102), (34.7, 96), (37.5, 88.6)],
-     [(24.5, 107), (25.5, 100), (30.4, 93), (35, 87.6)]),
-    ('adductors', [(7.2, 86), (8.4, 77), (8.6, 71), (6.4, 63)], [(2.6, 80), (-0.5, 74), (-0.5, 68), (3.8, 56)]),
-    ('quads', [(9, 71.5), (10.1, 61), (11.6, 50.5), (11.6, 44.6)], [(6.6, 68), (5.4, 60), (5, 52), (8.2, 45.4)]),
-    ('quads', [(13.6, 87), (22, 76), (22, 62), (18.8, 46)], [(10.4, 87), (14, 75), (15.2, 62), (15.4, 51), (16.8, 46)]),
-    ('quads', [(10, 90), (13.7, 76), (14.9, 62), (14.8, 50.4)], [(8.2, 87), (8.9, 76), (10.4, 62), (12, 50.4)]),
-    ('calves', [(12.8, 41), (13, 32), (14.6, 20)], [(9, 41), (8, 33), (11.6, 20)]),
-    ('calves', [(20.4, 40), (20.6, 30), (19.2, 16)], [(22, 41), (24, 32), (21, 16)]),
-    ('other', [(15.4, 40.4), (16.6, 28), (16.6, 12)], [(20.2, 40.4), (20.3, 28), (18.8, 12)]),
-]
+# For the charts that wrap: a radius that turns degrees into rough centimetres.
+CHART_RADIUS = {'leg': 7.5, 'arm': 4.8, 'shoulder': 4.8, 'trunk': 14.0}
+TRUNK_AXIS_Y = -0.015
+ON_LIMB = 0.5
+ALL_ARM = 0.8  # the skin of the armpit is part arm, part trunk; the trunk's muscles have it
+ARM_BONES = ('upper_arm', 'forearm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
+ID_STEP = 10
 
-# The straps of tendon that break the abs into blocks.
-AB_BREAKS_CM = (113.6, 107.6, 101.6)
+
+@dataclass(frozen=True)
+class Skin:
+    """Every painted pixel: where it lies on the resting body, which way it faces, and what it belongs to."""
+    row: np.ndarray
+    col: np.ndarray
+    at: np.ndarray
+    facing: np.ndarray
+    on_arm: np.ndarray
+    on_leg: np.ndarray
+
+
+def read(mesh: bpy.types.Mesh, name: str) -> np.ndarray:
+    values = np.empty(len(mesh.vertices) * 3)
+    mesh.attributes[name].data.foreach_get('vector', values)
+    return values.reshape(-1, 3)
+
+
+def weight_of(body: bpy.types.Object, bones: tuple[str, ...]) -> np.ndarray:
+    groups = {g.index for g in body.vertex_groups if g.name.startswith(bones)}
+    return np.array([sum(g.weight for g in v.groups if g.group in groups) for v in body.data.vertices])
+
+
+def lay_out(body: bpy.types.Object) -> Skin:
+    """Fills every quad of the right half's skin map with the point of the body each pixel shows."""
+    mesh = body.data
+    corner = np.empty(len(mesh.loops), np.int32)
+    mesh.loops.foreach_get('vertex_index', corner)
+    uv = np.empty(len(mesh.loops) * 2)
+    mesh.uv_layers[0].data.foreach_get('uv', uv)
+    corner, uv = corner.reshape(-1, 4), uv.reshape(-1, 4, 2)
+    right = uv[:, :, 1].min(1) >= TILES_HIGH
+    corner, uv = corner[right], (uv[right] - (0, TILES_HIGH)) * TILE_PX
+
+    values = np.column_stack([read(mesh, 'rest'), read(mesh, 'rest_normal'),
+                              weight_of(body, ARM_BONES), weight_of(body, ('thigh', 'shin'))])
+    longest = np.abs(uv - np.roll(uv, 1, axis=1)).max((1, 2))
+    steps = np.ceil(longest * 1.5).astype(int) + 1
+    picture = np.zeros((TILES_HIGH * TILE_PX, TILES_WIDE * TILE_PX, values.shape[1]), np.float32)
+    painted = np.zeros(picture.shape[:2], bool)
+    for count in np.unique(steps):
+        quads = steps == count
+        t = (np.arange(count) + 0.5) / count
+        a, b = (g.ravel() for g in np.meshgrid(t, t))
+        share = np.stack([(1 - a) * (1 - b), a * (1 - b), a * b, (1 - a) * b])
+        place = np.einsum('kq,nkc->nqc', share, uv[quads]).reshape(-1, 2).astype(int)
+        filled = np.einsum('kq,nkc->nqc', share, values[corner[quads]]).reshape(-1, values.shape[1])
+        picture[place[:, 1], place[:, 0]] = filled
+        painted[place[:, 1], place[:, 0]] = True
+    row, col = np.nonzero(painted)
+    found = picture[row, col]
+    return Skin(row, col, found[:, :3], found[:, 3:6], found[:, 6], found[:, 7])
+
+
+def middle(along: np.ndarray, across: np.ndarray, wanted: np.ndarray, low: float, high: float) -> np.ndarray:
+    """The middle of a limb at each point of its length, held still past its two ends."""
+    levels = np.arange(low, high, 0.02)
+    centres = []
+    for level in levels:
+        ring = across[np.abs(along - level) < 0.01]
+        centres.append((ring.min(0) + ring.max(0)) / 2)
+    centres = np.array(centres)
+    return np.column_stack([np.interp(wanted, levels, centres[:, k]) for k in range(centres.shape[1])])
+
+
+def charts(skin: Skin, arm: bpy.types.Object) -> dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
+    """For each chart: every pixel's two coordinates in centimetres, its distance from the axis, and whether it counts."""
+    x, y, z = skin.at.T
+    flat = np.full(len(x), np.nan)
+    limb = skin.on_arm > ALL_ARM
+    found = {
+        'front': (x * 100, z * 100, flat, (skin.facing[:, 1] < 0.12) & ~limb),
+        'back': (x * 100, z * 100, flat, (skin.facing[:, 1] > -0.12) & ~limb),
+    }
+
+    def wrapped(name: str, outward: np.ndarray, forward: np.ndarray, along: np.ndarray, counts: np.ndarray) -> None:
+        angle = np.degrees(np.arctan2(outward, forward))
+        found[name] = (np.radians(angle) * CHART_RADIUS[name], along * 100, np.hypot(outward, forward) * 100, counts)
+
+    wrapped('trunk', x, TRUNK_AXIS_Y - y, z, ~limb)
+    on_leg = skin.on_leg > ON_LIMB
+    centre = middle(z[on_leg], skin.at[on_leg][:, :2], z, 0.10, 0.74)
+    wrapped('leg', x - centre[:, 0], centre[:, 1] - y, z, ~limb & (z < 1.0))
+
+    shoulder, elbow = (np.array(arm.data.bones[b].head_local) for b in ('upper_arm.R', 'forearm.R'))
+    wrist = np.array(arm.data.bones['hand.R'].head_local)
+    down = (wrist - shoulder) / np.linalg.norm(wrist - shoulder)
+    front = np.array([0, -1, 0]) - down * -down[1]
+    front /= np.linalg.norm(front)
+    out = np.cross(front, down)
+    out *= np.sign(out[0])
+    rel = skin.at - shoulder
+    along, sides = rel @ down, np.column_stack([rel @ out, rel @ front])
+    centre = middle(along[limb], sides[limb], along, 0.10, 0.52)
+    near = np.linalg.norm(rel, axis=1) < 0.125
+    outward, forward = sides[:, 0] - centre[:, 0], sides[:, 1] - centre[:, 1]
+    wrapped('arm', outward, forward, along, limb)
+    wrapped('shoulder', outward, forward, along, limb | (near & (x > 0.10)))
+    return found
 
 
 def curve(edge: Edge, steps: int) -> np.ndarray:
@@ -118,89 +163,99 @@ def curve(edge: Edge, steps: int) -> np.ndarray:
     return np.column_stack([np.interp(at, dist, line[:, k]) for k in (0, 1)])
 
 
-def blur(image: np.ndarray, sigma: float) -> np.ndarray:
-    reach = int(3 * sigma) + 1
-    kernel = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
-    kernel /= kernel.sum()
-    for axis in range(image.ndim):
-        pad = [(reach, reach) if k == axis else (0, 0) for k in range(image.ndim)]
-        wide = np.pad(image, pad, mode='edge')
-        size = image.shape[axis]
-        image = sum(w * np.take(wide, range(k, k + size), axis=axis) for k, w in enumerate(kernel))
-    return image
-
-
-def draw_side(muscles: list[tuple[str, Edge, Edge]], seed: int) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+def fibres(across: np.ndarray, along: np.ndarray, width: np.ndarray, widest: float, seed: int) -> np.ndarray:
+    """Fine strokes that run in from both ends and thin out before the belly, as a pen would draw them."""
+    count = max(2, round(widest / FIBRE_GAP_CM))
     rng = np.random.default_rng(seed)
-    w, h = WIDTH_CM * PX_PER_CM, HEIGHT_CM * PX_PER_CM
-    height, fibre = np.zeros((h, w)), np.full((h, w), 0.5)
-    drawn = np.zeros((h, w), bool)
-    shapes: dict[str, np.ndarray] = {}
+    which = np.clip((across * count).astype(int), 0, count - 1)
+    spot = (np.arange(count) + 0.5 + rng.uniform(-0.18, 0.18, count)) / count
+    from_start, from_end = rng.uniform(0.16, 0.42, count), rng.uniform(0.20, 0.48, count)
+    away = np.abs(across - spot[which]) * width
+    left = np.maximum(1 - along / from_start[which], 1 - (1 - along) / from_end[which])
+    thick = FIBRE_CM * np.clip(left * 1.6, 0, 1)
+    gap = width / count
+    stops = ((which % 2 == 1) & (gap < CLOSEST_FIBRES_CM)) | ((which % 4 == 2) & (gap < CLOSEST_FIBRES_CM / 2))
+    return np.clip((thick - away) / 0.03 + 0.5, 0, 1) * (left > 0) * ~stops
 
-    for name, first, second in muscles:
-        # Sample the muscle by how far along (rows) and across (columns) it is,
-        # densely enough that every pixel it covers is hit.
+
+def paint(skin: Skin, arm: bpy.types.Object) -> np.ndarray:
+    """Bulge, ink and which muscle, for every pixel."""
+    on_chart = charts(skin, arm)
+    size = len(skin.row)
+    bulge, ink, which = (np.zeros(size, np.float32) for _ in range(3))
+    for seed, (name, chart, first, second) in enumerate(MUSCLES):
+        u, v, radius, counts = on_chart[chart]
+        turn = CHART_RADIUS.get(chart)
+        if turn:
+            first, second = ([(np.radians(a) * turn, h) for a, h in e] for e in (first, second))
         length = max(np.hypot(*np.diff(np.array(e), axis=0).T).sum() for e in (first, second))
-        rows = int(length * PX_PER_CM * 1.8)
+        rows = int(length * CHART_PX_PER_CM * 2)
         a, b = curve(first, rows), curve(second, rows)
-        width = np.hypot(*(b - a).T)
-        cols = int(width.max() * PX_PER_CM * 1.8)
-        across = np.linspace(0, 1, cols)
-        along = np.linspace(0, 1, rows)[:, None]
-        at = a[:, None] + (b - a)[:, None] * across[None, :, None]
-        x = np.floor(at[..., 0] * PX_PER_CM).astype(int)
-        y = np.floor((HEIGHT_CM - at[..., 1]) * PX_PER_CM).astype(int)
-        ok = (x >= 0) & (x < w) & (y >= 0) & (y < h)
+        span = b - a
+        way = np.gradient((a + b) / 2, axis=0)
+        way /= np.linalg.norm(way, axis=1, keepdims=True) + 1e-9
+        width = np.abs(span[:, 0] * way[:, 1] - span[:, 1] * way[:, 0])
+        cols = int(np.linalg.norm(span, axis=1).max() * CHART_PX_PER_CM * 2) + 2
+        across, along = np.linspace(0, 1, cols), np.linspace(0, 1, rows)
+        points = a[:, None] + span[:, None] * across[None, :, None]
+        low = points.min((0, 1)) - 0.2
+        grid = np.ceil((points.max((0, 1)) + 0.2 - low) * CHART_PX_PER_CM).astype(int) + 1
+        cell = np.floor((points - low) * CHART_PX_PER_CM).astype(int)
+        lookup = np.full((3, *grid), np.nan, np.float32)
+        for layer, value in zip(lookup, np.broadcast_arrays(across[None], along[:, None], width[:, None])):
+            layer[cell[..., 0], cell[..., 1]] = value
 
-        edge_cm = np.minimum(np.minimum(across, 1 - across) * width[:, None],
-                             np.minimum(along, 1 - along) * length)
-        bulge = np.sqrt(1 - (1 - np.clip(edge_cm / BULGE_CM, 0, 1)) ** 2)
-        if name == 'abs':
-            gap = np.min([np.abs(at[..., 1] - z) for z in AB_BREAKS_CM], axis=0)
-            bulge = bulge * np.clip(gap / 0.9, 0.05, 1) ** 0.5
-
-        # Streaks: uneven bundles that run the muscle's length.
-        tone = blur(rng.normal(size=FIBRES), 0.8) + 1.2 * blur(rng.normal(size=FIBRES), 3)
-        tone = (tone - tone.min()) / np.ptp(tone)
-        streak = np.interp(across * (FIBRES - 1), np.arange(FIBRES), tone)
-
-        inside = np.zeros((h, w), bool)
-        inside[y[ok], x[ok]] = True
-        height[y[ok], x[ok]] = bulge[ok]
-        fibre[y[ok], x[ok]] = np.broadcast_to(streak, x.shape)[ok]
-        drawn |= inside
-        shapes = {k: v & ~inside for k, v in shapes.items()}
-        shapes[name] = shapes.get(name, np.zeros_like(inside)) | inside
-
-    return np.dstack([blur(height, 2.2), blur(fibre, 0.7), blur(drawn.astype(float), 1.5)]), shapes
+        for lap in (0, 1, -1) if turn else (0,):
+            i = np.floor((u + lap * 2 * np.pi * (turn or 0) - low[0]) * CHART_PX_PER_CM)
+            j = np.floor((v - low[1]) * CHART_PX_PER_CM)
+            hit = np.nonzero(counts & (i >= 0) & (i < grid[0]) & (j >= 0) & (j < grid[1]))[0]
+            s, t, wide = lookup[:, i[hit].astype(int), j[hit].astype(int)]
+            real = ~np.isnan(s)
+            hit, s, t, wide = hit[real], s[real], t[real], wide[real]
+            if turn:
+                wide = wide * radius[hit] / turn
+            edge = np.minimum(np.minimum(s, 1 - s) * wide, np.minimum(t, 1 - t) * length)
+            swell = np.sqrt(1 - (1 - np.clip(edge / BULGE_CM, 0, 1)) ** 2)
+            line = np.clip((BORDER_CM - edge) / 0.04 + 0.5, 0, 1)
+            if name == 'abs':
+                gap = np.min([np.abs(v[hit] - z - 0.10 * u[hit]) for z in AB_BREAKS_CM], axis=0)
+                swell = swell * np.clip(gap / 0.9, 0.05, 1) ** 0.5
+                line = np.maximum(line, np.clip((BORDER_CM - gap) / 0.04 + 0.5, 0, 1))
+            bulge[hit], which[hit] = swell, (NAMES.index(name) + 1) * ID_STEP / 255
+            ink[hit] = np.maximum(line, 0.62 * fibres(s, t, wide, width.max(), seed))
+    return np.column_stack([bulge, ink, which])
 
 
-def save(image: np.ndarray, path: Path) -> None:
-    """A PNG, grey or RGB."""
-    data = (np.clip(image, 0, 1) * 255).astype(np.uint8)
-    h, w = data.shape[:2]
-    lines = np.hstack([np.zeros((h, 1), np.uint8), data.reshape(h, -1)]).tobytes()
+def spread(picture: np.ndarray, known: np.ndarray) -> np.ndarray:
+    """Runs the colours on past the seams, so none shows as a line."""
+    for _ in range(GROW_PX):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            new = np.roll(known, step, axis) & ~known
+            picture[new] = np.roll(picture, step, axis)[new]
+            known = known | new
+    return picture
 
-    def chunk(kind: bytes, body: bytes) -> bytes:
-        return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
 
-    header = struct.pack('>IIBBBBB', w, h, 8, 2 if data.ndim == 3 else 0, 0, 0, 0)
-    path.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header)
-                     + chunk(b'IDAT', zlib.compress(lines, 6)) + chunk(b'IEND', b''))
+def save(skin: Skin, values: np.ndarray, path: Path) -> None:
+    picture = np.zeros((TILES_HIGH * TILE_PX, TILES_WIDE * TILE_PX, 4), np.float32)
+    picture[skin.row, skin.col, :3] = values
+    known = np.zeros(picture.shape[:2], bool)
+    known[skin.row, skin.col] = True
+    picture = spread(picture, known)
+    picture[..., 3] = 1
+    image = bpy.data.images.new(path.stem, picture.shape[1], picture.shape[0], is_data=True)
+    image.pixels.foreach_set(picture.ravel())
+    image.filepath_raw, image.file_format = str(path), 'PNG'
+    image.save()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', required=True, type=Path)
-    out = parser.parse_args().out
+    out = parser.parse_args(sys.argv[sys.argv.index('--') + 1:]).out
     out.mkdir(parents=True, exist_ok=True)
-    for seed, (side, muscles) in enumerate((('front', FRONT), ('back', BACK))):
-        relief, shapes = draw_side(muscles, seed)
-        save(relief, out / f'{side}-relief.png')
-        for name, shape in shapes.items():
-            if name != 'other':
-                save(blur(shape.astype(float), 1.5), out / f'{side}-{name}.png')
-        print(side, sorted(set(shapes) - {'other'}))
+    skin = lay_out(bpy.data.objects['Body'])
+    save(skin, paint(skin, bpy.data.objects['Figure']), out / 'muscles.png')
 
 
 if __name__ == '__main__':

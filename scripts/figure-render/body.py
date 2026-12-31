@@ -39,6 +39,7 @@ HEAD_AXIS_Y, HEAD_RADIUS, CHIN_Z = -0.03, 0.08, 1.462
 SHEET_STIFFNESS = 1e-3
 HAND_BEYOND, HAND_LINE = (0.335, 0.885), 0.4  # out past this X, below this height
 EARS = (4, 5)
+ARM_BONES = ('upper_arm', 'forearm', 'hand')
 FACE_LINING = (2, 3, 7)  # eyelids and lips, whose inner folds are hidden from the front
 
 
@@ -151,6 +152,44 @@ def bind(body: bpy.types.Object, arm: bpy.types.Object, parts: dict[int, set[int
           sum(1 for v in body.data.vertices if not v.groups))
 
 
+def neighbours_of(mesh: bpy.types.Mesh) -> list[set[int]]:
+    neighbours: list[set[int]] = [set() for _ in mesh.vertices]
+    for edge in mesh.edges:
+        i, j = edge.vertices
+        neighbours[i].add(j)
+        neighbours[j].add(i)
+    return neighbours
+
+
+def spread_evenly(neighbours: list[set[int]], chosen: np.ndarray, values: np.ndarray) -> np.ndarray:
+    """New values for the chosen points, each the average of its neighbours', running smoothly in from the edge."""
+    column = {int(v): k for k, v in enumerate(np.where(chosen)[0])}
+    system, known = np.eye(len(column)), np.zeros((len(column), values.shape[1]))
+    for v, r in column.items():
+        for n in neighbours[v]:
+            if n in column:
+                system[r, column[n]] -= 1 / len(neighbours[v])
+            else:
+                known[r] += values[n] / len(neighbours[v])
+    return np.linalg.solve(system, known)
+
+
+def even_weights(body: bpy.types.Object, face: np.ndarray) -> None:
+    """
+    Points that lined the mouth were bound to the neck and shoulders. Now that
+    they are skin they must move with the skin around them, or they poke out.
+    """
+    weights = np.zeros((len(body.data.vertices), len(body.vertex_groups)))
+    for v in body.data.vertices:
+        for g in v.groups:
+            weights[v.index, g.group] = g.weight
+    new = spread_evenly(neighbours_of(body.data), face, weights)
+    for v, row in zip(np.where(face)[0].tolist(), new):
+        for group, weight in zip(body.vertex_groups, row):
+            if weight > 0:
+                group.add([v], float(weight), 'REPLACE')
+
+
 def blank_face(mesh: bpy.types.Mesh, co: np.ndarray, parts: dict[int, set[int]]) -> tuple[np.ndarray, np.ndarray]:
     """
     The base mesh with a smooth skin where its face was, and which points moved.
@@ -172,25 +211,13 @@ def blank_face(mesh: bpy.types.Mesh, co: np.ndarray, parts: dict[int, set[int]])
     out_by = np.hypot(x, HEAD_AXIS_Y - y)
     spread = np.column_stack([round_by * HEAD_RADIUS, z])
 
-    neighbours: list[set[int]] = [set() for _ in co]
-    for edge in mesh.edges:
-        i, j = edge.vertices
-        neighbours[i].add(j)
-        neighbours[j].add(i)
-    moving = np.where(face)[0]
-    column = {int(v): k for k, v in enumerate(moving)}
-    system, known = np.eye(len(moving)), np.zeros((len(moving), 2))
-    for v, r in column.items():
-        for n in neighbours[v]:
-            if n in column:
-                system[r, column[n]] -= 1 / len(neighbours[v])
-            else:
-                known[r] += spread[n] / len(neighbours[v])
-    flat = np.linalg.solve(system, known)
+    neighbours = neighbours_of(mesh)
+    flat = spread_evenly(neighbours, face, spread)
 
-    rim = {n for v in column for n in neighbours[v]} - set(column)
+    inside = set(np.where(face)[0].tolist())
+    rim = {n for v in inside for n in neighbours[v]} - inside
     for _ in range(3):
-        rim |= {n for v in rim for n in neighbours[v]} - set(column)
+        rim |= {n for v in rim for n in neighbours[v]} - inside
     # Not the underside of the chin, which folds away from the face.
     rim -= set().union(*(parts[k] for k in EARS))
     around = [v for v in rim if z[v] > CHIN_Z and abs(round_by[v]) < 1.9]
@@ -208,7 +235,7 @@ def blank_face(mesh: bpy.types.Mesh, co: np.ndarray, parts: dict[int, set[int]])
 
     angle, radius = flat[:, 0] / HEAD_RADIUS, bend(flat) @ weights
     out = co.copy()
-    out[moving] = np.column_stack([radius * np.sin(angle), HEAD_AXIS_Y - radius * np.cos(angle), flat[:, 1]])
+    out[face] = np.column_stack([radius * np.sin(angle), HEAD_AXIS_Y - radius * np.cos(angle), flat[:, 1]])
     return out, face
 
 
@@ -266,6 +293,7 @@ def main() -> None:
     bind(body, arm, parts)
 
     blank, face = blank_face(body.data, base, parts)
+    even_weights(body, face)
     blank = subdivided(body, blank, SCULPT_LEVEL)
     # The same subdivision on a 0-or-1 'coordinate' says how much of each new
     # point belongs to the face.
@@ -304,6 +332,11 @@ def main() -> None:
     normals = (normals / np.linalg.norm(normals, axis=1, keepdims=True)).ravel()
     for name, values in (('rest', co), ('rest_normal', normals)):
         detailed.attributes.new(name, 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', values)
+
+    # The maps are flat, so the arm's colours would also land on the ribs behind it.
+    limbs = [g.index for g in body.vertex_groups if g.name.startswith(ARM_BONES)]
+    on_arm = [sum(g.weight for g in v.groups if g.group in limbs) for v in detailed.vertices]
+    detailed.attributes.new('on_arm', 'FLOAT', 'POINT').data.foreach_set('value', on_arm)
 
     # Hands are small: they get a finer outline, and ink in the dips between the
     # fingers and knuckles, or they close into a lump.

@@ -1,19 +1,26 @@
 """
-Joins the frames of one rep into a looping picture, with a still beside it for
-anyone who has asked for less motion.
+Puts the frames of one rep on a single sheet, in rows, for the app to play
+(FigurePlayer.tsx). A looping picture would hold every frame twice, up and down, and
+Safari paints a black box behind a looping AVIF.
 
-    python3 scripts/figure-render/loop.py <frames dir> <lift> <out dir> [still frame]
+    python3 scripts/figure-render/loop.py <frames dir> <lift> <out dir>
 """
 
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
 from PIL import Image
 
-WIDTH, MARGIN = 640, 0.03
-UP_MS, TOP_MS, DOWN_MS, BOTTOM_MS = 55, 450, 90, 600
+WIDTH, MARGIN = 560, 0.03  # WIDTH as FRAME_PX in src/data/exercise-figures.ts, which also says how each one plays
+QUALITY = 50
+# Lifts that need more pictures than most (figure.py --frames); the rest have 16.
+MANY = {'kettlebell-get-up': 49, 'kettlebell-clean-and-jerk': 41, 'kettlebell-leg-pass': 25,
+        **dict.fromkeys((
+    'bird-dog', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch', 'kettlebell-press',
+    'kettlebell-side-press', 'kettlebell-bent-press', 'kettlebell-jerk'), 31)}
 
 
 def cropped(frames: list[Image.Image]) -> list[Image.Image]:
@@ -28,16 +35,15 @@ def cropped(frames: list[Image.Image]) -> list[Image.Image]:
     return [f.crop((x, y, x + side, y + side)).resize((WIDTH, WIDTH), Image.LANCZOS) for f in frames]
 
 
-def main(folder: str, lift: str, out: str, still: str = '-1') -> None:
-    files = sorted(Path(folder).glob(f'{lift}-*.png'))
+def main(folder: str, lift: str, out: str) -> None:
+    files = sorted(Path(folder).glob(f'{lift}-[0-9][0-9].png'))
     if len(files) < 2:
         raise SystemExit(f'Need at least two frames of {lift} in {folder}')
-    up = cropped([Image.open(f).convert('RGBA') for f in files])
-    middle = len(up) - 2
-    timing = [BOTTOM_MS, *[UP_MS] * middle, TOP_MS, *[DOWN_MS] * middle]
-    up[0].save(Path(out) / f'{lift}.webp', save_all=True, append_images=[*up[1:], *up[-2:0:-1]],
-               duration=timing, loop=0, quality=80, method=4)
-    up[int(still)].save(Path(out) / f'{lift}-still.webp', quality=85)
+    columns = math.ceil(math.sqrt(len(files)))
+    sheet = Image.new('RGBA', (columns * WIDTH, math.ceil(len(files) / columns) * WIDTH))
+    for i, frame in enumerate(cropped([Image.open(f).convert('RGBA') for f in files])):
+        sheet.paste(frame, (i % columns * WIDTH, i // columns * WIDTH))
+    sheet.save(Path(out) / f'{lift}.avif', quality=QUALITY, speed=4)
 
 
 if __name__ == '__main__':
