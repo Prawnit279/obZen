@@ -118,6 +118,15 @@ describe('Home', () => {
     </Routes></MemoryRouter>
   )
 
+  it('opens a saved check-in with the answers it was given', async () => {
+    await db.checkIns.add({ date: TODAY, mood: 5, energy: 1, sleep: 2, soreness: 'high', forearmFatigue: true, notes: 'made up' })
+    render(<MemoryRouter><Dashboard /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit check-in' }))
+    const pressed = within(screen.getByRole('dialog')).getAllByRole('button', { pressed: true }).map(b => b.textContent)
+    expect(pressed).toEqual(['5', '1', '2'])
+    expect(screen.getByDisplayValue('made up')).toBeInTheDocument()
+  })
+
   it('shows the picked lift’s sets and starts the session', async () => {
     home()
     fireEvent.change(await screen.findByLabelText('Lift for today'), { target: { value: 'deadlift' } })

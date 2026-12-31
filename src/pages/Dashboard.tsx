@@ -99,12 +99,15 @@ export default function Dashboard() {
       </div>
 
       {/* Check-in modal — an overlay, so it sits outside the card grid. */}
-      <CheckInModal
-        open={checkInOpen}
-        existing={checkIn}
-        onClose={() => setCheckInOpen(false)}
-        onSaved={() => setCheckInOpen(false)}
-      />
+      {/* Mounted afresh each time: kept mounted, it held its starting answers and would save those over the real ones. */}
+      {checkInOpen && (
+        <CheckInModal
+          open
+          existing={checkIn}
+          onClose={() => setCheckInOpen(false)}
+          onSaved={() => setCheckInOpen(false)}
+        />
+      )}
     </div>
   )
 }
