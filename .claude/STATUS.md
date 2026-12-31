@@ -245,6 +245,11 @@ A folded section that says nothing only costs a tap.
 
 ## Remaining
 
+### In progress
+- **Exercise figures, redrawn a group at a time** (from 2026-12-31). `DRAWN` in
+  `src/data/exercise-figures.ts` lists the finished ones; an exercise not on it shows
+  its muscles by name. Add a name only once its sheet is in `public/figures`: a test checks.
+
 ### Untested
 `src/pages` still sits at 0% — several findings from the last review land there.
 
@@ -259,9 +264,13 @@ does not yet know about rounds.
 ### Traps worth knowing
 - **No stick figures and no front/back muscle maps** (2026-12-30, Pronit: "it looks
   childish", "they look pathetic"). A sheet names the muscles, and shows an
-  anime-style looping figure where one is drawn (`FIGURES` in `ExerciseDetailSheet`):
+  anime-style looping figure where one is drawn (`src/data/exercise-figures.ts`):
   one faceless body posed in Blender by `scripts/figure-render/`, worked muscles in
   orange and blue. The body mesh stays out of the repo.
+- **Safari paints a black box behind an animated AVIF** (seen 2026-12-31 in WebKit on
+  macOS 15). So a figure is one still AVIF sheet of frames, and `FigurePlayer.tsx`
+  plays it on a canvas. The number of frames is in both `loop.py` and
+  `exercise-figures.ts`; a test compares the sheets with the second.
 - A new theme needs three accent channels as well as its ramp. Ship the ramp
   alone and every tinted surface silently falls back to the violet in `:root`.
 - **Renaming a movement strands its history.** A session stores the slug of the
