@@ -124,6 +124,12 @@ export function mainSets(ex: ExerciseSessionState): LoggedSet[] {
   return realSets(ex).filter(s => s.isSupplemental !== true)
 }
 
+/** The heaviest of an exercise's main sets, the later one if two weigh the same. */
+export function topSet(ex: Pick<ExerciseSessionState, 'sets'>): LoggedSet | undefined {
+  return ex.sets.filter(s => isRealSet(s) && s.isSupplemental !== true)
+    .reduce<LoggedSet | undefined>((top, s) => !top || setWeightLb(s) >= setWeightLb(top) ? s : top, undefined)
+}
+
 // ── e1RM ─────────────────────────────────────────────────────────────────────
 
 /**

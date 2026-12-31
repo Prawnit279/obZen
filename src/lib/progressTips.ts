@@ -1,5 +1,5 @@
 /** Advice read from the training log: lifts that stopped, next training max, a lighter week. */
-import type { WorkoutDaySession } from '@/db/dexie'
+import type { CheckIn, WorkoutDaySession } from '@/db/dexie'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import type { CoachTip, SoreArea } from '@/lib/coach'
 import { soreFor } from '@/lib/coach'
@@ -7,7 +7,7 @@ import type { LiftSignal } from '@/lib/progressTrends'
 import { deloadAdvice, liftSignals } from '@/lib/progressTrends'
 import type { TmAdvice, TmVerdict } from '@/lib/amrap'
 import { tmAdvice } from '@/lib/amrap'
-import { displayLb } from '@/lib/progress'
+import { displayLb, topSet } from '@/lib/progress'
 import { exerciseNameFor } from '@/data/obzen-program'
 
 const NEXT_TM: Record<TmVerdict, { tone: CoachTip['tone']; headline: (name: string) => string }> = {
@@ -25,7 +25,28 @@ function nextTmTip({ exerciseId, set, nextTmLb, verdict, reason }: TmAdvice): Co
   }
 }
 
-function stallTip({ exerciseId, name, stall }: LiftSignal, planned: boolean): CoachTip | null {
+/** Chosen by the lifter, not taken from a programme: when their own ratings explain a stall. */
+const HARD_EFFORT = 9
+const HARD_SESSIONS = 3
+const LOW_RATING = 2
+const LOW_CHECK_INS = 3
+
+/** What the lifter's own ratings say about a stall. Nothing, where they rated too little to tell. */
+function stallReasons(exerciseId: string, sessions: WorkoutDaySession[], checkIns: CheckIn[]): string[] {
+  const tops = [...sessions]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .flatMap(s => s.exercises.filter(e => e.exerciseId === exerciseId).map(topSet))
+    .filter(s => s !== undefined)
+    .slice(0, HARD_SESSIONS)
+  const isHard = tops.length === HARD_SESSIONS && tops.every(s => (s.effort ?? 0) >= HARD_EFFORT)
+  const low = checkIns.filter(c => c.energy <= LOW_RATING || (c.sleep ?? 5) <= LOW_RATING).length
+  return [
+    isHard && `Your last three top sets were all effort ${HARD_EFFORT} or 10.`,
+    low >= LOW_CHECK_INS && `You rated sleep or energy low on ${low} check-ins in the last week.`,
+  ].filter(r => r !== false)
+}
+
+function stallTip({ exerciseId, name, stall }: LiftSignal, planned: boolean, reasons: string[]): CoachTip | null {
   if (!stall?.stalled) return null
   return {
     id: `stall-${exerciseId}`, tone: 'watch',
@@ -33,7 +54,7 @@ function stallTip({ exerciseId, name, stall }: LiftSignal, planned: boolean): Co
     action: planned
       ? 'Your plan sets its next weights, so keep following it.'
       : `Consider resetting the training max to ${displayLb(stall.resetToKg)} lb.`,
-    basis: `Best ${displayLb(stall.peakKg)} lb on ${stall.peakDate}.`,
+    basis: [`Best ${displayLb(stall.peakKg)} lb on ${stall.peakDate}.`, ...reasons].join(' '),
   }
 }
 
@@ -43,8 +64,10 @@ export function progressTips(input: {
   bodyweightKg: number
   block: ActiveBlock | null
   sore: SoreArea[]
+  /** The last week's. */
+  checkIns?: CheckIn[]
 }): CoachTip[] {
-  const { sessions, liftIds, bodyweightKg, block, sore } = input
+  const { sessions, liftIds, bodyweightKg, block, sore, checkIns = [] } = input
   const signals = liftSignals(sessions, liftIds, bodyweightKg)
   const deload = deloadAdvice(signals)
   // The block sets the training max of the lifts it runs. A second number would argue with it.
@@ -57,7 +80,7 @@ export function progressTips(input: {
       action: 'Take the weights down for a week, then carry on.',
       basis: `${deload.reasons.join('. ')}.`,
     } : null,
-    ...signals.map(s => stallTip(s, planned(s.exerciseId))),
+    ...signals.map(s => stallTip(s, planned(s.exerciseId), stallReasons(s.exerciseId, sessions, checkIns))),
     ...tmAdvice(sessions, liftIds)
       .filter(a => !planned(a.exerciseId))
       // Never a nudge to add weight to something sore.

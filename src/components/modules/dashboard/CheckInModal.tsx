@@ -22,6 +22,8 @@ type Soreness = 'none' | 'mild' | 'moderate' | 'high'
 export function CheckInModal({ open, existing, onClose, onSaved }: Props) {
   const [mood, setMood] = useState<1|2|3|4|5>(existing?.mood ?? 3)
   const [energy, setEnergy] = useState<1|2|3|4|5>(existing?.energy ?? 3)
+  // Left empty until tapped: an average nobody gave would read as a real answer.
+  const [sleep, setSleep] = useState<CheckIn['sleep']>(existing?.sleep)
   const [soreness, setSoreness] = useState<Soreness>(existing?.soreness ?? 'none')
   const [forearmFatigue, setForearmFatigue] = useState(existing?.forearmFatigue ?? false)
   const [notes, setNotes] = useState(existing?.notes ?? '')
@@ -51,6 +53,7 @@ export function CheckInModal({ open, existing, onClose, onSaved }: Props) {
       date: todayISO(),
       mood,
       energy,
+      sleep,
       soreness,
       forearmFatigue,
       notes: notes || undefined,
@@ -101,6 +104,14 @@ export function CheckInModal({ open, existing, onClose, onSaved }: Props) {
             Energy <span className="text-noir-dim">— physical readiness</span>
           </div>
           <RatingRow value={energy} onChange={v => setEnergy(v as 1|2|3|4|5)} labels={['Drained', '', 'OK', '', 'Fired up']} />
+        </div>
+
+        {/* Sleep */}
+        <div role="group" aria-label="Sleep">
+          <div className="text-[length:var(--text-xs)] uppercase tracking-widest text-noir-muted mb-3">
+            Sleep <span className="text-noir-dim">— last night, optional</span>
+          </div>
+          <RatingRow value={sleep} onChange={v => setSleep(v === sleep ? undefined : v as CheckIn['sleep'])} labels={['Poor', '', 'OK', '', 'Great']} />
         </div>
 
         {/* Soreness */}
@@ -202,7 +213,7 @@ export function CheckInModal({ open, existing, onClose, onSaved }: Props) {
 }
 
 interface RatingRowProps {
-  value: number
+  value: number | undefined
   onChange: (v: number) => void
   labels: string[]
 }
@@ -215,6 +226,7 @@ function RatingRow({ value, onChange, labels }: RatingRowProps) {
           <button
             key={n}
             onClick={() => onChange(n)}
+            aria-pressed={value === n}
             className={cn(
               'flex-1 py-3 border rounded-[2px] text-[length:var(--text-lg)] transition-colors',
               value === n

@@ -8,9 +8,11 @@ import { roundLabels } from '@/lib/circuits'
 import { BBB_REPS, BBB_SETS } from '@/lib/bbb'
 import type { BbbDay, BbbWork } from '@/lib/bbb'
 import type { LiftPrescription } from '@/lib/block'
-import { isRealSet, loadedWeightLb } from '@/lib/progress'
+import { isRealSet, loadedWeightLb, topSet } from '@/lib/progress'
+import { COMPETITION_LIFT_IDS } from '@/data/obzen-program'
 import { warmupSets } from '@/lib/strengthTools'
 import { HoldCounter } from './HoldCounter'
+import { TopSetEffort } from './TopSetEffort'
 import { SetTable, TemplateNote } from './progress/LiftSets'
 import type { SetUnits } from '@/lib/setUnits'
 
@@ -308,6 +310,11 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
   // The first set not yet saved, or the first assistance set once those are done.
   const nextRow = rows.findIndex(s => !s.timestamp)
 
+  // Asked once the sets are done: before that, the heaviest so far is only a warm-up.
+  const top = COMPETITION_LIFT_IDS.includes(exerciseId) && nextRow === -1 && work.length === 0
+    ? topSet({ sets })
+    : undefined
+
   // Rows are rounds inside a circuit and sets outside one.
   const labels = circuit
     ? roundLabels(rows.length)
@@ -399,6 +406,13 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
             ))}
           </div>
         </div>
+      )}
+
+      {top && (
+        <TopSetEffort
+          set={top} weightLb={loadedWeightLb(exerciseId, top)}
+          onChange={s => onUpdateSet(sets.indexOf(top), s)}
+        />
       )}
 
       {canAddRow && (

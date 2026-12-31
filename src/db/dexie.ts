@@ -203,6 +203,11 @@ export interface LoggedSet {
    * simply have no value — which reads as main work, the safer default.
    */
   isSupplemental?: boolean
+  /**
+   * How hard the set was, 6 to 10, where 10 left nothing. Asked only of a main
+   * lift's top set, and only if the lifter wants to say. Non-indexed, as above.
+   */
+  effort?: number
 }
 
 export interface ExerciseSessionState {
@@ -345,6 +350,8 @@ export interface CheckIn {
   date: string
   mood: 1 | 2 | 3 | 4 | 5
   energy: 1 | 2 | 3 | 4 | 5
+  /** Last night, if it was rated. Non-indexed, so no schema version; older check-ins have none. */
+  sleep?: 1 | 2 | 3 | 4 | 5
   soreness: 'none' | 'mild' | 'moderate' | 'high'
   forearmFatigue: boolean
   notes?: string

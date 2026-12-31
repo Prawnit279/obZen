@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/dexie'
-import type { WorkoutDaySession } from '@/db/dexie'
+import type { CheckIn, WorkoutDaySession } from '@/db/dexie'
 import { PROFILES } from '@/config/profiles'
 import { useBlockStore } from '@/store/useBlockStore'
 import type { ActiveBlock } from '@/store/useBlockStore'
@@ -8,6 +8,7 @@ import { useIntakeStore } from '@/store/useIntakeStore'
 import { useNextLiftStore } from '@/store/useNextLiftStore'
 import { useProfileStore } from '@/store/useProfileStore'
 import { useProgressStore } from '@/store/useProgressStore'
+import { getRecentCheckIns } from '@/lib/checkin'
 import { weekPrescription } from '@/lib/block'
 import type { LiftPrescription, WeekPrescription } from '@/lib/block'
 import { coachTips, rankTips, soreAreas } from '@/lib/coach'
@@ -47,6 +48,8 @@ export function useCoach(): Coach {
     () => db.workoutDaySessions.orderBy('date').toArray(),
     []
   )
+  // Today and the six days before it.
+  const checkIns = useLiveQuery<CheckIn[]>(() => getRecentCheckIns(6), [today])
   const sessions = all?.filter(s => belongsToProfile(s, activeId))
   const log = sessions ?? []
 
@@ -64,7 +67,7 @@ export function useCoach(): Coach {
     tips: sessions === undefined ? [] : rankTips([
       ...coachTips({ block, prescription: plan, sessions: inBlock, sore, todayISO: today }),
       ...progressTips({
-        sessions, liftIds: PROFILES[activeId].progress.keyLiftIds, bodyweightKg, block, sore,
+        sessions, liftIds: PROFILES[activeId].progress.keyLiftIds, bodyweightKg, block, sore, checkIns,
       }),
     ]),
     setSore: values => setAnswer('injuries', { ...answers.injuries, kind: 'multi', values }),
