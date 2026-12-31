@@ -5,14 +5,14 @@
  * these tests pin the UI to the same reading, so the logger cannot ask for
  * "reps" and have the analytics score it as seconds.
  */
-import { describe, it, expect, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
 import { setUnitsFor, setUnitsForMode, formatSet } from '@/lib/setUnits'
 import { trackingModeFor } from '@/data/obzen-program'
 import { SetLogger } from '@/components/modules/workout/SetLogger'
 import type { LoggedSet } from '@/db/dexie'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.useRealTimers() })
 
 const noop = () => {}
 const loggedSet = (weight: number, reps: number): LoggedSet => ({
@@ -95,5 +95,49 @@ describe('SetLogger — asks for the number the analytics will read', () => {
     expect(screen.getByText('reps')).toBeInTheDocument()
     expect(screen.getByLabelText(/^weight, set 1$/i)).toBeInTheDocument()
     expect(screen.queryByText(/hold in seconds/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('the seconds counter', () => {
+  const show = (exerciseId: string, sets: LoggedSet[] = []) => {
+    const onAddSet = vi.fn()
+    render(<SetLogger exerciseId={exerciseId} sets={sets} onAddSet={onAddSet} onUpdateSet={noop} onRemoveSet={noop} />)
+    return onAddSet
+  }
+
+  it('counts a hold and writes the seconds into the set', () => {
+    vi.useFakeTimers()
+    const onAddSet = show('plank')
+    fireEvent.click(screen.getByRole('button', { name: 'Start counter' }))
+    act(() => { vi.advanceTimersByTime(42_300) })
+    fireEvent.click(screen.getByRole('button', { name: '42 sec · tap to stop' }))
+    expect(screen.getByLabelText('Seconds held, set 1')).toHaveValue(42)
+    // Nothing is added to a plank, so the empty weight is not a missing answer.
+    fireEvent.click(screen.getByRole('button', { name: 'Save set' }))
+    expect(onAddSet).toHaveBeenCalledWith(expect.objectContaining({ weight: 0, reps: 42 }))
+  })
+
+  it('goes by the clock, so time with the screen locked still counts', () => {
+    vi.useFakeTimers()
+    show('side-plank')
+    fireEvent.click(screen.getByRole('button', { name: 'Start counter' }))
+    vi.setSystemTime(Date.now() + 60_000) // no ticks while the phone sleeps
+    fireEvent.click(screen.getByRole('button', { name: /tap to stop/ }))
+    expect(screen.getByLabelText('Seconds held, set 1')).toHaveValue(60)
+  })
+
+  it('is only offered for holds, and only on the set to do next', () => {
+    show('deadlift')
+    expect(screen.queryByRole('button', { name: 'Start counter' })).not.toBeInTheDocument()
+    cleanup()
+    show('plank', [loggedSet(0, 45)])
+    expect(screen.queryByRole('button', { name: 'Start counter' })).not.toBeInTheDocument()
+  })
+
+  it('still asks for the weight of a lift', () => {
+    const onAddSet = show('deadlift')
+    fireEvent.change(screen.getByLabelText('Reps, set 1'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save set' }))
+    expect(onAddSet).not.toHaveBeenCalled()
   })
 })

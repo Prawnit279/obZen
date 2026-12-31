@@ -32,11 +32,12 @@ export interface ProgramDay {
 
 /**
  * Human-readable prescription summary. Supports both plan styles: sets/reps/rest
- * (e.g. '4 × 10–12 · rest 90s') and load-based working sets (e.g. '140×8×2').
+ * (e.g. '4 × 10–12 · rest 90s', '3 × 10 per side · rest 60s') and load-based working sets (e.g. '140×8×2').
  */
 export function formatTarget(ex: ProgramExercise): string {
   if (ex.sets != null && ex.reps) {
-    return `${ex.sets} × ${ex.reps}${ex.rest ? ` · rest ${ex.rest}` : ''}`
+    const reps = ex.reps.replace(/\/(side|leg)$/, ' per $1')
+    return `${ex.sets} × ${reps}${ex.rest ? ` · rest ${ex.rest}` : ''}`
   }
   return ex.working ?? ''
 }
@@ -196,6 +197,13 @@ const TRACKING_MODES: Record<string, TrackingMode> = {
   'Pistol Squat': 'bodyweight-reps',
 }
 
+/** Named only as a swap, and done one side at a time, so the default reps are for each. */
+const ONE_SIDE_AT_A_TIME = new Set([
+  'Banded Kickback', 'Bird Dog', 'Cable Lateral Raises', 'Curtsy Lunge', 'Front-Foot-Elevated Split Squat',
+  'Half-Kneeling Chop', 'Machine Kickback', 'One-Arm DB Row', 'Reverse Lunge', 'Single-Leg Hip Thrust',
+  'Single-Leg RDL', 'Step-Up',
+])
+
 /** The three powerlifting competition lifts (Pronit's SBD total). */
 const COMPETITION_LIFTS = new Set(['Barbell Squat', 'Bench Press', 'Deadlift'])
 
@@ -324,8 +332,12 @@ function buildLibrary(programs: Record<string, ProgramDay>[]): LibraryExercise[]
     for (const swapName of parent.swaps ?? []) {
       if (byName.has(swapName)) continue
       byName.set(swapName, withTracking({
-        name: swapName, muscle: parent.muscle, sets: 3, reps: '10',
-        rest: '60s', isCore: parent.isCore, swaps: siblingsOf(parent, swapName),
+        name: swapName, muscle: parent.muscle,
+        // A hold is counted in seconds, and nothing here says how many.
+        ...(TRACKING_MODES[swapName] === 'timed' ? {} : {
+          sets: 3, reps: ONE_SIDE_AT_A_TIME.has(swapName) ? '10/side' : '10', rest: '60s',
+        }),
+        isCore: parent.isCore, swaps: siblingsOf(parent, swapName),
       }))
     }
   }
@@ -414,6 +426,8 @@ const EXTRA_LIBRARY: Omit<LibraryExercise, 'trackingMode' | 'isCompetitionLift'>
     swaps: ['EZ-Bar Reverse Curl', 'Hammer Curls'] },
 
   // Dumbbell
+  { name: 'Goblet Squat', muscle: 'legs', sets: 3, reps: '10', rest: '60s',
+    swaps: ['Leg Press', 'Front Squat', 'Smith Machine Squat'] },
   { name: 'Incline Dumbbell Press', muscle: 'chest', sets: 3, reps: '8–12', rest: '90s',
     swaps: ['Dumbbell Bench Press', 'Incline Bench Press', 'Dumbbell Fly'] },
   { name: 'Dumbbell Fly', muscle: 'chest', sets: 3, reps: '12–15', rest: '60s',
@@ -424,7 +438,7 @@ const EXTRA_LIBRARY: Omit<LibraryExercise, 'trackingMode' | 'isCompetitionLift'>
     swaps: ['Barbell Shrug', 'Trap Raises'] },
   { name: 'Dumbbell Front Raise', muscle: 'shoulders', sets: 3, reps: '12–15', rest: '60s',
     swaps: ['Barbell Front Raises', 'Dumbbell Lateral Raises', 'Cable Lateral Raises'] },
-  { name: 'Concentration Curl', muscle: 'arms', sets: 3, reps: '10–12', rest: '60s',
+  { name: 'Concentration Curl', muscle: 'arms', sets: 3, reps: '10–12/side', rest: '60s',
     swaps: ['EZ-Bar Preacher Curl', 'Hammer Curls', 'Cable Bicep Curls'] },
   { name: 'Dumbbell Overhead Triceps Extension', muscle: 'arms', sets: 3, reps: '10–12', rest: '60s',
     swaps: ['EZ-Bar Overhead Triceps Extension', 'Cable Triceps', 'Dumbbell Triceps Kickback'] },

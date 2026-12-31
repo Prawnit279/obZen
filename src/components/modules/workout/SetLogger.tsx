@@ -10,6 +10,7 @@ import type { BbbDay, BbbWork } from '@/lib/bbb'
 import type { LiftPrescription } from '@/lib/block'
 import { isRealSet, loadedWeightLb } from '@/lib/progress'
 import { warmupSets } from '@/lib/strengthTools'
+import { HoldCounter } from './HoldCounter'
 import { SetTable, TemplateNote } from './progress/LiftSets'
 import type { SetUnits } from '@/lib/setUnits'
 
@@ -55,7 +56,8 @@ function SetRow({ set, label, units, onSave, onDelete, saved, isNext, repsHint }
   const [showDelete, setShowDelete] = useState(false)
 
   const handleSave = () => {
-    const w = parseFloat(weight)
+    // A hold usually adds no weight, so a blank there means none.
+    const w = weight === '' && units.isDuration ? 0 : parseFloat(weight)
     const r = parseInt(reps, 10)
     if (isNaN(w) || isNaN(r) || r <= 0) return
     const saved: LoggedSet = { ...set, weight: w, reps: r, unit, timestamp: new Date().toISOString() }
@@ -70,6 +72,7 @@ function SetRow({ set, label, units, onSave, onDelete, saved, isNext, repsHint }
   }
 
   return (
+    <>
     <div
       className="flex items-center gap-1 sm:gap-2 py-1.5 px-1 rounded-[var(--r-control)] transition-colors"
       aria-current={isNext ? 'step' : undefined}
@@ -193,6 +196,8 @@ function SetRow({ set, label, units, onSave, onDelete, saved, isNext, repsHint }
         </button>
       )}
     </div>
+    {units.isDuration && isNext && <HoldCounter onStop={s => setReps(String(s))} />}
+    </>
   )
 }
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { ExerciseCatalog } from '@/components/modules/workout/ExerciseCatalog'
-import { EXERCISE_LIBRARY, formatTarget, libraryFor } from '@/data/obzen-program'
+import { EXERCISE_LIBRARY, formatTarget, libraryFor, toExerciseId } from '@/data/obzen-program'
 import { guideFor } from '@/data/exercise-guides'
 import { equipmentFor, styleFor } from '@/lib/exerciseStyle'
 
@@ -32,6 +32,26 @@ describe('how the catalog is sorted', () => {
       if (id !== 'kettlebell-deadlift') expect(guideFor(id)?.steps.length, ex.name).toBeGreaterThan(2)
     }
     expect(formatTarget(named('Kettlebell Snatch'))).toBe('')
+  })
+
+  it('does not ask for reps of a hold', () => {
+    for (const name of ['Plank', 'Side Plank', 'Suitcase Carry']) expect(formatTarget(named(name)), name).toBe('')
+    expect(formatTarget(named('Hollow Body Hold'))).toContain('20–30s')
+  })
+
+  it('says when the reps are for each side', () => {
+    expect(formatTarget(named('One-Arm DB Row'))).toBe('3 × 10 per side · rest 60s')
+    expect(formatTarget(named('Bulgarian Split Squat'))).toBe('3 × 8 per leg · rest 75s')
+    // The steps already say to change sides, so the two have to agree.
+    const oneSided = EXERCISE_LIBRARY.filter(ex => ex.reps
+      && guideFor(toExerciseId(ex.name))?.steps.some(s => /finish one side|change sides/i.test(s)))
+    expect(oneSided.length).toBeGreaterThan(8)
+    for (const ex of oneSided) expect(formatTarget(ex), ex.name).toMatch(/per (side|leg)/)
+  })
+
+  it('offers squats in place of a goblet squat before anything else', () => {
+    expect(libraryFor('goblet-squat')?.swaps.slice(0, 3)).toEqual(['Leg Press', 'Front Squat', 'Smith Machine Squat'])
+    expect(libraryFor('goblet-squat')?.swaps).toContain('Inner Thigh Machine')
   })
 
   it('gives the pistol squat its own steps, not the pull-up ones', () => {
