@@ -1,0 +1,97 @@
+/**
+ * Which exercises have a drawn figure, and how each one plays. The pictures are in
+ * `public/figures`, made by `scripts/figure-render`: every frame of the movement on
+ * one sheet, in rows.
+ */
+
+import { canonicalExerciseId } from './exercise-renames'
+
+// The others are being redrawn, and join this list as their sheets are finished.
+const DRAWN = new Set([
+  'barbell-row', 'barbell-squat', 'deadlift', 'bench-press', 'russian-twists', 'half-kneeling-chop',
+  'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch',
+  'kettlebell-clean-and-jerk', 'kettlebell-leg-pass', 'kettlebell-deadlift', 'kettlebell-good-morning',
+])
+
+/** Drawn from the front and back too, as `<name>-front` and `<name>-back`. */
+const ALL_ROUND = new Set([
+  'barbell-squat', 'front-squat', 'deadlift', 'sumo-deadlift', 'barbell-row',
+  'shoulder-press-bar', 'lat-pulldown', 'pull-ups', 'db-lateral-raises', 'face-pull',
+])
+
+/** The same movement listed under a second name. */
+const SAME_AS: Record<string, string> = {
+  'barbell-back-squat': 'barbell-squat',
+  'dumbbell-lateral-raises': 'db-lateral-raises',
+  'rear-delt-raises': 'rear-delt-fly',
+  'bar-knee-raises': 'hanging-knee-raise',
+}
+
+/** The name of this exercise's drawing, if it has one. */
+export function figureFor(exerciseId: string): string | undefined {
+  const id = canonicalExerciseId(exerciseId)
+  const figure = SAME_AS[id] ?? id
+  return DRAWN.has(figure) ? figure : undefined
+}
+
+/** Whether a figure from `figureFor` can be seen from the front and back. */
+export const isDrawnAllRound = (figure: string): boolean => ALL_ROUND.has(figure)
+
+/** The side of one frame on a sheet, in pixels. Matches `WIDTH` in `loop.py`. */
+export const FRAME_PX = 560
+const FRAMES = 16
+
+/** Drawn in more frames than most: how many, and how long each one shows. Matches `MANY` in `loop.py`. */
+const MANY: Record<string, { frames: number, ms: number }> = {
+  'kettlebell-get-up': { frames: 49, ms: 60 },
+  'kettlebell-clean-and-jerk': { frames: 41, ms: 30 },
+  'kettlebell-leg-pass': { frames: 25, ms: 50 },
+  ...Object.fromEntries([
+    'bird-dog', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch',
+    'kettlebell-press', 'kettlebell-side-press', 'kettlebell-bent-press', 'kettlebell-jerk',
+  ].map(id => [id, { frames: 31, ms: 30 }])),
+}
+
+/** Lifts that lower a different way: the frames after the first sixteen are the way down. */
+const OWN_WAY_DOWN: Record<string, number> = { 'zottman-curl': 14 }
+
+/** Shows the work best at the low point; the others do at the top. */
+const BEST_LOW = new Set([
+  'barbell-squat', 'deadlift', 'front-squat', 'zercher-squat', 'romanian-deadlift', 'good-morning',
+  'sumo-deadlift', 'rack-pull', 'trap-bar-deadlift', 'leg-press', 'dumbbell-rdl', 'goblet-squat',
+  'bulgarian-split-squat', 'walking-lunge', 'reverse-lunge', 'curtsy-lunge',
+  'front-foot-elevated-split-squat', 'step-up', 'single-leg-rdl', 'hack-squat', 'pendulum-squat',
+  'smith-machine-squat', 'cable-pull-through', 'pistol-squat', 'bar-dips', 'assisted-dip', 'bench-dip',
+  'kettlebell-deadlift', 'kettlebell-good-morning', 'kettlebell-windmill', 'bird-dog', 'dead-bug',
+  'push-up', 'weighted-push-ups',
+])
+
+const UP_MS = 50, TOP_MS = 450, DOWN_MS = 70, BOTTOM_MS = 600
+
+export interface FigurePlay {
+  /** Frames across the sheet; the rest follow in rows. */
+  columns: number
+  /** One rep, down to down: which frame to show, and for how long. */
+  rep: { frame: number, ms: number }[]
+  /** The one frame to show when nothing should move. */
+  still: number
+}
+
+/** How a figure from `figureFor` plays, from any side. */
+export function playOf(figure: string): FigurePlay {
+  const many = MANY[figure]
+  const up = many?.frames ?? FRAMES
+  const own = OWN_WAY_DOWN[figure] ?? 0
+  const rising = Array.from({ length: up }, (_, frame) => ({
+    frame, ms: frame === 0 ? BOTTOM_MS : frame === up - 1 ? TOP_MS : many?.ms ?? UP_MS,
+  }))
+  // Down the way it came, unless it was drawn a way of its own.
+  const falling = own
+    ? Array.from({ length: own }, (_, i) => up + i)
+    : Array.from({ length: up - 2 }, (_, i) => up - 2 - i)
+  return {
+    columns: Math.ceil(Math.sqrt(up + own)),
+    rep: [...rising, ...falling.map(frame => ({ frame, ms: many?.ms ?? DOWN_MS }))],
+    still: BEST_LOW.has(figure) ? 0 : up - 1,
+  }
+}

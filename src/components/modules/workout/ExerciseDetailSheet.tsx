@@ -1,18 +1,12 @@
 import { useState } from 'react'
+import { Fold } from '@/components/ui/Fold'
 import { Sheet } from '@/components/ui/Sheet'
-import { Repeat } from 'lucide-react'
+import { SegmentedPill } from '@/components/ui/SegmentedPill'
 import { guideFor, coreDetailFor, MUSCLE_LABEL } from '@/data/exercise-guides'
+import { figureFor, isDrawnAllRound } from '@/data/exercise-figures'
 import { libraryFor, toExerciseId } from '@/data/obzen-program'
-import { useReducedMotion } from '@/hooks/useReducedMotion'
-
-/** Exercise id to its drawing in `public/figures`, made by `scripts/figure-render`. */
-const FIGURES: Record<string, string> = {
-  'barbell-row': 'barbell-row',
-  'barbell-squat': 'barbell-squat',
-  'barbell-back-squat': 'barbell-squat',
-  'deadlift': 'deadlift',
-  'bench-press': 'bench-press',
-}
+import { FigurePlayer } from './FigurePlayer'
+import { SwapRows } from './SwapRows'
 
 interface Props {
   exerciseId: string
@@ -42,6 +36,28 @@ function Legend({ colour, label, muscles }: { colour?: string; label: string; mu
   )
 }
 
+type View = 'side' | 'front' | 'back'
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'side', label: 'Side' }, { value: 'front', label: 'Front' }, { value: 'back', label: 'Back' },
+]
+
+function Figure({ figure, name }: { figure: string; name: string }) {
+  const [view, setView] = useState<View>('side')
+  return (
+    <div className="space-y-2 max-w-sm mx-auto">
+      <FigurePlayer
+        figure={figure}
+        src={`${import.meta.env.BASE_URL}figures/${figure}${view === 'side' ? '' : `-${view}`}.avif`}
+        alt={`${name}, with the muscles it works coloured in${view === 'side' ? '' : `, from the ${view}`}`}
+      />
+      {isDrawnAllRound(figure) && <SegmentedPill options={VIEWS} value={view} onChange={setView} label="View" grow />}
+    </div>
+  )
+}
+
+/** Swaps on show; the rest wait behind "More swaps". */
+const TOP_SWAPS = 3
+
 /**
  * What an exercise works and how to do it — opened by tapping an exercise.
  * Swap options come from the movement's own plan entry, so alternatives are
@@ -54,30 +70,15 @@ export function ExerciseDetailSheet({
   const guide = guideFor(exerciseId, muscle)
   const swaps = libraryFor(exerciseId)?.swaps ?? []
   const detail = coreDetailFor(exerciseId)
-  const reducedMotion = useReducedMotion()
-  const figure = FIGURES[exerciseId]
+  const figure = figureFor(exerciseId)
 
-  // Swapping replaces the slot outright, so anything already logged is lost.
-  // Mirrors the confirm the remove button has used all along.
-  const [pendingSwap, setPendingSwap] = useState<string | null>(null)
-
-  const requestSwap = (swapName: string) => {
-    if (loggedSetCount > 0) {
-      setPendingSwap(swapName)
-      return
-    }
-    onSwap?.(swapName)
-  }
+  const swapRow = { loggedSetCount, presentExerciseIds, onSwap }
 
   return (
     <Sheet title={name} subtitle={target} onClose={onClose} noPadding>
       <div className="p-4 space-y-5">
           {figure && (
-            <img
-              src={`${import.meta.env.BASE_URL}figures/${figure}${reducedMotion ? '-still' : ''}.webp`}
-              alt={`${name}, with the muscles it works coloured in`}
-              width={640} height={640} className="w-full max-w-sm mx-auto h-auto"
-            />
+            <Figure key={figure} figure={figure} name={name} />
           )}
 
           {/* What it works */}
@@ -142,20 +143,16 @@ export function ExerciseDetailSheet({
               <h3 className="text-[length:var(--text-sm)] uppercase tracking-widest mb-2" style={{ color: 'var(--ink-dim)' }}>
                 Common mistakes
               </h3>
-              <div className="space-y-2.5">
-                {detail.mistakes.map((m, i) => (
-                  <div key={i} className="rounded-[var(--r-control)] p-3" style={{ background: 'var(--elevated)' }}>
-                    <div className="flex gap-2 text-[length:var(--text-base)] leading-snug">
-                      <span className="shrink-0" style={{ color: 'var(--skip-text)' }}>✕</span>
-                      <span style={{ color: 'var(--ink-dim)' }}>{m.wrong}</span>
-                    </div>
-                    <div className="flex gap-2 text-[length:var(--text-base)] leading-snug mt-1">
-                      <span className="shrink-0" style={{ color: 'var(--complete-text)' }}>✓</span>
-                      <span style={{ color: 'var(--ink)' }}>{m.fix}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {detail.mistakes.map(m => (
+                <div key={m.wrong} style={{ borderTop: '1px solid var(--hairline-soft)' }}>
+                  <Fold title={<span className="text-[length:var(--text-base)] leading-snug" style={{ color: 'var(--ink)' }}>{m.wrong}</span>}>
+                    <p className="flex gap-2 text-[length:var(--text-base)] leading-snug" style={{ color: 'var(--ink-dim)' }}>
+                      <span className="shrink-0" style={{ color: 'var(--complete-text)' }} aria-hidden>✓</span>
+                      {m.fix}
+                    </p>
+                  </Fold>
+                </div>
+              ))}
             </section>
           )}
 
@@ -182,66 +179,12 @@ export function ExerciseDetailSheet({
               <h3 className="text-[length:var(--text-sm)] uppercase tracking-widest mb-2" style={{ color: 'var(--ink-dim)' }}>
                 Swap for
               </h3>
-              <div className="space-y-1.5">
-                {swaps.map(swapName => {
-                  const alreadyOnDay = presentExerciseIds.includes(toExerciseId(swapName))
-                  const confirming = pendingSwap === swapName
-
-                  if (confirming) {
-                    return (
-                      <div
-                        key={swapName}
-                        className="rounded-[var(--r-control)] p-3 space-y-2"
-                        style={{ border: '1px solid var(--skip-border)', background: 'rgba(127,29,29,0.08)' }}
-                      >
-                        <p className="text-[length:var(--text-base)]" style={{ color: 'var(--ink)' }}>
-                          Swap to {swapName}?
-                          <span style={{ color: 'var(--skip-text)' }}>
-                            {' '}Your {loggedSetCount} logged{' '}
-                            {loggedSetCount === 1 ? 'set' : 'sets'} will be lost.
-                          </span>
-                        </p>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => setPendingSwap(null)}
-                            className="flex-1 py-2 rounded-[var(--r-control)] text-[length:var(--text-md)] uppercase tracking-widest"
-                            style={{ border: '1px solid var(--hairline)', color: 'var(--ink-dim)' }}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            onClick={() => { setPendingSwap(null); onSwap?.(swapName) }}
-                            className="flex-1 py-2 rounded-[var(--r-control)] text-[length:var(--text-md)] uppercase tracking-widest"
-                            style={{ border: '1px solid var(--skip-border)', color: 'var(--skip-text)' }}
-                          >
-                            Swap
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  }
-
-                  return (
-                    <button
-                      key={swapName}
-                      onClick={() => requestSwap(swapName)}
-                      disabled={!onSwap || alreadyOnDay}
-                      title={alreadyOnDay ? `${swapName} is already on this day` : undefined}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-[var(--r-control)] text-left transition-opacity hover:opacity-75 disabled:opacity-60"
-                      style={{ background: 'var(--elevated)', border: '1px solid var(--hairline)' }}
-                    >
-                      <span className="text-[length:var(--text-lg)]" style={{ color: 'var(--ink)' }}>{swapName}</span>
-                      {alreadyOnDay ? (
-                        <span className="text-[length:var(--text-xs)] uppercase tracking-widest" style={{ color: 'var(--ink-faint)' }}>
-                          already added
-                        </span>
-                      ) : onSwap ? (
-                        <Repeat size={14} style={{ color: 'var(--ink-faint)' }} />
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </div>
+              <SwapRows names={swaps.slice(0, TOP_SWAPS)} {...swapRow} />
+              {swaps.length > TOP_SWAPS && (
+                <Fold title={<span className="text-[length:var(--text-base)]" style={{ color: 'var(--ink-dim)' }}>More swaps</span>} summary={swaps.length - TOP_SWAPS}>
+                  <SwapRows names={swaps.slice(TOP_SWAPS)} {...swapRow} />
+                </Fold>
+              )}
               <p className="text-[length:var(--text-sm)] mt-2" style={{ color: 'var(--ink-faint)' }}>
                 Cap it at two swaps per session, so there is still enough repetition to track progress.
               </p>

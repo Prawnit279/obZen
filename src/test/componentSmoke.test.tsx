@@ -10,13 +10,15 @@
  * assertions stay behavioural so the SVG geometry can be redrawn freely.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { db } from '@/db/dexie'
 import type { LoggedSet } from '@/db/dexie'
 import { useProfileStore } from '@/store/useProfileStore'
+import { FRAME_PX, figureFor, isDrawnAllRound, playOf } from '@/data/exercise-figures'
+import { EXERCISE_LIBRARY, toExerciseId } from '@/data/obzen-program'
 import { ExerciseDetailSheet } from '@/components/modules/workout/ExerciseDetailSheet'
 import { ProgressOverloadChart } from '@/components/modules/workout/progress/ProgressOverloadChart'
 import { DailyMuscleLoadChart } from '@/components/modules/workout/progress/DailyMuscleLoadChart'
@@ -30,6 +32,9 @@ import type { TmAdvice } from '@/lib/amrap'
 import { TrainingWeeks } from '@/components/modules/workout/progress/AdherenceCard'
 import { adherence } from '@/lib/progressTrends'
 import { muscleReadings, TRACKED_MUSCLES } from '@/lib/muscleVolume'
+
+// @ts-expect-error - resolved at runtime; vitest runs in Node.
+const { readFileSync } = await import('node:fs')
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -121,33 +126,102 @@ describe('ExerciseDetailSheet — renders without crashing', () => {
     expect(screen.getByText(/setting up/i)).toBeInTheDocument()
   })
 
-  it('has a loop and a still on disk for every figure, and each one is shown', () => {
-    const files = Object.keys(import.meta.glob('/public/figures/*.webp')).map(f => f.split('/').pop()!.replace('.webp', ''))
-    const ids = files.filter(f => !f.endsWith('-still'))
-    expect(ids.length).toBeGreaterThan(0)
-    for (const id of ids) {
-      expect(files).toContain(`${id}-still`)
+  it('has every frame it plays on the sheet, and shows each sheet', () => {
+    const files = Object.keys(import.meta.glob('/public/figures/*')).map(f => f.split('/').pop()!)
+    // The front and back views are not exercises of their own: the button test covers those.
+    const lift = (f: string) => {
+      const id = f.replace('.avif', '')
+      const seenFrom = id.replace(/-(front|back)$/, '')
+      return !isDrawnAllRound(id) && isDrawnAllRound(seenFrom) ? seenFrom : id
+    }
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) {
+      // The size of the picture, as an AVIF file states it.
+      const bytes = readFileSync(`public/figures/${file}`)
+      const at = bytes.indexOf('ispe') + 8
+      const { columns, rep, still } = playOf(lift(file))
+      const frames = Math.max(...rep.map(r => r.frame)) + 1
+      expect([bytes.readUInt32BE(at), bytes.readUInt32BE(at + 4)], file)
+        .toEqual([columns * FRAME_PX, Math.ceil(frames / columns) * FRAME_PX])
+      expect(still).toBeLessThan(frames)
+    }
+    for (const id of files.map(lift)) {
       const { unmount } = render(<ExerciseDetailSheet exerciseId={id} name={id} onClose={() => {}} />)
-      expect(screen.getByRole('img').getAttribute('src')).toContain(`figures/${id}.webp`)
+      expect(screen.getByRole('img').getAttribute('src')).toContain(`figures/${id}.avif`)
       unmount()
     }
   })
 
-  it('shows the still to anyone who asks for less motion', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
-    render(<ExerciseDetailSheet exerciseId="deadlift" name="Deadlift" onClose={() => {}} />)
-    expect(screen.getByRole('img').getAttribute('src')).toContain('figures/deadlift-still.webp')
+  it('never promises a drawing that is not on disk', () => {
+    const files = import.meta.glob('/public/figures/*.avif')
+    const promised = EXERCISE_LIBRARY.map(e => figureFor(toExerciseId(e.name))).filter(f => f !== undefined)
+      .flatMap(f => isDrawnAllRound(f) ? [f, `${f}-front`, `${f}-back`] : [f])
+    expect(promised.filter(f => !(`/public/figures/${f}.avif` in files))).toEqual([])
+  })
+
+  it('plays a rep up and back down, pausing at both ends', () => {
+    const { rep } = playOf('deadlift')
+    expect(rep.map(r => r.frame)).toEqual([...Array(16).keys(), 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
+    expect([rep[0].ms, rep[15].ms]).toEqual([600, 450])
+    // A Zottman curl turns the hands over at the top, so it comes down on frames of its own.
+    expect(playOf('zottman-curl').rep.map(r => r.frame)).toEqual([...Array(30).keys()])
+  })
+
+  describe('playing the figure', () => {
+    const drawImage = vi.fn()
+    const frameDrawn = () => drawImage.mock.lastCall!.slice(1, 3)
+    beforeEach(() => {
+      drawImage.mockClear()
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect: () => {}, drawImage } as never)
+      vi.useFakeTimers()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('moves on by itself, and stops when the screen closes', () => {
+      const { unmount } = render(<ExerciseDetailSheet exerciseId="bench-press" name="Bench Press" onClose={() => {}} />)
+      expect(drawImage).not.toHaveBeenCalled()
+      fireEvent.load(screen.getByRole('img'))
+      expect(frameDrawn()).toEqual([0, 0])
+      act(() => { vi.advanceTimersByTime(600) })
+      expect(frameDrawn()).toEqual([FRAME_PX, 0])
+      unmount()
+      drawImage.mockClear()
+      vi.advanceTimersByTime(5000)
+      expect(drawImage).not.toHaveBeenCalled()
+    })
+
+    it('shows one frame to anyone who asks for less motion', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+      render(<ExerciseDetailSheet exerciseId="bench-press" name="Bench Press" onClose={() => {}} />)
+      fireEvent.load(screen.getByRole('img'))
+      act(() => { vi.advanceTimersByTime(5000) })
+      expect(drawImage).toHaveBeenCalledTimes(1)
+      expect(frameDrawn()).toEqual([3 * FRAME_PX, 3 * FRAME_PX])
+      vi.unstubAllGlobals()
+    })
   })
 
   it('shows the squat under the name the programme uses for it', () => {
     render(<ExerciseDetailSheet exerciseId="barbell-back-squat" name="Barbell Back Squat" onClose={() => {}} />)
-    expect(screen.getByRole('img').getAttribute('src')).toContain('figures/barbell-squat.webp')
+    expect(screen.getByRole('img').getAttribute('src')).toContain('figures/barbell-squat.avif')
   })
 
-  it('names the muscles without a picture where no figure is drawn yet', () => {
-    render(<ExerciseDetailSheet exerciseId="walking-lunge" name="Walking Lunge" onClose={() => {}} />)
+  it('turns the figure to the front and back where those are drawn, and only there', () => {
+    const { unmount } = render(<ExerciseDetailSheet exerciseId="barbell-squat" name="Barbell Squat" onClose={() => {}} />)
+    expect(screen.getByRole('img')).toHaveAttribute('src', expect.stringContaining('barbell-squat.avif'))
+    fireEvent.click(screen.getByRole('button', { name: 'Front' }))
+    expect(screen.getByRole('img')).toHaveAttribute('src', expect.stringContaining('barbell-squat-front.avif'))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('img')).toHaveAttribute('src', expect.stringContaining('barbell-squat-back.avif'))
+    unmount()
+    render(<ExerciseDetailSheet exerciseId="bench-press" name="Bench Press" onClose={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Front' })).toBeNull()
+  })
+
+  it('names the muscles without a picture where no figure is drawn, as for a lift of your own', () => {
+    render(<ExerciseDetailSheet exerciseId="my-own-lift" name="My Own Lift" muscle="chest" onClose={() => {}} />)
     expect(screen.queryByRole('img')).toBeNull()
-    expect(screen.getByText(/glutes · quads/i)).toBeInTheDocument()
+    expect(screen.getByText('Chest')).toBeInTheDocument()
   })
 
   it('mounts for an exercise with no guide', () => {
@@ -160,6 +234,23 @@ describe('ExerciseDetailSheet — renders without crashing', () => {
     render(<ExerciseDetailSheet exerciseId="deadlift" name="Deadlift" onClose={onClose} />)
     await userEvent.click(screen.getByRole('button', { name: /close/i }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('shows three swaps and keeps the rest behind one row', () => {
+    render(<ExerciseDetailSheet exerciseId="goblet-squat" name="Goblet Squat" onSwap={() => {}} onClose={() => {}} />)
+    for (const name of ['Leg Press', 'Front Squat', 'Smith Machine Squat']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('button', { name: 'Inner Thigh Machine' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^More swaps/ }))
+    expect(screen.getByRole('button', { name: 'Inner Thigh Machine' })).toBeInTheDocument()
+  })
+
+  it('names each common mistake, and opens it for the fix', () => {
+    render(<ExerciseDetailSheet exerciseId="deadlift" name="Deadlift" onClose={() => {}} />)
+    expect(screen.queryByText(/keep the lats engaged/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /bar drifts away from the shins/i }))
+    expect(screen.getByText(/keep the lats engaged/i)).toBeInTheDocument()
   })
 
   it('swaps straight away when nothing has been logged', async () => {

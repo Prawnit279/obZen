@@ -17,10 +17,15 @@ export default defineConfig(({ command }) => ({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
-      // Too big to download up front: each figure is kept once it has been opened.
+      // Too big to download up front: each figure is kept once it has been opened. The network
+      // comes first so a redrawn figure shows straight away; the kept one is for offline or slow signal.
       workbox: {
         runtimeCaching: [
-          { urlPattern: /\/figures\/.*\.webp$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'figures' } },
+          {
+            urlPattern: /\/figures\/.*\.avif$/, handler: 'NetworkFirst',
+            // no-cache: ask whether it changed, or the browser's own cache can hand back the old one.
+            options: { cacheName: 'figures', networkTimeoutSeconds: 3, fetchOptions: { cache: 'no-cache' } },
+          },
         ],
       },
       manifest: {
