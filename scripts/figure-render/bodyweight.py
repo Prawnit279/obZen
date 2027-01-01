@@ -45,7 +45,7 @@ DIP_BARS: tuple[Part, ...] = (
 )
 # An assisted machine's knee pad, and the arm that carries it.
 KNEE_PAD: tuple[Part, ...] = (
-    Box((0.34, 0.40, 0.07), (-0.02, 0.12, -0.095), follows='knees', both=True), Cable((0.20, 0.95, 0.75), 'each knee', 0.02),
+    Box((0.34, 0.40, 0.07), (-0.02, 0.12, -0.095), follows='knees', both=True), Cable((0.20, 0.93, 0.40), 'each pad', 0.02),
     Box((0.50, 0.08, 0.80), (0, 0.95, 0.40), pad=False), Box((0.70, 0.40, 0.05), (0, 0.95, 0.025), pad=False),
 )
 PULL_UP = (hang(0.258, 0.0, shrug=28), hang(0.52, 0.09, lean=-8, look_up=0, shrug=8, elbows=(1, 0.1, -0.8)),
@@ -150,9 +150,10 @@ BODYWEIGHT = {
         camera=(40, 6), look_at=(0, 0.3, 1.2), width=3.25, held=None, around=(*PULL_UP_BAR, *KNEE_PAD)),
     # One long band looped over the bar and under a foot.
     'band-assisted-pull-up': Lift(
-        poses=tuple(replace(p, feet=(-0.03, -0.20, u + 0.10), tiptoe=0) for p, u in zip(PULL_UP, (0.258, 0.52, 0.80))),
+        poses=tuple(replace(p, feet=(-0.03, p.hips[0] - 0.36, u + 0.085), tiptoe=0) for p, u in zip(PULL_UP, (0.258, 0.52, 0.80))),
         primary=('lats',), secondary=('biceps', 'rearDelts', 'forearms'),
-        camera=(58, 2), look_at=(0, 0, 1.25), width=3.0, held=None, around=(*PULL_UP_BAR, Cable((0.02, 0, BAR_Z), 'right ankle', 0.011))),
+        camera=(58, 2), look_at=(0, 0, 1.25), width=3.0, held=None,
+        around=(*PULL_UP_BAR, Cable((0.10, -0.02, BAR_Z), 'right foot', 0.011, past=((0.10, -0.17, 1.40), (0.10, -0.23, 0.78))))),
     'hanging-knee-raise': Lift(
         poses=(HANG, KNEES_UP), primary=('abs',), secondary=('obliques', 'forearms'),
         camera=(128, 4), look_at=(0, 0, 1.25), width=3.0, held=None, around=PULL_UP_BAR),
@@ -193,19 +194,19 @@ BODYWEIGHT = {
         poses=tuple(replace(straight(81.5, (0.62, 0.142)), bar=(-1.02, 0.06), grip=0.17, elbows=(0.1, 0.5, -1), handle=(0, 0, -1), shoulders_back=s)
                     for s in (0, 3)),
         primary=('abs',), secondary=('obliques', 'frontDelts'),
-        camera=(112, 6), look_at=(0, -0.1, 0.3), width=2.4, held=None),
+        camera=(123, -13), look_at=(0, -0.1, 0.3), width=2.4, held=None),
     'ab-wheel-from-knees': Lift(
         poses=(kneeling(hips=(0.12, 0.49), lean=62, curl=14, bar=(-0.46, 0.10), grip=0.10, elbows=(1, 0.3, 0), look_up=20),
                kneeling(hips=(-0.06, 0.42), lean=76, curl=8, bar=(-0.88, 0.10), grip=0.10, elbows=(1, 0.3, 0), look_up=20),
                kneeling(hips=(-0.18, 0.33), lean=86, curl=4, bar=(-1.19, 0.10), grip=0.10, elbows=(1, 0.3, 0), look_up=20)),
         primary=('abs',), secondary=('obliques', 'lats'),
-        camera=(108, 8), look_at=(0, -0.3, 0.4), width=2.5, held=None, around=WHEEL),
+        camera=(123, -15), look_at=(0, -0.3, 0.4), width=2.4, held=None, around=WHEEL),
     'ab-wheel': Lift(
         poses=(Pose(hips=(0.40, 0.79), lean=112, curl=12, bar=(-0.33, 0.10), grip=0.10, elbows=(1, 0.3, 0), look_up=10, feet=(0, 0.42, 0), tiptoe=22),
                Pose(hips=(-0.08, 0.68), lean=98, curl=6, bar=(-0.87, 0.10), grip=0.10, elbows=(1, 0.3, 0), look_up=14, feet=(0, 0.42, 0), tiptoe=48),
                replace(straight(79, (0.445, 0.142)), lean=86, look_up=20, bar=(-1.335, 0.10), grip=0.10, elbows=(1, 0.3, 0))),
         primary=('abs',), secondary=('obliques', 'lats'),
-        camera=(108, 8), look_at=(0, -0.4, 0.45), width=2.9, held=None, around=WHEEL),
+        camera=(123, -15), look_at=(0, -0.4, 0.45), width=2.7, held=None, around=WHEEL),
     # A still hold: the two poses are one breath apart.
     'side-plank': Lift(
         poses=(side_hold(0), side_hold(0.7)), primary=('obliques',), secondary=('abs',),
@@ -215,7 +216,7 @@ BODYWEIGHT = {
         poses=(bird_dog(ARM_AHEAD, ON_KNEE, ON_HAND, LEG_BEHIND), bird_dog(ON_HAND, ON_KNEE, ON_HAND, ON_KNEE),
                bird_dog(ON_HAND, LEG_BEHIND, ARM_AHEAD, ON_KNEE)),
         primary=('abs', 'lowerBack'), secondary=('glutes',),
-        camera=(58, 20), look_at=(0, 0.05, 0.4), width=2.5, held=None, stops=True),
+        camera=(58, 38), look_at=(0, 0.05, 0.4), width=2.5, held=None, stops=True),
 
     # ── On the back ──────────────────────────────────────────────────────────
     'dead-bug': Lift(
@@ -238,7 +239,7 @@ BODYWEIGHT = {
         poses=(on_back(feet=(-0.02, -0.42, 0.62), tiptoe=-60),
                on_back(hips=(0.03, 0.175), lean=-107, curl=14, feet=(-0.02, -0.06, 0.84), tiptoe=-118)),
         primary=('abs',), secondary=('obliques',),
-        camera=(114, 14), look_at=(0, 0.2, 0.35), width=2.3, held=None),
+        camera=(62, 24), look_at=(0, 0.2, 0.35), width=2.3, held=None),
     'glute-bridge': Lift(
         poses=(bridge(True), bridge(False)), primary=('glutes',), secondary=('hamstrings',),
         camera=(96, 6), look_at=(0, 0.1, 0.3), width=2.2, held=None),

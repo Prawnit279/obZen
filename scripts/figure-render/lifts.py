@@ -261,7 +261,7 @@ LIFTS = {
                standing(bar=(-0.505, 1.07), grip=0.20, elbows=(1, 0.2, 0.2)),
                standing(bar=(-0.555, 1.49), grip=0.20, elbows=(1, 0, 0.2), shrug=6)),
         primary=('frontDelts',), secondary=('sideDelts',),
-        camera=(140, 10), look_at=(0, -0.1, 0.85), width=2.0, held='light barbell'),
+        camera=(150, 32), look_at=(0, -0.1, 0.85), width=2.3, held='light barbell'),
 
     # ── Curls ────────────────────────────────────────────────────────────────
     'barbell-curls': Lift(
@@ -380,7 +380,7 @@ LIFTS = {
                standing(bar=(-0.505, 1.07), grip=0.19, elbows=(1, 0.2, -0.3), handle=(0, 0.6, -1)),
                standing(bar=(-0.555, 1.49), grip=0.19, elbows=(1, 0, -0.4), handle=(0, 0.1, -1), shrug=6)),
         primary=('frontDelts',), secondary=('sideDelts',),
-        camera=(140, 10), look_at=(0, -0.1, 0.85), width=2.0, held='dumbbells'),
+        camera=(150, 32), look_at=(0, -0.1, 0.85), width=2.0, held='dumbbells'),
     'dumbbell-bench-press': Lift(
         poses=(Pose(hips=(0.42, 0.524), lean=-90, bar=(0.79, 0.68), grip=0.36,
                     elbows=(0.8, -0.35, -1), shoulders_back=9, look_up=0),
@@ -736,7 +736,7 @@ LIFTS = {
     'band-pull-apart': Lift(
         poses=(standing(bar=(-0.53, 1.38), grip=0.15, elbows=(1, 0, -0.5), shoulders_back=-6),
                standing(bar=(-0.36, 1.38), grip=0.52, elbows=(0.6, 0.6, -0.5), handle=(0.7, 0.7, 0), shoulders_back=3),
-               standing(bar=(-0.03, 1.37), grip=0.72, elbows=(0.1, 1, -0.6), handle=(0, 1, 0), shoulders_back=14)),
+               standing(bar=(-0.18, 1.37), grip=0.70, elbows=(0.1, 1, -0.6), handle=(0, 1, 0), shoulders_back=14)),
         primary=('rearDelts',), secondary=('traps',),
         camera=(32, 14), look_at=(0, 0, 1.0), width=2.3, held=None, around=(Band('hand'),)),
     'banded-kickback': Lift(
@@ -779,10 +779,10 @@ LIFTS = {
         camera=(152, 10), look_at=(0, 0, 0.95), width=3.0, held='handles', around=side_tower(1.05, 0.12, 1.85, 'each hand', both=True)),
     'cable-lateral-raises': Lift(
         poses=(standing(bar=(-0.17, 0.80), across=0.06, grip=0, elbows=(0.5, 1, 0), handle=(0.3, 1, 0), left=HANGING_ARM),
-               standing(bar=(-0.13, 1.03), across=0.56, grip=0, elbows=(0.2, 1, 0), handle=(0, 1, 0), left=HANGING_ARM),
-               standing(bar=(-0.09, 1.38), across=0.767, grip=0, elbows=(0.1, 1, -0.2), handle=(0, 1, 0), shrug=8, left=HANGING_ARM)),
+               standing(bar=(-0.17, 1.03), across=0.56, grip=0, elbows=(0.2, 1, 0), handle=(0, 1, 0), left=HANGING_ARM),
+               standing(bar=(-0.13, 1.38), across=0.76, grip=0, elbows=(0.1, 1, -0.2), handle=(0, 1, 0), shrug=8, left=HANGING_ARM)),
         primary=('sideDelts',), secondary=(),
-        camera=(152, 10), look_at=(0, 0, 0.9), width=2.6, held='one handle', around=side_tower(-0.85, -0.10, 0.14, 'right hand')),
+        camera=(150, 30), look_at=(-0.1, 0, 0.85), width=2.7, held='one handle', around=side_tower(-0.85, -0.42, 0.14, 'right hand')),
     'cable-pallof-press': Lift(
         poses=(standing(hips=(0.02, 0.84), feet=(0.08, 0, 0), bar=(-0.22, 1.15), grip=0.04, elbows=(1, 0.6, -0.5), handle=(0, 0, -1)),
                standing(hips=(0.02, 0.84), feet=(0.08, 0, 0), bar=(-0.535, 1.18), grip=0.04, elbows=(1, 0.4, -0.6), handle=(0, 0, -1))),
@@ -796,5 +796,5 @@ LIFTS = {
         poses=(kneeling(bar=(-0.21, 1.58), on_torso=True, elbows=(0.6, -1, -0.8), handle=(0, 0, -1), look_up=2),
                kneeling(lean=26, curl=52, bar=(-0.21, 1.58), on_torso=True, elbows=(0.6, 0.2, -1), handle=(0, -0.95, -0.3), look_up=-8)),
         primary=('abs',), secondary=('obliques',),
-        camera=(112, 8), look_at=(0, -0.2, 0.9), width=2.5, held='handles', around=cable_tower(1.90, -0.50, 'each hand')),
+        camera=(112, 8), look_at=(0, -0.2, 0.9), width=2.5, held='handles', around=cable_tower(1.90, -0.72, 'each hand')),
 }

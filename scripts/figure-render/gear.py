@@ -49,8 +49,9 @@ class Rod:
 class Cable:
     """A line from a fixed pulley to what is held; thick enough, it is a machine's arm."""
     pulley: Point
-    to: str = 'middle'          # 'middle' of the hands, 'each hand', 'right hand', 'each knee', 'right ankle'
+    to: str = 'middle'          # a key of `cable_paths`
     radius: float = 0.004
+    past: tuple[Point, ...] = ()  # where it bends round the front of the body, as the body stands at rest
 
 
 @dataclass(frozen=True)
@@ -249,16 +250,27 @@ def hold_weight(shop: Workshop, held: str | None, hold: Contact, middle: Vector)
     }[held]()
 
 
-def run_cable(shop: Workshop, part: Cable, hold: Contact, middle: Vector) -> None:
+def cable_paths(part: Cable, hold: Contact, middle: Vector) -> list[list[Vector]]:
+    """The points each line of a cable runs through, from the pulley to what it pulls."""
     pulley = Vector(part.pulley)
-    for start, end in {
-        'middle': [(pulley, middle)],
-        'each hand': [(pulley, hold.hand), (MIRROR @ pulley, hold.left.hand)],
-        'right hand': [(pulley, hold.hand)],
-        'each knee': [(pulley, hold.knee), (MIRROR @ pulley, hold.left.knee)],
-        'right ankle': [(pulley, hold.ankle)],
-    }[part.to]:
-        shop.rod(start, end, part.radius)
+    bends = [Vector((p[0], 0, 0)) + hold.on_torso(p[1], p[2]) for p in part.past]
+    under_pad = Vector((-0.02, 0.28, -0.12))
+    ends = {
+        'middle': [middle],
+        'each hand': [hold.hand, hold.left.hand],
+        'right hand': [hold.hand],
+        'each knee': [hold.knee, hold.left.knee],
+        'each pad': [hold.knee + under_pad, hold.left.knee + MIRROR @ under_pad],
+        'right ankle': [hold.ankle],
+        'right foot': [hold.foot],
+    }[part.to]
+    return [[start, *bends, end] for start, end in zip((pulley, MIRROR @ pulley), ends)]
+
+
+def run_cable(shop: Workshop, part: Cable, hold: Contact, middle: Vector) -> None:
+    for path in cable_paths(part, hold, middle):
+        for start, end in zip(path, path[1:]):
+            shop.rod(start, end, part.radius)
 
 
 def fit(shop: Workshop, part: Box | Rod, hold: Contact, middle: Vector) -> None:
