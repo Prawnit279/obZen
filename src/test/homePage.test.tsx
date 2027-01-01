@@ -71,13 +71,13 @@ describe('advice moved from Progress', () => {
     expect(tips({ block })).toEqual([])
   })
 
-  it('calls out a stalled lift, with a reset only when no plan sets it', () => {
+  it('calls out a stalled lift, with a number only when no plan sets it', () => {
     const stalled = [['2027-04-01', 200], ['2027-05-01', 180], ['2027-06-01', 180]]
       .map(([date, lb]) => session(String(date), 'bench-press', [set(Number(lb), 5)]))
     const stall = (b: ActiveBlock | null) =>
       progressTips({ sessions: stalled, liftIds: ['bench-press'], bodyweightKg: 75, block: b, sore: [] })
         .find(t => t.id === 'stall-bench-press')!.action
-    expect(stall(null)).toMatch(/resetting the training max to \d+ lb/)
+    expect(stall(null)).toMatch(/^Next training max: \d+ lb\.$/)
     expect(stall(block)).toMatch(/Your plan sets its next weights/)
   })
 })

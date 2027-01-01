@@ -85,17 +85,12 @@ export function weeksToGoal(trend: Trend, goalKg: number): number | null {
 /** Weeks without a new best before a lift counts as stalled. */
 export const STALL_WEEKS = 4
 
-/** How much 5/3/1 takes off a training max when a lift stops moving. */
-export const TM_RESET_FRACTION = 0.9
-
 export interface StallCheck {
   stalled: boolean
   /** Weeks between the best session and the most recent one. */
   weeksSincePeak: number
   peakKg: number
   peakDate: string
-  /** Training max to come back at, kg — 90% of the peak, per 5/3/1. */
-  resetToKg: number
 }
 
 /**
@@ -117,7 +112,6 @@ export function stallCheck(points: E1RMPoint[], weeks = STALL_WEEKS): StallCheck
     weeksSincePeak: since,
     peakKg: peak.e1rm,
     peakDate: peak.date,
-    resetToKg: peak.e1rm * TM_RESET_FRACTION,
   }
 }
 

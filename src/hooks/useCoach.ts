@@ -68,7 +68,7 @@ export function useCoach(): Coach {
     tips: sessions === undefined ? [] : rankTips([
       ...coachTips({ block, prescription: plan, sessions: inBlock, sore, todayISO: today }),
       ...progressTips({
-        sessions, liftIds: PROFILES[activeId].progress.keyLiftIds, bodyweightKg, block, sore, checkIns,
+        sessions, liftIds: PROFILES[activeId].progress.keyLiftIds, bodyweightKg, block, sore, checkIns, prescription: plan,
       }),
     ]),
     setSore: values => setAnswer('injuries', { ...answers.injuries, kind: 'multi', values }),

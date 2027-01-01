@@ -3,7 +3,7 @@ import type { WorkoutDaySession, LoggedSet } from '@/db/dexie'
 import {
   e1rmTrend, weeksToGoal, stallCheck, prFeed, liftSignals,
   deloadAdvice, adherence, liftBalance,
-  STALL_WEEKS, TM_RESET_FRACTION, LAGGING_THRESHOLD, WEEK_COMPLETE_DAYS,
+  STALL_WEEKS, LAGGING_THRESHOLD, WEEK_COMPLETE_DAYS,
 } from '@/lib/progressTrends'
 import type { E1RMPoint } from '@/lib/progress'
 import { isoWeekKey, lbToKg } from '@/lib/progress'
@@ -127,13 +127,6 @@ describe('stallCheck', () => {
     const check = stallCheck([pt('2020-01-06', 100), pt('2020-01-13', 105)])!
     expect(check.weeksSincePeak).toBeCloseTo(0, 4)
     expect(check.stalled).toBe(false)
-  })
-
-  it('offers a training max at 90% of the peak', () => {
-    const check = stallCheck([pt('2026-08-01', 200), pt('2026-09-19', 190)])!
-    expect(check.stalled).toBe(true)
-    expect(check.resetToKg).toBeCloseTo(200 * TM_RESET_FRACTION, 6)
-    expect(TM_RESET_FRACTION).toBe(0.9)
   })
 
   it('needs two sessions before it will judge', () => {
