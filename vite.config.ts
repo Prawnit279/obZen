@@ -31,7 +31,7 @@ export default defineConfig(({ command }) => ({
       manifest: {
         name: 'Obzen',
         short_name: 'Obzen',
-        description: 'Personal command center for Pronit',
+        description: 'Training log that works offline',
         theme_color: '#0a0a0a',
         background_color: '#0a0a0a',
         display: 'standalone',
