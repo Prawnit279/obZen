@@ -1,5 +1,5 @@
 # obZen — Build Status
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 Local-first training PWA. One profile, one device, no
 account, no server. Everything lives in IndexedDB and localStorage, and a JSON
@@ -275,6 +275,10 @@ progress photos, analytics (external tool).
   macOS 15). So a figure is one still AVIF sheet of frames, and `FigurePlayer.tsx`
   plays it on a canvas. The number of frames is in both `loop.py` and
   `exercise-figures.ts`; a test compares the sheets with the second.
+- **Draw the load's path, not only the joints** (2027-01-01: Pronit spotted bars drifting
+  up to 10 cm forward). `pull` in `scripts/figure-render/lifts.py` holds the bar on one
+  line for the deadlifts. Walking lunge, suitcase carry and Zottman curl go round instead
+  of up and back: `circles` on the lift, `ROUND` in `exercise-figures.ts`.
 - A new theme needs three accent channels as well as its ramp. Ship the ramp
   alone and every tinted surface silently falls back to the violet in `:root`.
 - **Renaming a movement strands its history.** A session stores the slug of the
