@@ -50,7 +50,7 @@ backups restore with holes. The code is in git before that date.
 ## Built
 
 ### Infrastructure
-- Vite 5 + React 18 + TypeScript strict, Tailwind + CSS custom properties
+- Vite 7 + React 18 + TypeScript strict, Tailwind + CSS custom properties
 - Dexie v4 — 24 tables, schema version 4. Non-indexed fields (`rpe`, `isAmrap`,
   `isSupplemental`, `circuitId`, `circuits`) were added without a version bump;
   only indexes are versioned.

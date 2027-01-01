@@ -150,7 +150,8 @@ describe('ExerciseDetailSheet — renders without crashing', () => {
       expect(screen.getByRole('img').getAttribute('src')).toContain(`figures/${id}.avif`)
       unmount()
     }
-  })
+    // Opens every exercise in turn, so it needs longer than one test's usual five seconds.
+  }, 20_000)
 
   it('never promises a drawing that is not on disk', () => {
     const files = import.meta.glob('/public/figures/*.avif')

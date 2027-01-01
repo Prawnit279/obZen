@@ -59,7 +59,7 @@ Astro, Current and Fire.
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, TypeScript (strict), Vite 5, React Router 6 |
+| Frontend | React 18, TypeScript (strict), Vite 7, React Router 6 |
 | Styling | Tailwind CSS and CSS custom properties |
 | State | Zustand, saved to localStorage |
 | Database | Dexie 4 (IndexedDB), schema version 4 |
