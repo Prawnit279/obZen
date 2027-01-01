@@ -1,5 +1,5 @@
 # obZen — Build Status
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 Local-first training PWA. One profile, one device, no
 account, no server. Everything lives in IndexedDB and localStorage, and a JSON
@@ -126,6 +126,16 @@ backups restore with holes. The code is in git before that date.
 - The Plan card's bar counts top sets made across the lifts, for the cycle the slowest
   lift is on. A training max set by hand is kept in the block's `tmEdits`, pinned to
   the lift's last session, so sessions already judged keep their result.
+- **How a 5/3/1 lift moves on** (`lib/liftWave.ts`): a day counts when one main set made
+  both the weight and the reps asked. A finished cycle adds 5 lb (upper) or 10 lb (lower)
+  to the number in force, never one worked out from the top set's reps. It stays put when
+  something the lift loads was sore at the next session; `lib/soreLog.ts` keeps those
+  dates beside the questionnaire, so clearing an area hands nothing back. After every
+  third cycle the next session is the training max test, and it counts however it goes.
+- A training max set by hand above the lift's best estimated max gets a tip offering 90%
+  of that best. With no plan, a stalled lift gets one next number, from `lib/amrap.ts`.
+- On Train, a lift without plan sets shows what was done last time, as typed
+  (`lib/lastTime.ts`); the template's target shows only until something is logged.
 - Three day templates (Pull/Legs/Arms, Zercher/Quad/Shoulders, Posterior/Delts)
   load as a starting point; slots beyond them start empty.
 - Set-by-set logging, drag-to-reorder, swap, add from a **141-exercise
@@ -147,8 +157,8 @@ backups restore with holes. The code is in git before that date.
   Tests hold both directions — nothing in the library is unfiled, nothing is
   filed twice, no family names a movement the library lacks, and no family
   spans two muscle groups, which the filter chips assume.
-- Session RPE, and two per-set flags: **AMRAP**, which drives the 5/3/1 training
-  max and the top-set history, and **supplemental**, which separates assistance
+- Session RPE, and two per-set flags: **AMRAP**, which drives the top-set
+  history, and **supplemental**, which separates assistance
   volume from main work. Both are recorded rather than inferred — a session
   holds each exercise once, so a lift's five-by-ten sits in the same entry as
   its working sets and nothing downstream could tell them apart.
@@ -245,21 +255,15 @@ A folded section that says nothing only costs a tap.
 
 ## Remaining
 
-### In progress
-- **Exercise figures, redrawn a group at a time** (from 2026-12-31). `DRAWN` in
-  `src/data/exercise-figures.ts` lists the finished ones; an exercise not on it shows
-  its muscles by name. Add a name only once its sheet is in `public/figures`: a test checks.
-
 ### Untested
-`src/pages` still sits at 0% — several findings from the last review land there.
+`src/pages`: Home, Train, Plan and More have tests; the other pages have few or none.
 
 ### Waiting on numbers
 **Bigger Leaner Stronger** is untouched, per instruction.
 
 ### Deferred
 Yoga pose animation rewrite, streaks, focus timer, weekly review, global search,
-progress photos, analytics (external tool). Circuits exist but the set logger
-does not yet know about rounds.
+progress photos, analytics (external tool).
 
 ### Traps worth knowing
 - **No stick figures and no front/back muscle maps** (2026-12-30, Pronit: "it looks
