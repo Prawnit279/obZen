@@ -146,7 +146,7 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
   const program = getProgram(activeId)[dayLabel]
   const programMap = useMemo(() => buildProgramMap(activeId), [activeId])
 
-  const answers = useIntakeStore(s => s.answers)
+  const { answers, soreLog } = useIntakeStore()
 
   // Add-load suggestions come from this profile's own logged history, and are
   // held back on anything that loads a sore area.
@@ -154,9 +154,9 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
   // Null until the log is read, rather than briefly the wrong week.
   const plan = useMemo(
     () => block && allSessions
-      ? prescriptionOn(block, sessionDate, allSessions.filter(s => belongsToProfile(s, activeId)))
+      ? prescriptionOn(block, sessionDate, allSessions.filter(s => belongsToProfile(s, activeId)), soreLog)
       : null,
-    [block, allSessions, activeId, sessionDate]
+    [block, allSessions, activeId, sessionDate, soreLog]
   )
   const progressions = useMemo(() => {
     const mine = (allSessions ?? []).filter(s => belongsToProfile(s, activeId) && s.date < sessionDate)

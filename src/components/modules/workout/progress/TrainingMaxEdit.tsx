@@ -19,7 +19,7 @@ interface Props {
 /** A lift's training max, editable in place. */
 export function TrainingMaxEdit({
   name, currentLb, onSave, children, label = 'training max',
-  note = 'It is worked out again when the cycle ends.',
+  note = 'It goes up a little after each cycle.',
 }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
 

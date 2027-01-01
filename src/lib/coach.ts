@@ -13,12 +13,13 @@ import type { IntakeAnswers } from '@/lib/intake'
 import type { WeekPrescription, LiftPrescription } from '@/lib/block'
 import type { Tip } from '@/lib/guidance'
 import { TONE_ORDER } from '@/lib/guidance'
+import { CYCLES_PER_TEST, isTestTurn } from '@/lib/liftWave'
 import type { TmEdit } from '@/lib/liftWave'
 import type { MuscleGroup } from '@/data/obzen-program'
 import { LIBRARY_BY_ID, exerciseNameFor } from '@/data/obzen-program'
 import { finishedBbb } from '@/lib/bbb'
 import { mainSets, setWeightLb } from '@/lib/progress'
-import { epley1RM, tmTestSets, trainingMax } from '@/lib/strengthTools'
+import { epley1RM, trainingMax } from '@/lib/strengthTools'
 
 export type SoreArea = 'lowback' | 'knee' | 'shoulder' | 'elbow' | 'hip'
 
@@ -42,7 +43,7 @@ const LOADED_BY: Record<SoreArea, MuscleGroup[]> = {
 /** What the questionnaire's injury answer marks as sore. */
 export function soreAreas(answers: IntakeAnswers): SoreArea[] {
   const a = answers.injuries
-  return a?.kind === 'multi' ? SORE_AREAS.map(x => x.id).filter(id => a.values.includes(id)) : []
+  return a?.kind === 'multi' && Array.isArray(a.values) ? SORE_AREAS.map(x => x.id).filter(id => a.values.includes(id)) : []
 }
 
 /** Which of those a lift loads. A movement the library does not know gets all of them. */
@@ -62,13 +63,8 @@ export interface CoachTip extends Tip {
   setTm?: TmEdit
 }
 
-/** Test the training max after every three cycles. thefitness.wiki/5-3-1-primer */
-const CYCLES_PER_TEST = 3
-/** Fewer than this at the full training max means it is too high. Same source. */
+/** Fewer than this at the full training max means it is too high. thefitness.wiki/5-3-1-primer */
 const MIN_TEST_REPS = 3
-
-const isTestTurn = (week: number, cycle: number) =>
-  week === 1 && cycle > 1 && (cycle - 1) % CYCLES_PER_TEST === 0
 
 /** A finished Tactical Barbell block. Repeating it is as much by the book as testing again. */
 function blockDoneTip(lift: LiftPrescription, sore: SoreArea[]): CoachTip | null {
@@ -99,12 +95,12 @@ function testTip(lift: LiftPrescription, sore: SoreArea[]): CoachTip | null {
       setTm: { exerciseId: lift.exerciseId, lb, after: last.date },
     }
   }
-  if (!isTestTurn(lift.week, lift.cycle) || soreFor(lift.exerciseId, sore).length > 0) return null
-  const sets = tmTestSets(lift.trainingMaxLb).map(s => `${s.weight}×${s.reps}`).join(', ')
+  if (!lift.isTest || soreFor(lift.exerciseId, sore).length > 0) return null
+  const sets = lift.sets.map(s => `${s.weight}×${s.reps}`).join(', ')
   return {
     id: `tm-test-${lift.exerciseId}`, tone: 'suggest',
     headline: `Time to test your ${lift.name} training max.`,
-    action: `Do this as your next session: ${sets}. It counts as that week's work.`,
+    action: `Your next session has the sets ready: ${sets}. It counts as that week's work.`,
     basis: `${lift.cycle - 1} cycles finished. 5/3/1 checks the number every ${CYCLES_PER_TEST}.`,
   }
 }

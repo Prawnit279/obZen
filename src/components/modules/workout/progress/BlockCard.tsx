@@ -11,6 +11,7 @@ import { Fold } from '@/components/ui/Fold'
 import { bbbWork } from '@/lib/bbb'
 import type { BbbDay } from '@/lib/bbb'
 import type { SoreArea } from '@/lib/coach'
+import type { SoreSpan } from '@/lib/soreLog'
 import { TrainingMaxEdit } from './TrainingMaxEdit'
 import { BbbPicker } from './BbbPicker'
 import { LiftSets } from './LiftSets'
@@ -28,6 +29,8 @@ interface Props {
   onSetTrainingMax: (exerciseId: string, lb: number, after: string | null) => void
   /** Areas marked as sore, which Boring But Big is kept light for. */
   sore?: SoreArea[]
+  /** When each was sore, which holds a lift's training max. */
+  soreLog?: SoreSpan[]
   onAddBbb: (day: BbbDay) => void
   onRemoveBbb: (day: BbbDay) => void
 }
@@ -39,13 +42,10 @@ function whereItStands({ week, cycle, session }: LiftPrescription): string {
 }
 
 /**
- * What the top sets did to the training max, in a word.
- *
- * Only the two that are not a step up are worth a badge: a lifter who sees the
- * same number as last cycle should not have to work out whether the app forgot
- * to move it. `advance` says itself, in the number.
+ * Why the training max is the same as last cycle, so nobody has to work out
+ * whether the app forgot to move it. A step up says itself, in the number.
  */
-const TM_BADGE: Record<string, string> = { hold: 'held', reset: 'reset' }
+const TM_BADGE: Record<string, string> = { hold: 'held while sore' }
 
 /** A logged date as the card prints it — short, and never the raw ISO string. */
 function shortDate(iso: string): string {
@@ -64,12 +64,12 @@ function shortDate(iso: string): string {
  * deliberate.
  */
 export function BlockCard({
-  block, todayISO, sessions, nextId, onCountAnyway, onSetTrainingMax, sore = [], onAddBbb, onRemoveBbb,
+  block, todayISO, sessions, nextId, onCountAnyway, onSetTrainingMax, sore = [], soreLog, onAddBbb, onRemoveBbb,
 }: Props) {
   const [tapped, setTapped] = useState<string | null | undefined>(undefined)
   const openId = tapped === undefined ? nextId : tapped
 
-  const p = weekPrescription(block, todayISO, sessions)
+  const p = weekPrescription(block, todayISO, sessions, soreLog)
   if (!p) return null
 
   // Counted from the lifts where there are any; the calendar is only what a
@@ -196,6 +196,7 @@ function LiftRow({ lift, open, onToggle, onCountAnyway, onSetTrainingMax, childr
             <span className="block" style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)' }}>
               {whereItStands(lift)}
               {lift.isDeload && ' · deload'}
+              {lift.isTest && ' · training max test'}
               {lift.lastShort && ' · last one fell short'}
             </span>
           </>
@@ -227,7 +228,7 @@ function LiftRow({ lift, open, onToggle, onCountAnyway, onSetTrainingMax, childr
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
               {shortDate(lift.lastShort.date)} · {lift.lastShort.askedSets
                 ? `${lift.lastShort.madeSets} of ${lift.lastShort.askedSets} sets at ${lift.lastShort.askedLb} lb`
-                : `lifted ${lift.lastShort.liftedLb}, asked ${lift.lastShort.askedLb}`}
+                : `lifted ${lift.lastShort.liftedLb} × ${lift.lastShort.reps}, asked ${lift.lastShort.askedLb} × ${lift.lastShort.askedReps}`}
             </span>
             <button
               onClick={() => onCountAnyway(lift.exerciseId, lift.lastShort!.date)}

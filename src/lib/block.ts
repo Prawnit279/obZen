@@ -11,12 +11,14 @@
 import { programById, isTemplateReady } from '@/data/programs'
 import type { Program, ProgramTemplate } from '@/data/programs'
 import { cyclePosition } from '@/lib/programs'
-import { fiveThreeOneWave, bbbSet } from '@/lib/strengthTools'
-import { sessionsPerCycle, templateWeight, walkLift } from '@/lib/liftWave'
+import { fiveThreeOneWave, bbbSet, tmTestSets } from '@/lib/strengthTools'
+import { isTestTurn, sessionsPerCycle, templateWeight, walkLift } from '@/lib/liftWave'
 import type { LiftStep, PlannedSession } from '@/lib/liftWave'
 import type { WaveSet, WaveWeek, BBBPercent } from '@/lib/strengthTools'
 import { exerciseNameFor } from '@/data/obzen-program'
 import { loadedWeightKg, kgToLb } from '@/lib/progress'
+import { wasSore } from '@/lib/soreLog'
+import type { SoreSpan } from '@/lib/soreLog'
 import { workingSetFor } from '@/lib/workingSet'
 import type { TmVerdict } from '@/lib/amrap'
 import type { WorkoutDaySession } from '@/db/dexie'
@@ -28,7 +30,7 @@ export interface LiftPrescription {
   /** The max this lift is working from now, and what kind it is. */
   trainingMaxLb: number
   maxLabel: 'Training max' | 'One-rep max'
-  /** Why it is that number: what the last completed cycle's top set said. */
+  /** Why it is that number: whether the last completed cycle moved it. */
   tmVerdict: TmVerdict | null
   tmReason: string | null
   /**
@@ -51,6 +53,8 @@ export interface LiftPrescription {
   /** Where a template is in its week. Null on the 5/3/1 wave. */
   session: PlannedSession | null
   isDeload: boolean
+  /** The next session checks the training max instead of working off it. */
+  isTest: boolean
   sets: WaveSet[]
 }
 
@@ -125,7 +129,9 @@ const BBB_DEFAULT_PERCENT: BBBPercent = 50
 export function weekPrescription(
   block: ActiveBlock,
   todayISO: string,
-  sessions: WorkoutDaySession[]
+  sessions: WorkoutDaySession[],
+  /** What was sore and when: a lift that loads it is held, and not tested. */
+  soreLog: SoreSpan[] = []
 ): WeekPrescription | null {
   const program = programById(block.programId)
   if (!program) return null
@@ -164,6 +170,7 @@ export function weekPrescription(
     // A lift with no training max is left out rather than given a guessed one.
     .filter(([, tm]) => tm > 0)
     .map(([exerciseId, baseTm]) => {
+      const isSore = (dateISO: string) => wasSore(exerciseId, soreLog, dateISO)
       const at = walkLift({
         program,
         template,
@@ -173,7 +180,11 @@ export function weekPrescription(
         sessions,
         accepted: block.countedAnyway ?? [],
         edits: block.tmEdits,
+        isSore,
+        todayISO,
       })
+      const isTest = !at.session && isTestTurn(at.week, at.cycle) && !isSore(todayISO)
+      const isDeload = at.isDeload && !isTest
       // Only a short session newer than the last one that counted is actually
       // holding the lift up; older ones have been walked past.
       const blocking = at.steps.filter(x => !x.counted)
@@ -190,7 +201,8 @@ export function weekPrescription(
         tmReason: at.tmReason,
         week: at.week,
         cycle: at.cycle,
-        isDeload: at.isDeload,
+        isDeload,
+        isTest,
         lastTrained: at.steps[at.steps.length - 1]?.date ?? null,
         lastStep: at.steps[at.steps.length - 1] ?? null,
         lastShort: last && (!lastCounted || last.date > lastCounted.date) ? last : null,
@@ -198,10 +210,12 @@ export function weekPrescription(
         // it and the next session that makes the weight becomes this week.
         sets: at.session
           ? templateSets(at.trainingMaxLb, at.session)
-          : fiveThreeOneWave(
-              at.trainingMaxLb,
-              at.isDeload ? 'deload' : waveWeekFor(at.week, program.deloadWeek)
-            ),
+          : isTest
+            ? tmTestSets(at.trainingMaxLb)
+            : fiveThreeOneWave(
+                at.trainingMaxLb,
+                isDeload ? 'deload' : waveWeekFor(at.week, program.deloadWeek)
+              ),
       }
     })
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -230,12 +244,13 @@ export function weekPrescription(
  * would swap the day's numbers for next week's while it is still being logged.
  */
 export function prescriptionOn(
-  block: ActiveBlock, date: string, sessions: WorkoutDaySession[]
+  block: ActiveBlock, date: string, sessions: WorkoutDaySession[], soreLog: SoreSpan[] = []
 ): WeekPrescription | null {
   return weekPrescription(
     { ...block, tmEdits: block.tmEdits?.filter(e => (e.after ?? '') < date) },
     date,
-    sessions.filter(s => s.date < date)
+    sessions.filter(s => s.date < date),
+    soreLog
   )
 }
 

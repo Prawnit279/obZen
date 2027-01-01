@@ -12,9 +12,9 @@
  * every past session every time the training max moved, so a session that was
  * on prescription when it was lifted could later read as short.
  *
- * Nothing here invents a number: the percentages come from `strengthTools` and
- * the between-cycle decision from `lib/amrap.ts`, both of which have their own
- * tests.
+ * Nothing here invents a number: the percentages come from `strengthTools`, and
+ * the step up after a cycle is 5/3/1's own, added to the number in force and
+ * never read off how many reps were made. Source: thefitness.wiki/5-3-1-primer
  *
  * A template (Tactical Barbell) walks the same way through its own sessions. Its
  * number only moves when the lifter tests again, so no cycle changes it.
@@ -23,10 +23,11 @@
 import type { Program, ProgramTemplate, TemplateSession } from '@/data/programs'
 import type { WorkoutDaySession } from '@/db/dexie'
 import type { TmVerdict } from '@/lib/amrap'
-import { tmAdvice } from '@/lib/amrap'
+import { LOWER_INCREMENT_LB, UPPER_INCREMENT_LB } from '@/lib/amrap'
+import { libraryFor } from '@/data/obzen-program'
 import { fiveThreeOneWave, roundTo5 } from '@/lib/strengthTools'
 import type { WaveWeek } from '@/lib/strengthTools'
-import { loadedWeightLb, mainSets } from '@/lib/progress'
+import { isUpperBodyMuscle, loadedWeightLb, mainSets } from '@/lib/progress'
 import { workingSetFor } from '@/lib/workingSet'
 
 /**
@@ -38,6 +39,9 @@ import { workingSetFor } from '@/lib/workingSet'
  * wearing a rule's clothes.
  */
 const EPSILON_LB = 1e-6
+
+/** After every session there is. */
+const FAR_FUTURE = '9999-12-31'
 
 /** A session the lifter accepted despite it falling short. */
 export interface AcceptedSession {
@@ -93,7 +97,7 @@ export interface LiftWalk {
   /** A deload is owed before this week — never something you must log to leave. */
   isDeload: boolean
   trainingMaxLb: number
-  /** What the last completed cycle's top set said, where one is on record. */
+  /** Whether the last completed cycle moved the number, or a sore area held it. */
   tmVerdict: TmVerdict | null
   tmReason: string | null
 }
@@ -115,6 +119,10 @@ export interface WalkInput {
   sessions: WorkoutDaySession[]
   accepted: AcceptedSession[]
   edits?: TmEdit[]
+  /** Whether something the lift loads was sore on a date. */
+  isSore?: (dateISO: string) => boolean
+  /** The day being asked about. */
+  todayISO?: string
 }
 
 /** A day this lift was trained, and what the day's working set moved. */
@@ -123,7 +131,7 @@ interface TrainedDay {
   topLb: number
   reps: number
   /** Every main set that day, bar included. */
-  loadsLb: number[]
+  sets: { lb: number; reps: number }[]
 }
 
 /**
@@ -154,6 +162,12 @@ function waveWeekFor(week: number): WaveWeek {
   return Math.min(3, Math.max(1, week)) as WaveWeek
 }
 
+/** Test the training max after every three cycles. thefitness.wiki/5-3-1-primer */
+export const CYCLES_PER_TEST = 3
+
+export const isTestTurn = (week: number, cycle: number) =>
+  week === 1 && cycle > 1 && (cycle - 1) % CYCLES_PER_TEST === 0
+
 /** What a template session puts on the bar. */
 export function templateWeight(maxLb: number, session: TemplateSession): number {
   return roundTo5((maxLb * session.percentOfMax) / 100)
@@ -176,7 +190,7 @@ function trainedDays(
       const lb = loadedWeightLb(exerciseId, top)
       if (lb > (byDate.get(s.date)?.topLb ?? -1)) byDate.set(s.date, {
         date: s.date, topLb: lb, reps: top.reps,
-        loadsLb: mainSets(ex).map(x => loadedWeightLb(exerciseId, x)),
+        sets: mainSets(ex).map(x => ({ lb: loadedWeightLb(exerciseId, x), reps: x.reps })),
       })
     }
   }
@@ -186,17 +200,18 @@ function trainedDays(
 /**
  * Where a lift stands, and how it got there.
  *
- * A flagged day advances the lift when its top set was at or above what the
- * week asked for. Short of that it does not, and the step says so rather than
+ * A day advances the lift when a set made both the weight and the reps the week
+ * asked for. Short of that it does not, and the step says so rather than
  * the session vanishing — a tracker that silently ignores a session you know
  * you did is worse than one that explains itself.
  *
- * An accepted session counts regardless, and re-bases the training max onto
- * the weight actually used, so the weeks that follow are prescribed from what
- * is really being lifted rather than from a number that has been overtaken.
+ * An accepted session counts regardless, and one that was too light re-bases
+ * the training max onto the weight actually used, so the weeks that follow are
+ * prescribed from what is really being lifted rather than from a number that
+ * has been overtaken.
  */
 export function walkLift(input: WalkInput): LiftWalk {
-  const { program, template, startedOn, baseTmLb, exerciseId, sessions, accepted } = input
+  const { program, template, startedOn, baseTmLb, exerciseId, sessions, accepted, isSore, todayISO = FAR_FUTURE } = input
   const planned = template ? plannedSessions(template) : null
   const perCycle = sessionsPerCycle(program, template)
   const days = trainedDays(sessions, startedOn, exerciseId)
@@ -209,6 +224,19 @@ export function walkLift(input: WalkInput): LiftWalk {
   let done = 0
   let verdict: TmVerdict | null = null
   let reason: string | null = null
+
+  // Settled on the next session rather than when the cycle ends, so an area
+  // marked sore in between still holds it. One held is not owed later.
+  let isRaiseDue = false
+  const settleRaise = (date: string) => {
+    if (!isRaiseDue) return
+    isRaiseDue = false
+    const step = isUpperBodyMuscle(libraryFor(exerciseId)?.muscle) ? UPPER_INCREMENT_LB : LOWER_INCREMENT_LB
+    const isHeld = isSore?.(date) ?? false
+    verdict = isHeld ? 'hold' : 'advance'
+    reason = isHeld ? 'Kept where it is while something it loads is sore.' : `A finished cycle adds ${step} lb.`
+    if (!isHeld) tm += step
+  }
 
   let edits = (input.edits ?? [])
     .filter(e => e.exerciseId === exerciseId)
@@ -224,6 +252,7 @@ export function walkLift(input: WalkInput): LiftWalk {
   }
 
   for (const day of days) {
+    settleRaise(day.date)
     applyEditsBefore(day.date)
     const session = planned?.[done % perCycle]
     const week = session?.week ?? (perCycle > 0 ? (done % perCycle) + 1 : 1)
@@ -234,10 +263,11 @@ export function walkLift(input: WalkInput): LiftWalk {
 
     // The wave is read off its last set. A template's sets are all alike, so one
     // of them is not the session.
-    const madeSets = day.loadsLb.filter(lb => lb >= top.weight - EPSILON_LB).length
-    const matched = session
-      ? madeSets >= session.sets
-      : day.topLb >= top.weight - EPSILON_LB
+    const askedReps = parseInt(top.reps, 10)
+    const madeSets = day.sets.filter(s => s.lb >= top.weight - EPSILON_LB && s.reps >= askedReps).length
+    // A test of the training max is the week's work, whatever it finds.
+    const isTested = !session && isTestTurn(week, cycle) && day.topLb >= tm - EPSILON_LB
+    const matched = madeSets >= (session?.sets ?? 1) || isTested
     const takenAnyway = !matched && wasAccepted(day.date)
     const counted = matched || takenAnyway
 
@@ -251,24 +281,18 @@ export function walkLift(input: WalkInput): LiftWalk {
 
     if (!counted) continue
 
-    // Accepting a short session says the weight on the bar is the truth and the
-    // training max is what is out of date, so the number moves to match it.
-    if (takenAnyway && top.pct > 0) tm = roundTo5((day.topLb * 100) / top.pct)
+    // Accepting a light session says the weight on the bar is the truth and the
+    // training max is what is out of date, so the number moves to match it. One
+    // that was only short on reps says nothing of the kind.
+    if (takenAnyway && top.pct > 0 && day.topLb < top.weight) tm = roundTo5((day.topLb * 100) / top.pct)
 
     done += 1
 
-    // A completed cycle is read the way 5/3/1 reads one: off its top sets.
-    if (!planned && perCycle > 0 && done % perCycle === 0) {
-      const [advice] = tmAdvice(sessions.filter(s => s.date <= day.date), [exerciseId])
-      if (advice) {
-        tm = advice.nextTmLb
-        verdict = advice.verdict
-        reason = advice.reason
-      }
-    }
+    if (!planned && perCycle > 0 && done % perCycle === 0) isRaiseDue = true
   }
 
-  applyEditsBefore('9999-12-31')
+  settleRaise(todayISO)
+  applyEditsBefore(FAR_FUTURE)
 
   // A lighter day logged after the last one that counted is what a deload
   // looks like from the log, now that every trained day carries a working set.

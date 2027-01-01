@@ -2,6 +2,9 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { INTAKE_QUESTIONS } from '@/data/intake-questions'
 import type { IntakeAnswer, IntakeAnswers } from '@/lib/intake'
+import { isSoreSpan, trackSore } from '@/lib/soreLog'
+import type { SoreSpan } from '@/lib/soreLog'
+import { todayISO } from '@/lib/utils'
 
 /**
  * Answers to the goal questionnaire.
@@ -21,6 +24,8 @@ interface IntakeState {
   seen: string[]
   /** When it was last finished, or null if it never has been. */
   completedAt: string | null
+  /** When each area was sore, kept in step with the injuries answer. */
+  soreLog: SoreSpan[]
 
   setAnswer: (id: string, answer: IntakeAnswer) => void
   clearAnswer: (id: string) => void
@@ -31,6 +36,10 @@ interface IntakeState {
 
 const EMPTY = { answers: {} as IntakeAnswers, seen: [] as string[], completedAt: null }
 
+/** New answers, and the sore log that goes with them. */
+const withAnswers = (answers: IntakeAnswers, soreLog: SoreSpan[]) =>
+  ({ answers, soreLog: trackSore(soreLog, answers, todayISO()) })
+
 /** Ids the current question set actually has, for filtering what storage returns. */
 const KNOWN = new Set(INTAKE_QUESTIONS.map(q => q.id))
 
@@ -38,10 +47,11 @@ export const useIntakeStore = create<IntakeState>()(
   persist(
     set => ({
       ...EMPTY,
+      soreLog: [],
 
       setAnswer: (id, answer) =>
         set(s => ({
-          answers: { ...s.answers, [id]: answer },
+          ...withAnswers({ ...s.answers, [id]: answer }, s.soreLog),
           seen: s.seen.includes(id) ? s.seen : [...s.seen, id],
         })),
 
@@ -49,7 +59,7 @@ export const useIntakeStore = create<IntakeState>()(
       clearAnswer: (id) =>
         set(s => {
           const { [id]: _removed, ...rest } = s.answers
-          return { answers: rest }
+          return withAnswers(rest, s.soreLog)
         }),
 
       markSeen: (id) =>
@@ -57,10 +67,16 @@ export const useIntakeStore = create<IntakeState>()(
 
       markComplete: () => set({ completedAt: new Date().toISOString() }),
 
-      reset: () => set({ ...EMPTY }),
+      reset: () => set(s => ({ ...EMPTY, ...withAnswers({}, s.soreLog) })),
     }),
     {
       name: 'obzen-intake',
+      version: 1,
+      // Saved before the sore log was kept: what is marked now counts from today.
+      migrate: saved => {
+        const s = (saved ?? {}) as Partial<IntakeState>
+        return { ...s, ...withAnswers(s.answers ?? {}, []) } as IntakeState
+      },
       /**
        * Storage survives app versions, so what comes back may answer questions
        * that no longer exist or carry shapes this build cannot read. Anything
@@ -79,6 +95,7 @@ export const useIntakeStore = create<IntakeState>()(
           answers,
           seen: Array.isArray(saved.seen) ? saved.seen.filter(id => KNOWN.has(id)) : [],
           completedAt: typeof saved.completedAt === 'string' ? saved.completedAt : null,
+          soreLog: Array.isArray(saved.soreLog) ? saved.soreLog.filter(isSoreSpan) : [],
         }
       },
     }

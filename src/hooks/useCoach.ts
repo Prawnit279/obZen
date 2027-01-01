@@ -40,6 +40,7 @@ export function useCoach(): Coach {
   const block = useBlockStore(s => s.block)
   const setTrainingMax = useBlockStore(s => s.setTrainingMax)
   const answers = useIntakeStore(s => s.answers)
+  const soreLog = useIntakeStore(s => s.soreLog)
   const setAnswer = useIntakeStore(s => s.setAnswer)
   const { picked, pick } = useNextLiftStore()
   const today = todayISO()
@@ -54,7 +55,7 @@ export function useCoach(): Coach {
   const log = sessions ?? []
 
   const sore = soreAreas(answers)
-  const plan = block ? weekPrescription(block, today, log) : null
+  const plan = block ? weekPrescription(block, today, log, soreLog) : null
   const inBlock = block ? log.filter(s => s.date >= block.startedOn) : log
 
   return {

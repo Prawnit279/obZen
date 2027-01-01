@@ -208,6 +208,9 @@ function SetRow({ set, label, units, onSave, onDelete, saved, isNext, repsHint }
 /** Boring But Big's sets, added by hand or part of the programme. */
 export type BbbSets = BbbDay | BbbWork
 
+/** '5+' and '3–5' are for the lifter to fill in. */
+const isOpenCount = (reps: string) => !/^\d+$/.test(reps)
+
 /** How many of the logged sets were the plan's work sets, rather than its warm-up. */
 function workSetsDone(plan: LiftPrescription, sets: LoggedSet[], warmupTopLb: number): number {
   return sets.filter(s => {
@@ -294,7 +297,8 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
       ...blank(sets.length + i + 1),
       weight: Math.max(0, w.weight - barLb),
       // The last set's count is the one the plan reads, so it is never guessed.
-      ...(w.isAmrap ? { isAmrap: true } : { reps: parseInt(w.reps, 10) }),
+      ...(w.isAmrap ? { isAmrap: true } : {}),
+      ...(isOpenCount(w.reps) ? {} : { reps: Number(w.reps) }),
     } as LoggedSet,
   }))
 
@@ -387,7 +391,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
       {wave && work.length > 0 && (
         <div role="group" aria-label="Work sets" style={{ marginTop: rows.length > 0 ? 10 : 0 }}>
           <div style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-faint)', marginBottom: 4 }}>
-            {wave.isDeload ? 'Deload' : `Week ${wave.week}`} work sets · {[...new Set(work.map(w => w.ask.weight))].join(', ')} lb
+            {wave.isTest ? 'Training max test' : `${wave.isDeload ? 'Deload' : `Week ${wave.week}`} work sets`} · {[...new Set(work.map(w => w.ask.weight))].join(', ')} lb
             {barLb > 0 && ' with the bar'}
           </div>
           <div className="space-y-1">
@@ -399,7 +403,7 @@ export function SetLogger({ exerciseId, sets, circuit, bbb, plan, onAddSet, onUp
                 units={units}
                 saved={false}
                 isNext={nextRow === -1 && i === 0}
-                repsHint={w.ask.isAmrap ? w.ask.reps : undefined}
+                repsHint={isOpenCount(w.ask.reps) ? w.ask.reps : undefined}
                 onSave={onAddSet}
                 onDelete={() => {}}
               />

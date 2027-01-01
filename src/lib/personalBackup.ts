@@ -23,10 +23,13 @@ import { useIntakeStore } from '@/store/useIntakeStore'
 import { useBlockStore } from '@/store/useBlockStore'
 import type { ActiveBlock } from '@/store/useBlockStore'
 import type { IntakeAnswers } from '@/lib/intake'
+import { isSoreSpan, trackSore } from '@/lib/soreLog'
+import type { SoreSpan } from '@/lib/soreLog'
 import { isTrainingDays } from '@/lib/trainingWeek'
 import type { TrainingDays } from '@/lib/trainingWeek'
 import type { BarMode } from '@/lib/barWeight'
 import { isBbbDay } from '@/lib/bbb'
+import { todayISO } from '@/lib/utils'
 
 export interface PersonalSection {
   bodyweight?: WeighIn[]
@@ -50,6 +53,8 @@ export interface PersonalSection {
     answers?: IntakeAnswers
     seen?: string[]
     completedAt?: string | null
+    /** When each area was sore. Absent from files written before it was kept. */
+    soreLog?: SoreSpan[]
   }
   /** The running programme, start date and training maxes. Null when none. */
   block?: ActiveBlock | null
@@ -94,6 +99,7 @@ export function collectPersonal(): PersonalSection {
       answers: intake.answers,
       seen: intake.seen,
       completedAt: intake.completedAt,
+      soreLog: intake.soreLog,
     },
     block: useBlockStore.getState().block,
   }
@@ -247,6 +253,13 @@ function validateIntake(raw: unknown): PersonalSection['intake'] {
     out.completedAt = raw.completedAt
   }
 
+  if (raw.soreLog !== undefined) {
+    if (!Array.isArray(raw.soreLog) || !raw.soreLog.every(isSoreSpan)) {
+      throw new Error('"personal.intake.soreLog" must be a list of sore areas and dates.')
+    }
+    out.soreLog = raw.soreLog
+  }
+
   return out
 }
 
@@ -371,6 +384,7 @@ export function restorePersonal(section: PersonalSection): number {
         answers: section.intake.answers,
         seen: section.intake.seen ?? Object.keys(section.intake.answers),
         completedAt: section.intake.completedAt ?? here.completedAt,
+        soreLog: trackSore(section.intake.soreLog ?? [], section.intake.answers, todayISO()),
       })
       restored += Object.keys(section.intake.answers).length
     }

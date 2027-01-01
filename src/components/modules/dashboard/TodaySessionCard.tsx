@@ -24,7 +24,7 @@ export function TodaySessionCard({ coach }: { coach: Coach }) {
               options={plan.lifts.map(l => ({ value: l.exerciseId, label: l.name }))}
             />
             <p style={{ fontSize: 'var(--text-md)', color: 'var(--ink-dim)' }}>
-              {next.maxLabel} {next.trainingMaxLb} lb · {next.isDeload ? 'deload' : `week ${next.week}`}
+              {next.maxLabel} {next.trainingMaxLb} lb · {next.isTest ? 'training max test' : next.isDeload ? 'deload' : `week ${next.week}`}
               {next.session && `, session ${next.session.number} of ${next.session.perWeek}`}
             </p>
           </div>

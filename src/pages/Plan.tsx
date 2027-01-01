@@ -32,7 +32,7 @@ import { ProgramMatch } from '@/components/modules/intake/ProgramMatchCard'
 export default function Plan() {
   const { sessions, block, plan, next, tips, sore, setSore, acceptTrainingMax } = useCoach()
   const { end, countAnyway, setTrainingMax, addBbb, removeBbb } = useBlockStore()
-  const answers = useIntakeStore(st => st.answers)
+  const { answers, soreLog } = useIntakeStore()
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -66,6 +66,7 @@ export default function Plan() {
           block={block}
           todayISO={todayISO()}
           sore={sore}
+          soreLog={soreLog}
           sessions={sessions ?? []}
           nextId={next?.exerciseId}
           onCountAnyway={countAnyway}
