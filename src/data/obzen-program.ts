@@ -7,7 +7,7 @@ export interface ProgramExercise {
   muscle: MuscleGroup
   /** Prescribed working sets (sets/reps/rest style plans). */
   sets?: number
-  /** Rep target as written on the plan, e.g. '10–12', '8/leg', '20–30s'. */
+  /** Rep target as written on the plan, e.g. '10–12', '8/leg', '20–30s', or 'timed' where the plan gives no seconds. */
   reps?: string
   /** Rest between sets as written on the plan, e.g. '90s', '2–3 min'. */
   rest?: string
@@ -68,7 +68,7 @@ export const AISHWARYA_PROGRAM: Record<string, ProgramDay> = {
       { name: 'Bulgarian Split Squat', muscle: 'legs', sets: 3, reps: '8/leg',   rest: '75s', cue: 'Lean the torso slightly forward. That is what shifts the work out of the quad and into the glute.', swaps: ['Reverse Lunge', 'Step-Up', 'Walking Lunge'] },
       { name: 'Leg Press',             muscle: 'legs', sets: 3, reps: '12',      rest: '90s', cue: 'Feet high and wide. High foot placement loads glutes and hamstrings. Never lock the knees out at the top.', swaps: ['Hack Squat', 'Goblet Squat', 'Smith Machine Squat'] },
       { name: 'Cable Glute Kickback',  muscle: 'legs', sets: 2, reps: '15/side', rest: '45s', cue: 'Slow on the way back. This is a finisher for blood flow, not a max effort lift.', swaps: ['Machine Kickback', 'Banded Kickback', 'Frog Pump'] },
-      { name: 'Dead Bug',              muscle: 'core', sets: 3, reps: '10/side', rest: '45s', isCore: true, cue: 'Lower back stays glued to the floor for the entire set. If it lifts, shorten the reach.', swaps: ['Hanging Knee Raise', 'Reverse Crunch', 'Bird Dog'] },
+      { name: 'Dead Bug',              muscle: 'core', sets: 3, reps: 'timed', rest: '45s', isCore: true, cue: 'Lower back stays glued to the floor for the entire set. If it lifts, shorten the reach.', swaps: ['Hanging Knee Raise', 'Reverse Crunch', 'Bird Dog'] },
     ],
   },
   'Day 2': {

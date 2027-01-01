@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
 import { setUnitsFor, setUnitsForMode, formatSet } from '@/lib/setUnits'
-import { trackingModeFor } from '@/data/obzen-program'
+import { EXERCISE_LIBRARY, formatTarget, toExerciseId, trackingModeFor } from '@/data/obzen-program'
 import { SetLogger } from '@/components/modules/workout/SetLogger'
 import type { LoggedSet } from '@/db/dexie'
 
@@ -27,6 +27,13 @@ describe('setUnitsFor — reads the movement, not a guess', () => {
       expect(units.countLabel, `${id} label`).toBe('sec')
       expect(units.isDuration, `${id} isDuration`).toBe(true)
     }
+  })
+
+  it('never sets a timed hold a number of reps', () => {
+    const timed = EXERCISE_LIBRARY.filter(ex => ex.reps && trackingModeFor(toExerciseId(ex.name)) === 'timed')
+    expect(timed.map(ex => ex.name)).toContain('Dead Bug')
+    for (const ex of timed) expect(ex.reps, ex.name).toMatch(/s$|^timed$/)
+    expect(formatTarget(timed.find(ex => ex.name === 'Dead Bug')!)).toBe('3 × timed · rest 45s')
   })
 
   it('names the weight field assistance for assisted movements', () => {
