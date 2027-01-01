@@ -6,11 +6,39 @@
 
 import { canonicalExerciseId } from './exercise-renames'
 
-// The others are being redrawn, and join this list as their sheets are finished.
 const DRAWN = new Set([
-  'barbell-row', 'barbell-squat', 'deadlift', 'bench-press', 'russian-twists', 'half-kneeling-chop',
-  'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch',
-  'kettlebell-clean-and-jerk', 'kettlebell-leg-pass', 'kettlebell-deadlift', 'kettlebell-good-morning',
+  'barbell-row', 'barbell-squat', 'deadlift', 'bench-press', 'front-squat', 'zercher-squat',
+  'romanian-deadlift', 'good-morning', 'sumo-deadlift', 'rack-pull', 'trap-bar-deadlift',
+  'barbell-shrug', 'barbell-rear-delt-row', 'shoulder-press-bar', 'barbell-push-press',
+  'close-grip-bench-press', 'barbell-front-raises', 'barbell-curls', 'cable-bicep-curls',
+  'ez-bar-curl', 'ez-bar-reverse-curl', 'barbell-wrist-curl', 'ez-bar-preacher-curl',
+  'cable-triceps', 'ez-bar-skull-crusher', 'ez-bar-overhead-triceps-extension',
+  'ez-bar-upright-row', 'incline-bench-press', 'barbell-hip-thrust', 't-bar-row',
+  'landmine-press', 'db-lateral-raises', 'db-shoulder-press', 'dumbbell-shoulder-press',
+  'arnold-press', 'dumbbell-front-raise', 'dumbbell-bench-press', 'incline-dumbbell-press',
+  'dumbbell-fly', 'dumbbell-pullover', 'hammer-curls', 'concentration-curl',
+  'dumbbell-overhead-triceps-extension', 'dumbbell-triceps-kickback', 'dumbbell-rdl',
+  'dumbbell-shrug', 'dumbbell-rear-delt-row', 'rear-delt-fly', 'trap-raises', 'goblet-squat',
+  'bulgarian-split-squat', 'walking-lunge', 'reverse-lunge', 'curtsy-lunge',
+  'front-foot-elevated-split-squat', 'step-up', 'russian-twists', 'zottman-curl',
+  'single-leg-rdl', 'one-arm-db-row', 'suitcase-carry', 'leg-press', 'standing-calf-raises',
+  'inner-thigh-machine', 'chest-press-machine', 'incline-chest-press-machine',
+  'machine-shoulder-press', 'pec-deck', 'rear-delt-fly-machine', 'machine-row', 'lat-pulldown',
+  'leg-extension', 'seated-leg-curl', 'lying-leg-curl', 'seated-calf-raise', 'hack-squat',
+  'pendulum-squat', 'smith-machine-squat', 'hip-thrust-machine', 'chest-supported-row',
+  'machine-kickback', 'band-pull-apart', 'banded-kickback', 'cable-glute-kickback',
+  'cable-pull-through', 'seated-cable-row', 'face-pull', 'cable-fly', 'cable-lateral-raises',
+  'cable-pallof-press', 'half-kneeling-chop', 'cable-crunch', 'pull-ups', 'chin-ups',
+  'neutral-grip-pull-ups', 'weighted-pull-ups', 'assisted-pull-up', 'band-assisted-pull-up',
+  'hanging-knee-raise', 'hanging-leg-raises', 'bar-dips', 'assisted-dip', 'bench-dip',
+  'inverted-row', 'push-up', 'weighted-push-ups', 'plank', 'ab-wheel-from-knees', 'ab-wheel',
+  'side-plank', 'bird-dog', 'dead-bug', 'hollow-body-hold', 'leg-lowers', 'reverse-crunch',
+  'glute-bridge', 'frog-pump', 'single-leg-hip-thrust', 'stability-ball-curl', 'nordic-negative',
+  'pistol-squat', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-deadlift',
+  'kettlebell-good-morning', 'kettlebell-clean', 'kettlebell-snatch', 'kettlebell-press',
+  'kettlebell-side-press', 'kettlebell-bent-press', 'kettlebell-jerk',
+  'kettlebell-clean-and-jerk', 'kettlebell-jump-shrug', 'kettlebell-floor-pullover-and-press',
+  'kettlebell-windmill', 'kettlebell-leg-pass', 'kettlebell-get-up',
 ])
 
 /** Drawn from the front and back too, as `<name>-front` and `<name>-back`. */
