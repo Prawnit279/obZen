@@ -35,6 +35,8 @@ interface Props {
   onRemoveExercise: (exerciseId: string) => void
   onSwapExercise?: (exerciseId: string, toName: string) => void
   progressions?: Record<string, ProgressionSuggestion>
+  /** What was done last time, by exercise. */
+  lastTimes?: Record<string, string | undefined>
   /** Boring But Big added to this date. */
   bbb?: BbbDay[]
   /**
@@ -64,6 +66,7 @@ export function SortableExerciseList({
   onRemoveExercise,
   onSwapExercise,
   progressions,
+  lastTimes,
   bbb,
   startWith,
   plan,
@@ -146,6 +149,7 @@ export function SortableExerciseList({
               onSwapExercise={onSwapExercise && (toName => onSwapExercise(ex.exerciseId, toName))}
               presentExerciseIds={ids}
               progression={progressions?.[ex.exerciseId]}
+              lastTime={lastTimes?.[ex.exerciseId]}
               bbb={session && bbbWork(ex.exerciseId, session.date, bbb ?? [], week?.supplemental ?? null)}
               plan={week?.lifts.find(l => l.exerciseId === ex.exerciseId)}
             />

@@ -12,7 +12,8 @@ import { SetLogger } from './SetLogger'
 import { ExerciseDetailSheet } from './ExerciseDetailSheet'
 import type { BbbSets } from './SetLogger'
 import type { LiftPrescription } from '@/lib/block'
-import { displayLb, realSets } from '@/lib/progress'
+import { platesLabel } from '@/lib/barWeight'
+import { displayLb, kgToLb, realSets } from '@/lib/progress'
 import type { ProgressionSuggestion } from '@/lib/progress'
 
 // ---------------------------------------------------------------------------
@@ -50,6 +51,8 @@ interface Props {
   circuit?: Circuit | null
   /** Boring But Big on this lift, when it was added to the day. */
   bbb?: BbbSets | null
+  /** What was done last time, which says more than the template's old target. */
+  lastTime?: string
   /** What the running plan asks of this lift today. */
   plan?: LiftPrescription
 }
@@ -70,6 +73,7 @@ export function ExerciseCard({
   presentExerciseIds,
   progression,
   bbb,
+  lastTime,
   plan,
 }: Props) {
   const [showHistory, setShowHistory] = useState(false)
@@ -85,7 +89,7 @@ export function ExerciseCard({
     ?? exerciseState.exerciseId.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
   const muscle = exerciseState.muscle ?? programExercise?.muscle ?? ''
   // The plan's own sets replace the template's older target.
-  const target = plan ? '' : exerciseState.target ?? ''
+  const target = plan ? '' : lastTime ?? exerciseState.target ?? ''
   const cue = exerciseState.cue ?? programExercise?.cue
   const coached = exerciseState.coached ?? programExercise?.coached
 
@@ -100,6 +104,8 @@ export function ExerciseCard({
   }
 
   const { status } = exerciseState
+  // The box below takes plates, so a total on its own would be typed in wrong.
+  const nextPlates = progression && platesLabel(exerciseState.exerciseId, Math.round(kgToLb(progression.nextKg)))
   const setCount = realSets(exerciseState).length
 
   return (
@@ -194,7 +200,7 @@ export function ExerciseCard({
                     border: '1px solid var(--complete-border)',
                   }}
                 >
-                  Try {displayLb(progression.nextKg)} lb today — you hit the top of the range twice at{' '}
+                  Try {displayLb(progression.nextKg)} lb today{nextPlates && ` (${nextPlates})`} — you hit the top of the range twice at{' '}
                   {displayLb(progression.currentKg)} lb
                 </div>
               )}

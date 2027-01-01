@@ -9,6 +9,7 @@ import { useProfileStore } from '@/store/useProfileStore'
 import { belongsToProfile, sessionHasActivity } from '@/lib/workoutSession'
 import { suggestProgression } from '@/lib/progress'
 import type { ProgressionSuggestion } from '@/lib/progress'
+import { lastTime } from '@/lib/lastTime'
 import { db } from '@/db/dexie'
 import { isoWeekKey } from '@/lib/progress'
 import { weekSlots, trainedDates } from '@/lib/trainingWeek'
@@ -158,8 +159,15 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
       : null,
     [block, allSessions, activeId, sessionDate, soreLog]
   )
+  const mine = useMemo(
+    () => (allSessions ?? []).filter(s => belongsToProfile(s, activeId) && s.date < sessionDate),
+    [allSessions, activeId, sessionDate]
+  )
+  const lastTimes = useMemo(
+    () => Object.fromEntries((session?.exercises ?? []).map(e => [e.exerciseId, lastTime(mine, e.exerciseId)])),
+    [mine, session]
+  )
   const progressions = useMemo(() => {
-    const mine = (allSessions ?? []).filter(s => belongsToProfile(s, activeId) && s.date < sessionDate)
     const planned = plan?.status === 'ready' ? plan.lifts.map(l => l.exerciseId) : []
     const out: Record<string, ProgressionSuggestion> = {}
     const sore = soreAreas(answers)
@@ -171,7 +179,7 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
       if (s) out[ex.exerciseId] = s
     }
     return out
-  }, [allSessions, activeId, sessionDate, session, programMap, answers, plan])
+  }, [mine, session, programMap, answers, plan])
 
   // Derive ordered exercises
   const orderedExercises = useMemo(() => {
@@ -243,6 +251,7 @@ function DayView({ dayLabel, forearmFatigue, sessionDate, start, onStarted }: Da
           onRemoveExercise={exerciseId => store.removeExercise(dayLabel, exerciseId, sessionDate)}
           onSwapExercise={(exerciseId, toName) => store.swapExercise(dayLabel, exerciseId, toName, sessionDate)}
           progressions={progressions}
+          lastTimes={lastTimes}
           bbb={bbb}
           startWith={startWith}
           plan={plan}
