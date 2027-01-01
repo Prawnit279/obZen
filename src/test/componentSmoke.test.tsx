@@ -164,9 +164,14 @@ describe('ExerciseDetailSheet — renders without crashing', () => {
     const { rep } = playOf('deadlift')
     expect(rep.map(r => r.frame)).toEqual([...Array(16).keys(), 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
     expect([rep[0].ms, rep[15].ms]).toEqual([600, 450])
-    // A Zottman curl turns the hands over at the top, so it comes down on frames of its own.
-    expect(playOf('zottman-curl').rep.map(r => r.frame)).toEqual([...Array(30).keys()])
   })
+
+  it.each([['walking-lunge', 40], ['suitcase-carry', 24], ['zottman-curl', 36]])(
+    'plays %s round and round at one pace, never backwards', (figure, frames) => {
+      const { rep } = playOf(figure)
+      expect(rep.map(r => r.frame)).toEqual([...Array(frames).keys()])
+      expect(new Set(rep.map(r => r.ms)).size).toBe(1)
+    })
 
   describe('playing the figure', () => {
     const drawImage = vi.fn()

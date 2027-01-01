@@ -80,14 +80,18 @@ const MANY: Record<string, { frames: number, ms: number }> = {
   ].map(id => [id, { frames: 31, ms: 30 }])),
 }
 
-/** Lifts that lower a different way: the frames after the first sixteen are the way down. */
-const OWN_WAY_DOWN: Record<string, number> = { 'zottman-curl': 14 }
+/** These go round, the last frame leading into the first, instead of up and back. In `MANY` in `loop.py` too. */
+const ROUND: Record<string, { frames: number, ms: number, still: number }> = {
+  'walking-lunge': { frames: 40, ms: 70, still: 0 },
+  'suitcase-carry': { frames: 24, ms: 50, still: 0 },
+  'zottman-curl': { frames: 36, ms: 70, still: 12 },
+}
 
 /** Shows the work best at the low point; the others do at the top. */
 const BEST_LOW = new Set([
   'barbell-squat', 'deadlift', 'front-squat', 'zercher-squat', 'romanian-deadlift', 'good-morning',
   'sumo-deadlift', 'rack-pull', 'trap-bar-deadlift', 'leg-press', 'dumbbell-rdl', 'goblet-squat',
-  'bulgarian-split-squat', 'walking-lunge', 'reverse-lunge', 'curtsy-lunge',
+  'bulgarian-split-squat', 'reverse-lunge', 'curtsy-lunge',
   'front-foot-elevated-split-squat', 'step-up', 'single-leg-rdl', 'hack-squat', 'pendulum-squat',
   'smith-machine-squat', 'cable-pull-through', 'pistol-squat', 'bar-dips', 'assisted-dip', 'bench-dip',
   'kettlebell-deadlift', 'kettlebell-good-morning', 'kettlebell-windmill', 'bird-dog', 'dead-bug',
@@ -107,18 +111,22 @@ export interface FigurePlay {
 
 /** How a figure from `figureFor` plays, from any side. */
 export function playOf(figure: string): FigurePlay {
+  const round = ROUND[figure]
+  if (round) {
+    return {
+      columns: Math.ceil(Math.sqrt(round.frames)),
+      rep: Array.from({ length: round.frames }, (_, frame) => ({ frame, ms: round.ms })),
+      still: round.still,
+    }
+  }
   const many = MANY[figure]
   const up = many?.frames ?? FRAMES
-  const own = OWN_WAY_DOWN[figure] ?? 0
   const rising = Array.from({ length: up }, (_, frame) => ({
     frame, ms: frame === 0 ? BOTTOM_MS : frame === up - 1 ? TOP_MS : many?.ms ?? UP_MS,
   }))
-  // Down the way it came, unless it was drawn a way of its own.
-  const falling = own
-    ? Array.from({ length: own }, (_, i) => up + i)
-    : Array.from({ length: up - 2 }, (_, i) => up - 2 - i)
+  const falling = Array.from({ length: up - 2 }, (_, i) => up - 2 - i)
   return {
-    columns: Math.ceil(Math.sqrt(up + own)),
+    columns: Math.ceil(Math.sqrt(up)),
     rep: [...rising, ...falling.map(frame => ({ frame, ms: many?.ms ?? DOWN_MS }))],
     still: BEST_LOW.has(figure) ? 0 : up - 1,
   }
