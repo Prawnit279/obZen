@@ -7,8 +7,10 @@ so do the muscles, less any the camera angle hides.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from math import cos, pi
 
 from gear import FLAT_BENCH, Band, Box, Cable, Part, Rod, cable_tower, levers
+from reach import SHOULDER_FROM_HIPS, foot, forearm, minus, shoulder, turned
 from skeleton import BAR_ON_BACK, BAR_ON_FRONT, Pose
 
 
@@ -23,8 +25,8 @@ class Lift:
     held: str | None = 'barbell'  # see gear.build
     around: tuple[Part, ...] = ()
     rests_at: tuple[float, float] | None = None  # carried here on the torso, not in the hands
-    way_down: tuple[Pose, ...] = ()  # high point to low, where it is not the way up reversed
     stops: bool = False                # settles at each pose instead of sweeping through them
+    circles: bool = False              # `poses` go all the way round, back to the first, as walking does
 
 
 OVERHAND, UNDERHAND = (1, 0, 0), (-1, 0, 0)
@@ -54,15 +56,51 @@ def lunge(hips, lean: float, front: float, back, heel: float, hands: float, back
 
 
 LUNGE_LOW = lunge(hips=(0.02, 0.475), lean=6, front=-0.36, back=(0.50, 0), heel=62, hands=0.02)
-LUNGE_MID = lunge(hips=(0.02, 0.70), lean=5, front=-0.27, back=(0.36, 0), heel=45, hands=0.01)
+
+SUMO = dict(feet=(0.25, 0, 0), toes_out=25)  # ankles about 75 cm apart, toes 42 degrees out
+BAR_Y, ARMS_HANG = -0.080, 0.602             # in front of the shins; from the shoulder down to the bar
 
 
-def stride(way: int) -> Pose:
-    """Mid-step with one weight held at the side; way is which foot leads."""
-    def side(leads: bool, bar, grip) -> Pose:
-        return standing(hips=(0.012, 0.835), bar=bar, hanging=True, grip=grip, handle=(0, 1, 0),
-                        feet=(-0.03, -0.20, 0.0) if leads else (-0.03, 0.24, 0.0), tiptoe=-8 if leads else 38)
-    return replace(side(way > 0, (0.0, 0.775), 0.27), left=side(way < 0, (0.07 * way, 0.775), 0.27))
+def pull(bar: float, lean: float, shoulder_y: float, **given) -> Pose:
+    """The bar at this height, always as far forward, arms hanging from where the lean puts the shoulders."""
+    return Pose(hips=minus((shoulder_y, bar + ARMS_HANG), turned(SHOULDER_FROM_HIPS, lean)), lean=lean,
+                bar=(BAR_Y, bar), hanging=True, elbows=(0.4, 1, 0), **{'look_up': lean * 0.6, **given})
+
+
+def zercher(hips: tuple[float, float], lean: float) -> Pose:
+    """The arms are folded round the bar, and stay so whichever way the torso tips."""
+    return Pose(hips=hips, lean=lean, look_up=lean - 2, bar=(-0.27, 1.37), on_torso=True, grip=0.10, shrug=-4, shoulders_back=-10,
+                elbows=(0.5, *turned((-0.5, -1), lean)), handle=(-0.9, *turned((0, 0.4), lean)), feet=(0.09, 0, 0), toes_out=16)
+
+
+def mirrored(p: Pose) -> Pose:
+    """What the right side did, the left does, and the other way about."""
+    return replace(p.left, hips=p.hips, lean=p.lean, look_up=p.look_up, left=replace(p, left=None))
+
+
+def step(hips, lean: float, right: dict, left: dict) -> Pose:
+    """Mid-lunge, a dumbbell hanging each side; each leg as `reach.foot` gives it."""
+    arm = dict(bar=(hips[0], 0.6), hanging=True, grip=0.27, elbows=(0.3, 1, 0), handle=(0, 1, 0))
+    return Pose(hips=hips, lean=lean, look_up=lean, **right, **arm, left=Pose(hips=hips, lean=lean, **left, **arm))
+
+
+LUNGE_STEP = (step((0.02, 0.475), 6, foot((-0.36, 0.068)), foot((0.50, 0.195), 62)),
+              step((0.02, 0.66), 7, foot((-0.20, 0.068)), foot((0.42, 0.24), 66)),
+              step((0.015, 0.852), 3, foot((0.02, 0.068)), foot((0.10, 0.36), 30)),
+              step((0.015, 0.70), 4, foot((0.28, 0.145), 32), foot((-0.34, 0.16), -14)))
+
+# One leg through a whole walking step, in eighths: ankle and slope of the foot.
+GAIT = (((-0.17, 0.092), -16), ((-0.07, 0.068), 0), ((0.03, 0.068), 0), ((0.13, 0.090), 10),
+        ((0.22, 0.165), 38), ((0.16, 0.215), 50), ((-0.01, 0.170), 18), ((-0.14, 0.120), -10))
+
+
+def carrying(done: float) -> Pose:
+    """Walking with one weight held still at the right side; the free arm swings with the other leg."""
+    k = round(done * len(GAIT))
+    hips = (0.012, (0.822, 0.836, 0.848, 0.838)[k % 4])
+    return standing(hips=hips, bar=(0.0, 0.775), hanging=True, grip=0.27, handle=(0, 1, 0), **foot(*GAIT[k], out=-0.07),
+                    left=standing(bar=(-0.13 * cos(2 * pi * done), 0.80), hanging=True, grip=0.25, handle=(0, 1, 0),
+                                  **foot(*GAIT[(k + 4) % 8], out=-0.07)))
 
 
 STOOL: tuple[Part, ...] = (
@@ -70,8 +108,7 @@ STOOL: tuple[Part, ...] = (
     Box((0.40, 0.40, 0.03), (0, 0.44, 0.015), pad=False),
 )
 
-ZOTTMAN_LOW = replace(CURL[0], bar=(-0.05, 0.78), grip=0.265, handle=(0, 1, 0))
-ZOTTMAN_TOP = replace(CURL[2], grip=0.245, handle=(0, -1, -0.4))
+PREACHER_ELBOW = (0.003, 0.822)  # an upper arm's length from the shoulder
 
 INCLINE_BENCH: tuple[Part, ...] = (
     Box((0.27, 0.84, 0.075), (0, 0.875, 0.65), tilt=30), Box((0.27, 0.32, 0.075), (0, 0.41, 0.40), tilt=-6),
@@ -86,7 +123,6 @@ SEAT: tuple[Part, ...] = (
     Box((0.50, 0.60, 0.03), (0, 0.44, 0.015), pad=False),
 )
 UPRIGHT_SEAT: tuple[Part, ...] = (*SEAT, Box((0.36, 0.08, 0.80), (0, 0.59, 0.86), tilt=-6))
-RECLINED_SEAT: tuple[Part, ...] = (*SEAT, Box((0.40, 0.08, 0.80), (0, 0.61, 0.84), tilt=-14))
 CHEST_PAD: tuple[Part, ...] = (
     *SEAT, Box((0.26, 0.08, 0.42), (0, 0.10, 1.00), tilt=6), Box((0.06, 0.06, 0.90), (0, 0.03, 0.45), pad=False),
 )
@@ -100,19 +136,6 @@ def seated(**given) -> Pose:
     """On a machine's seat, back against its pad."""
     return Pose(**{'hips': (0.35, 0.53), 'lean': -6, 'look_up': -6, 'elbows': (1, 0.3, -0.6), 'grip': 0.3,
                    'feet': (0.04, -0.06, 0), **given})
-
-
-HOLDING_SEAT = dict(lean=-14, look_up=-10, bar=(0.30, 0.52), grip=0.33, elbows=(0.6, 1, 0), handle=(0, 1, 0))
-SEAT_GRIPS: tuple[Part, ...] = (
-    Rod((0.33, 0.22, 0.52), (0.33, 0.38, 0.52), 0.014, both=True), Rod((0.20, 0.40, 0.36), (0.33, 0.38, 0.52), 0.014, both=True),
-)
-
-
-def shin_roller(y: float) -> tuple[Part, ...]:
-    """A roller across the ankles on an arm from the knee; y is before (-) or behind (+) the shin."""
-    return (Rod((0.03, y, 0.17), (0.21, y, 0.17), 0.05, pad=True, follows='shins', both=True),
-            Rod((0.22, 0.02, 0.50), (0.22, y, 0.17), 0.016, follows='shins', both=True))
-
 
 
 def kick(back: float, up: float, heel: float, lean: float, hands: tuple[float, float], grip: float) -> Pose:
@@ -132,11 +155,13 @@ def kneeling(**given) -> Pose:
     return Pose(**{'hips': (0.17, 0.50), 'lean': 8, 'feet': (0, 0.55, 0), 'tiptoe': 85, 'grip': 0.08, **given})
 
 
-def chop(high: float, across: float, hands: tuple[float, float], twist: float) -> Pose:
-    """Left knee down, both hands on one handle, from high on the right to low on the left."""
-    arm = dict(bar=hands, grip=0.05, elbows=(0.7, -0.2, -1.2), handle=(0, 0, -1), look_up=4)
-    return Pose(hips=(0.02, 0.475), lean=6, across=across, twist=twist, shrug=high, feet=(-0.02, -0.36, 0), **arm,
-                left=Pose(hips=(0, 0), lean=0, across=-across, shrug=high, feet=(-0.02, 0.50, 0), tiptoe=62, **arm))
+def chop(across: float, hands: tuple[float, float], twist: float, high: float) -> Pose:
+    """Left knee down, the left hand above the right on a handle that lies across the cable."""
+    run, rise = 0.031, -0.035  # from the middle of the handle to the right hand
+    arm = dict(elbows=(0.8, 0, -1), handle=(0.65, 0, -0.75), look_up=4, shrug=high)
+    return Pose(hips=(0.02, 0.475), lean=6, across=across, twist=twist, grip=run, bar=(hands[0], hands[1] + rise), feet=(0.0, -0.44, 0), **arm,
+                left=Pose(hips=(0, 0), lean=0, across=-across, grip=run, bar=(hands[0], hands[1] - rise), **foot((0.385, 0.192), 72),
+                          **(arm | dict(handle=(-0.65, 0, -0.75)))))
 
 
 def side_tower(x: float, y: float, height: float, to: str = 'middle', both: bool = False) -> tuple[Part, ...]:
@@ -162,11 +187,9 @@ LIFTS = {
                Pose(hips=(-0.02, 0.848), lean=7, bar=BAR_ON_BACK, on_torso=True, grip=0.38, elbows=(0.1, 0.35, -1), look_up=7)),
         primary=('quads', 'glutes'), secondary=('hamstrings', 'lowerBack', 'abs'),
         camera=(58, 10), look_at=(0.0, 0.0, 0.80), width=2.0),
-    # Bar over mid-foot and against the legs; the back angle holds to the knee.
+    # Straight up over mid-foot, close to the legs; the back angle holds to the knee.
     'deadlift': Lift(
-        poses=(Pose(hips=(0.35, 0.581), lean=61, bar=(-0.055, 0.225), hanging=True, grip=0.27, elbows=(0.4, 1, 0)),
-               Pose(hips=(0.315, 0.755), lean=54, bar=(-0.075, 0.47), hanging=True, grip=0.27, elbows=(0.4, 1, 0)),
-               Pose(hips=(0.012, 0.862), lean=0, bar=(-0.12, 0.78), hanging=True, grip=0.27, elbows=(0.4, 1, 0), look_up=0)),
+        poses=tuple(pull(*at, grip=0.27) for at in ((0.224, 65, -0.105), (0.345, 62, -0.105), (0.470, 54, -0.100), (0.605, 36, -0.050), (0.738, 0, 0.062))),
         primary=('hamstrings', 'glutes', 'lowerBack'), secondary=('traps', 'lats', 'forearms', 'quads'),
         camera=(47, 15), look_at=(0.05, 0.0, 0.82), width=2.0),
     # Lower chest to over the shoulders, elbows about 45 degrees from the sides.
@@ -186,16 +209,13 @@ LIFTS = {
                     elbows=(0.3, -0.9, -1), wrist=95, look_up=3, shrug=6, shoulders_back=-14)),
         primary=('quads',), secondary=('glutes', 'abs', 'traps'),
         camera=(128, 10), look_at=(0, 0, 0.82), width=2.1),
+    # The bar lies in the crooks of the elbows against the ribs, and goes straight up and down over the feet.
     'zercher-squat': Lift(
-        poses=(Pose(hips=(0.22, 0.42), lean=30, bar=(-0.27, 0.86), grip=0.15, elbows=(0.5, 0.3, -1),
-                    handle=(0, 0.9, -0.4), look_up=26),
-               Pose(hips=(0.0, 0.858), lean=3, bar=(-0.30, 1.24), grip=0.15, elbows=(0.5, 0.3, -1),
-                    handle=(0, 0.9, -0.4), look_up=3)),
+        poses=(zercher((0.20, 0.350), 25), zercher((0.155, 0.600), 17), zercher((0.055, 0.852), -3)),
         primary=('quads', 'glutes'), secondary=('hamstrings', 'abs'),
-        camera=(118, 10), look_at=(0, 0, 0.82), width=2.1, rests_at=(-0.175, 1.075)),
+        camera=(138, 12), look_at=(0, 0, 0.82), width=2.1, rests_at=(-0.170, 1.165)),
     'romanian-deadlift': Lift(
-        poses=(Pose(hips=(0.275, 0.80), lean=74, bar=(-0.045, 0.40), hanging=True, grip=0.25, elbows=(0.4, 1, 0), look_up=22),
-               standing(bar=(-0.13, 0.78), hanging=True, grip=0.25)),
+        poses=tuple(pull(*at, grip=0.25, look_up=at[1] * 0.3) for at in ((0.345, 74, -0.165), (0.460, 61, -0.150), (0.622, 37, -0.075), (0.738, 0, 0.062))),
         primary=('hamstrings', 'glutes'), secondary=('lowerBack', 'forearms'),
         camera=(52, 14), look_at=(0.05, 0.0, 0.82), width=2.0),
     'good-morning': Lift(
@@ -203,23 +223,19 @@ LIFTS = {
                standing(bar=BAR_ON_BACK, on_torso=True, grip=0.38, elbows=(0.1, 0.35, -1))),
         primary=('hamstrings', 'glutes'), secondary=('lowerBack',),
         camera=(58, 14), look_at=(0.0, -0.1, 0.85), width=2.0),
+    # The bar goes straight up, against the shins and then the thighs; the back opens once it is past the knees.
     'sumo-deadlift': Lift(
-        poses=(Pose(hips=(0.19, 0.52), lean=44, bar=(-0.02, 0.225), hanging=True, grip=0.17, elbows=(0.4, 1, 0),
-                    feet=(0.23, 0, 0), toes_out=28),
-               Pose(hips=(0.17, 0.70), lean=36, bar=(-0.055, 0.45), hanging=True, grip=0.17, elbows=(0.4, 1, 0),
-                    feet=(0.23, 0, 0), toes_out=28),
-               Pose(hips=(0.012, 0.800), lean=0, bar=(-0.135, 0.72), hanging=True, grip=0.17, elbows=(0.4, 1, 0),
-                    feet=(0.23, 0, 0), toes_out=28, look_up=0)),
+        poses=tuple(pull(*at, grip=0.20, **SUMO) for at in ((0.231, 50, -0.100), (0.340, 48, -0.100), (0.455, 42, -0.090), (0.580, 25, -0.045), (0.686, 0, 0.078))),
         primary=('glutes', 'quads', 'adductors'), secondary=('hamstrings', 'lowerBack', 'traps', 'forearms'),
-        camera=(130, 12), look_at=(0, 0, 0.78), width=2.0),
+        camera=(148, 12), look_at=(0, 0, 0.78), width=2.1),
+    # A stand in front, its two safety arms reaching back under the bar at knee height.
     'rack-pull': Lift(
-        poses=(Pose(hips=(0.27, 0.775), lean=52, bar=(-0.085, 0.50), hanging=True, grip=0.27, elbows=(0.4, 1, 0)),
-               standing(bar=(-0.13, 0.78), hanging=True, grip=0.27)),
+        poses=tuple(pull(*at, grip=0.27) for at in ((0.497, 50, -0.100), (0.625, 33, -0.045), (0.738, 0, 0.062))),
         primary=('glutes', 'hamstrings', 'lowerBack'), secondary=('traps', 'lats', 'forearms'),
-        camera=(47, 15), look_at=(0.05, 0.0, 0.82), width=2.0,
-        around=(Box((0.10, 0.34, 0.05), (0.50, -0.07, 0.470), pad=False, both=True),
-                Box((0.06, 0.06, 0.47), (0.50, 0.07, 0.235), pad=False, both=True),
-                Box((0.06, 0.06, 0.47), (0.50, -0.21, 0.235), pad=False, both=True))),
+        camera=(47, 15), look_at=(0.05, -0.1, 0.82), width=2.1,
+        around=(Box((0.07, 0.07, 1.25), (0.50, -0.55, 0.625), pad=False, both=True), Box((0.05, 0.60, 0.07), (0.50, -0.24, 0.451), pad=False, both=True),
+                Box((0.05, 0.03, 0.12), (0.50, 0.05, 0.476), pad=False, both=True),
+                Box((0.08, 0.70, 0.05), (0.50, -0.38, 0.025), pad=False, both=True), Box((1.00, 0.06, 0.06), (0, -0.55, 1.20), pad=False))),
     'trap-bar-deadlift': Lift(
         poses=(Pose(hips=(0.25, 0.55), lean=46, bar=(0.0, 0.225), hanging=True, grip=0.31, elbows=(0.3, 1, 0), handle=(0, 1, 0)),
                standing(bar=(0.0, 0.76), hanging=True, grip=0.31, elbows=(0.3, 1, 0), handle=(0, 1, 0))),
@@ -281,22 +297,23 @@ LIFTS = {
                replace(CURL[2], grip=0.222, handle=(1, -0.40, -0.25))),
         primary=('forearms',), secondary=('biceps',),
         camera=(140, 10), look_at=(0, -0.05, 0.85), width=2.0, held='ez bar'),
+    # Only the hands move: the forearms lie along the thighs, wrists just past the knees.
     'barbell-wrist-curl': Lift(
-        poses=(Pose(hips=(0.40, 0.53), lean=32, bar=(-0.18, 0.545), grip=0.17, elbows=(0.2, 1, -0.5), handle=UNDERHAND, wrist=45),
-               Pose(hips=(0.40, 0.53), lean=32, bar=(-0.17, 0.665), grip=0.17, elbows=(0.2, 1, -0.5), handle=UNDERHAND, wrist=-35)),
+        poses=tuple(Pose(hips=(0.40, 0.53), lean=45, look_up=30, grip=0.15,
+                         **forearm(shoulder((0.40, 0.53), 45), (0.190, 0.620), -17, wrist=wrist)) for wrist in (48, 0, -42)),
         primary=('forearms',), secondary=(),
         camera=(128, 24), look_at=(0, 0.1, 0.6), width=1.9, held='light barbell',
         around=(Box((0.32, 0.36, 0.07), (0, 0.46, 0.40)), Box((0.05, 0.05, 0.36), (0, 0.46, 0.18), pad=False),
                 Box((0.40, 0.34, 0.03), (0, 0.46, 0.015), pad=False))),
 
+    # The elbows stay where they lie on the pad.
     'ez-bar-preacher-curl': Lift(
-        poses=(Pose(hips=(0.33, 0.55), lean=16, bar=(-0.22, 0.60), grip=0.145, elbows=(0.1, 0.3, -1), look_up=6, handle=(-1, 0.44, -0.36)),
-               Pose(hips=(0.33, 0.55), lean=16, bar=(-0.28, 0.90), grip=0.145, elbows=(0.1, 0.3, -1), look_up=6, handle=(-1, -0.19, -0.54)),
-               Pose(hips=(0.33, 0.55), lean=16, bar=(-0.06, 1.10), grip=0.145, elbows=(0.1, -0.5, -1), look_up=6, handle=(-1, -0.56, -0.09))),
+        poses=tuple(Pose(hips=(0.36, 0.55), lean=18, look_up=10, grip=0.145,
+                         **forearm(shoulder((0.36, 0.55), 18), PREACHER_ELBOW, rise, slant=0.57)) for rise in (-36, -8, 20, 50, 84)),
         primary=('biceps',), secondary=('forearms',),
-        camera=(135, 14), look_at=(0, 0.05, 0.75), width=1.9, held='ez bar',
-        around=(Box((0.52, 0.32, 0.06), (0, 0.115, 0.805), tilt=50), Box((0.06, 0.06, 0.74), (0, 0.10, 0.37), pad=False),
-                Box((0.34, 0.32, 0.07), (0, 0.42, 0.42)), Box((0.06, 0.06, 0.38), (0, 0.46, 0.19), pad=False),
+        camera=(152, 16), look_at=(0, 0.05, 0.75), width=1.9, held='ez bar',
+        around=(Box((0.50, 0.28, 0.06), (0, 0.062, 0.786), tilt=45), Box((0.06, 0.06, 0.74), (0, 0.10, 0.37), pad=False),
+                Box((0.34, 0.32, 0.07), (0, 0.44, 0.42)), Box((0.06, 0.06, 0.38), (0, 0.46, 0.19), pad=False),
                 Box((0.08, 0.80, 0.03), (0, 0.28, 0.015), pad=False), Box((0.44, 0.08, 0.03), (0, 0.62, 0.015), pad=False),
                 Box((0.44, 0.08, 0.03), (0, -0.08, 0.015), pad=False))),
 
@@ -402,15 +419,13 @@ LIFTS = {
                     shoulders_back=4, look_up=0, handle=(0, -1, 0))),
         primary=('chest',), secondary=('frontDelts',),
         camera=(40, 42), look_at=(0.0, 0.62, 0.62), width=2.1, held='dumbbells', around=FLAT_BENCH),
+    # Arms all but straight, from over the chest to beyond the head; the dumbbell hangs from the palms.
     'dumbbell-pullover': Lift(
-        poses=(Pose(hips=(0.42, 0.524), lean=-90, bar=(1.42, 0.72), grip=0.045, elbows=(1, -0.2, 0.3),
-                    look_up=0, handle=(0, 0, 1), wrist=20, shrug=18),
-               Pose(hips=(0.42, 0.524), lean=-90, bar=(1.27, 0.97), grip=0.045, elbows=(1, -0.2, 0.3),
-                    look_up=0, handle=(0, -0.6, 0.6), wrist=20, shrug=10),
-               Pose(hips=(0.42, 0.524), lean=-90, bar=(0.90, 1.08), grip=0.045, elbows=(1, -0.3, 0),
-                    look_up=0, handle=(0, -1, 0), wrist=20)),
+        poses=tuple(Pose(hips=(0.42, 0.524), lean=-90, bar=bar, grip=0.045, elbows=elbows, look_up=0, handle=handle, wrist=20, shrug=shrug)
+                    for bar, elbows, handle, shrug in (((1.47, 0.70), (1, -0.1, 0.7), (0, 0, 1), 20), ((1.29, 0.97), (1, -0.4, 0.5), (0, -0.7, 0.7), 12),
+                                                       ((0.91, 1.115), (1, -0.5, 0), (0, -1, 0), 0))),
         primary=('chest', 'lats'), secondary=('triceps',),
-        camera=(70, 26), look_at=(0.0, 0.75, 0.62), width=2.0, held='shared dumbbell', around=FLAT_BENCH),
+        camera=(66, 20), look_at=(0.0, 0.75, 0.62), width=2.1, held='hung dumbbell', around=FLAT_BENCH),
     'hammer-curls': Lift(
         poses=(replace(CURL[0], bar=(-0.05, 0.78), grip=0.265, handle=(0, 1, 0)),
                replace(CURL[1], grip=0.255, handle=(0, 0.1, -1)), replace(CURL[2], grip=0.245, handle=(0, -1, -0.4))),
@@ -426,11 +441,12 @@ LIFTS = {
         primary=('biceps',), secondary=('forearms',),
         camera=(150, 14), look_at=(0, 0.1, 0.62), width=1.7, held='one dumbbell', around=STOOL),
     'dumbbell-overhead-triceps-extension': Lift(
-        poses=(standing(bar=(0.17, 1.50), grip=0.045, elbows=(0.35, -0.4, 1), shrug=20, handle=(0, -0.55, 1), wrist=25),
-               standing(bar=(0.26, 1.72), grip=0.045, elbows=(0.35, -0.5, 1), shrug=20, handle=(0, -0.8, 0.5), wrist=25),
-               standing(bar=(0.06, 2.008), grip=0.045, elbows=(0.8, -1, 0.1), shrug=28, handle=(0, -1, 0), wrist=20)),
+        poses=tuple(standing(bar=bar, grip=0.045, elbows=elbows, shrug=shrug, handle=handle, wrist=wrist)
+                    for bar, elbows, shrug, handle, wrist in (((0.215, 1.50), (0.25, -0.5, 1), 22, (0, -0.3, 1), 20),
+                                                              ((0.285, 1.72), (0.25, -0.6, 1), 24, (0, -0.8, 0.5), 20),
+                                                              ((0.07, 2.008), (0.6, -1, 0.1), 28, (0, -1, 0), 20))),
         primary=('triceps',), secondary=(),
-        camera=(52, 10), look_at=(0, 0.05, 1.05), width=2.3, held='shared dumbbell'),
+        camera=(105, 10), look_at=(0, 0.05, 1.05), width=2.3, held='hung dumbbell'),
     'dumbbell-triceps-kickback': Lift(
         # The upper arm stays by the ribs, and only the elbow opens.
         poses=(Pose(hips=(0.22, 0.79), lean=65, bar=(-0.07, 0.585), grip=0.25, elbows=(0.1, 1, 0.3), handle=(0, 0.95, -0.3)),
@@ -482,8 +498,9 @@ LIFTS = {
         primary=('glutes', 'quads'), secondary=('hamstrings', 'adductors'),
         camera=(66, 12), look_at=(0, 0.12, 0.75), width=2.0, held='dumbbells',
         around=(Box((0.95, 0.30, 0.08), (0, 0.68, 0.40)), Box((0.05, 0.24, 0.36), (0.38, 0.68, 0.18), pad=False, both=True))),
+    # Two steps on the spot: each leg plants in front, passes under the body, and swings through off the floor.
     'walking-lunge': Lift(
-        poses=(LUNGE_LOW, LUNGE_MID, standing(bar=(0.0, 0.775), hanging=True, grip=0.27, handle=(0, 1, 0), left=HANGING_ARM)),
+        poses=(*LUNGE_STEP, *map(mirrored, LUNGE_STEP)), circles=True,
         primary=('glutes', 'quads'), secondary=('hamstrings', 'adductors'),
         camera=(66, 12), look_at=(0, 0.05, 0.82), width=2.0, held='dumbbells'),
     'reverse-lunge': Lift(
@@ -520,11 +537,11 @@ LIFTS = {
                     for side in (1, -1)),
         primary=('obliques',), secondary=('abs',),
         camera=(140, 20), look_at=(0, 0.1, 0.42), width=1.6, held='shared dumbbell'),
-    # Palms up on the way up, over at the top, down on the way back.
+    # Palms up on the way up, over at the top, down on the way back, and over again at the bottom.
     'zottman-curl': Lift(
-        poses=(ZOTTMAN_LOW, replace(CURL[1], grip=0.25), ZOTTMAN_TOP),
-        way_down=(ZOTTMAN_TOP, replace(CURL[1], grip=0.25, handle=OVERHAND), ZOTTMAN_LOW),
-        primary=('biceps', 'forearms'), secondary=(),
+        poses=tuple(standing(grip=0.25, **forearm(shoulder(STANDING, 0), (0.030, 1.062), rise, palm_up=palm)) for rise, palm in (
+            (-78, 1), (-45, 1), (-10, 1), (25, 1), (56, 1), (58, 0), (56, -1), (25, -1), (-10, -1), (-45, -1), (-78, -1), (-80, 0))),
+        circles=True, primary=('biceps', 'forearms'), secondary=(),
         camera=(140, 10), look_at=(0, -0.05, 0.85), width=2.0, held='dumbbells'),
     'single-leg-rdl': Lift(
         poses=(Pose(hips=(0.10, 0.835), lean=78, bar=(-0.32, 0.36), hanging=True, grip=0.19, elbows=(0.4, 1, 0), look_up=20, handle=(1, 0.2, 0),
@@ -536,16 +553,16 @@ LIFTS = {
         primary=('hamstrings', 'glutes'), secondary=('lowerBack', 'forearms'),
         camera=(66, 12), look_at=(0, 0.15, 0.82), width=2.2, held='dumbbells'),
     'one-arm-db-row': Lift(
-        poses=tuple(Pose(hips=(0.24, 0.76), lean=74, bar=bar, grip=0.20, elbows=(0.25, 1, 0.5), handle=(0, 1, 0.1), look_up=20,
+        poses=tuple(Pose(hips=(0.24, 0.76), lean=72, bar=bar, grip=0.23, elbows=(0.2, 1, 0.55), handle=(0, 1, 0.1), look_up=20,
                          shoulders_back=back, feet=(0.02, 0.22, 0.02), tiptoe=14,
                          left=Pose(hips=(0, 0), lean=0, bar=(-0.41, 0.448), grip=0.09, elbows=(1, 0.6, 0.2), handle=(1, 0, 0),
                                    wrist=80, open_hand=True, feet=(0.02, -0.08, 0)))
-                    for bar, back in (((-0.24, 0.36), -8), ((-0.10, 0.73), 10))),
+                    for bar, back in (((-0.24, 0.37), -8), ((-0.13, 0.53), 2), ((0.04, 0.69), 10))),
         primary=('lats',), secondary=('traps', 'biceps', 'rearDelts'),
         camera=(58, 18), look_at=(0, -0.18, 0.62), width=2.2, held='one dumbbell',
         around=tuple(replace(p, at=(p.at[0] - 0.06, p.at[1] - 1.60, p.at[2])) for p in FLAT_BENCH)),
     'suitcase-carry': Lift(
-        poses=(stride(1), stride(-1)),
+        poses=tuple(carrying(k / 8) for k in range(8)), circles=True,
         primary=('abs', 'obliques'), secondary=('forearms', 'traps'),
         camera=(140, 8), look_at=(0, 0, 0.85), width=2.0, held='one dumbbell'),
 
@@ -563,31 +580,6 @@ LIFTS = {
                 Box((0.10, 1.75, 0.06), (0, 0.0, 0.70), tilt=-45, pad=False), Box((0.50, 1.50, 0.04), (0, 0.10, 0.02), pad=False),
                 Box((0.08, 0.06, 1.24), (0, -0.60, 0.64), pad=False), Box((0.08, 0.06, 0.50), (0, 0.80, 0.27), pad=False),
                 Rod((0.30, 0.43, 0.37), (0.30, 0.61, 0.37), 0.014, both=True))),
-    'standing-calf-raises': Lift(
-        poses=(standing(hips=(0.045, 0.924), bar=(-0.17, 1.36), on_torso=True, grip=0.20, elbows=(0.5, 0.2, -1), handle=(0.2, 0, 1),
-                        feet=(0, 0, 0.10), tiptoe=-18),
-               standing(hips=(-0.035, 1.012), bar=(-0.17, 1.36), on_torso=True, grip=0.20, elbows=(0.5, 0.2, -1), handle=(0.2, 0, 1),
-                        feet=(0, 0, 0.10), tiptoe=36)),
-        primary=('calves',), secondary=(),
-        camera=(38, 10), look_at=(0, 0, 0.92), width=2.1, held=None,
-        around=(Box((0.56, 0.20, 0.10), (0, -0.11, 0.05)), Box((0.12, 0.09, 1.72), (0, -0.62, 0.86), pad=False),
-                Box((0.56, 0.72, 0.03), (0, -0.33, 0.015), pad=False),
-                Box((0.12, 0.24, 0.07), (0.125, 0.02, 1.455), follows='torso', both=True),
-                Rod((0.125, -0.10, 1.47), (0.125, -0.62, 1.47), 0.020, follows='torso', both=True),
-                Rod((-0.125, -0.62, 1.47), (0.125, -0.62, 1.47), 0.020, follows='torso'),
-                Rod((0.20, -0.17, 1.26), (0.20, -0.17, 1.47), 0.014, follows='torso', both=True))),
-    'inner-thigh-machine': Lift(
-        poses=(Pose(hips=(0.35, 0.53), lean=-14, bar=(0.30, 0.52), grip=0.33, elbows=(0.6, 1, 0), handle=(0, 1, 0), look_up=-10,
-                    feet=(0.24, -0.20, 0.10), toes_out=48),
-               Pose(hips=(0.35, 0.53), lean=-14, bar=(0.30, 0.52), grip=0.33, elbows=(0.6, 1, 0), handle=(0, 1, 0), look_up=-10,
-                    feet=(-0.10, -0.30, 0.10), toes_out=-6)),
-        primary=('adductors',), secondary=(),
-        camera=(150, 26), look_at=(0, 0.1, 0.65), width=1.9, held=None,
-        around=(Box((0.40, 0.42, 0.08), (0, 0.42, 0.385)), Box((0.40, 0.08, 0.80), (0, 0.66, 0.83), tilt=-14),
-                Box((0.10, 0.10, 0.36), (0, 0.45, 0.18), pad=False), Box((0.60, 0.70, 0.03), (0, 0.40, 0.015), pad=False),
-                Box((0.05, 0.17, 0.13), (-0.085, 0.05, 0.02), follows='knees', both=True),
-                Rod((0.33, 0.22, 0.52), (0.33, 0.38, 0.52), 0.014, both=True),
-                Rod((0.20, 0.40, 0.36), (0.33, 0.38, 0.52), 0.014, both=True))),
     'chest-press-machine': Lift(
         poses=(seated(bar=(0.12, 0.98), grip=0.34, shoulders_back=9), seated(bar=(-0.19, 1.00), grip=0.24)),
         primary=('chest',), secondary=('frontDelts', 'triceps'),
@@ -620,14 +612,6 @@ LIFTS = {
         primary=('rearDelts',), secondary=('traps',),
         camera=(32, 16), look_at=(0, 0.1, 0.78), width=2.45, held='handles',
         around=(*CHEST_PAD, *levers(0.26, 1.64, -0.55, half=0.24))),
-    'machine-row': Lift(
-        poses=(seated(lean=4, look_up=4, feet=(0.10, 0, 0), bar=(-0.23, 1.00), grip=0.24, elbows=(0.4, 1, -0.3),
-                      handle=(0, 0, -1), shoulders_back=-8),
-               seated(lean=4, look_up=4, feet=(0.10, 0, 0), bar=(0.17, 0.93), grip=0.25, elbows=(0.3, 1, -0.2),
-                      handle=(0, 0, -1), shoulders_back=11)),
-        primary=('lats', 'traps'), secondary=('rearDelts',),  # biceps: in front
-        camera=(42, 16), look_at=(0, 0.1, 0.85), width=2.2, held='handles',
-        around=(*CHEST_PAD, *levers(-0.05, 1.64, -0.55))),
     'lat-pulldown': Lift(
         poses=(seated(lean=-8, look_up=6, bar=(0.26, 1.616), grip=0.36, elbows=(1, -0.2, -0.3), shrug=28),
                seated(lean=-16, look_up=0, bar=(0.18, 1.14), grip=0.36, elbows=(0.7, 0.3, -1), shoulders_back=9)),
@@ -635,37 +619,6 @@ LIFTS = {
         camera=(38, 12), look_at=(0, 0, 1.02), width=2.75, held='lat bar',
         around=(*SEAT, *cable_tower(2.12, 0.12),
                 Rod((-0.10, 0.10, 0.12), (0.10, 0.10, 0.12), 0.05, pad=True, follows='knees', both=True))),
-    'leg-extension': Lift(
-        poses=(seated(**HOLDING_SEAT, feet=(0, 0.02, 0.13)), seated(**HOLDING_SEAT, feet=(0, -0.28, 0.27), tiptoe=-35),
-               seated(**HOLDING_SEAT, feet=(0, -0.42, 0.60), tiptoe=-72)),
-        primary=('quads',), secondary=(),
-        camera=(118, 14), look_at=(0, 0.1, 0.65), width=2.0, held=None,
-        around=(*RECLINED_SEAT, *SEAT_GRIPS, *shin_roller(-0.055))),
-    'seated-leg-curl': Lift(
-        poses=(seated(**HOLDING_SEAT, feet=(0, -0.40, 0.52), tiptoe=-62), seated(**HOLDING_SEAT, feet=(0, -0.18, 0.18), tiptoe=-20),
-               seated(**HOLDING_SEAT, feet=(0, 0.20, 0.17), tiptoe=22)),
-        primary=('hamstrings',), secondary=('calves',),
-        camera=(80, -4), look_at=(0, 0.1, 0.65), width=2.0, held=None,
-        around=(*RECLINED_SEAT, *SEAT_GRIPS, *shin_roller(0.13),
-                Rod((-0.09, 0.10, 0.11), (0.09, 0.10, 0.11), 0.045, pad=True, follows='knees', both=True))),
-    'lying-leg-curl': Lift(
-        poses=tuple(Pose(hips=(0.30, 0.60), lean=90, bar=(-0.42, 0.40), grip=0.24, elbows=(1, 0.3, 0), look_up=28,
-                         feet=(-0.02, *feet), tiptoe=slope)
-                    for feet, slope in (((1.24, 0.50), 98), ((1.12, 0.92), 140), ((0.86, 1.04), 178))),
-        primary=('hamstrings',), secondary=('calves',),
-        camera=(62, 22), look_at=(0, 0.2, 0.6), width=2.4, held=None,
-        around=(Box((0.36, 1.22, 0.08), (0, -0.06, 0.43)), Box((0.06, 1.0, 0.05), (0, 0.0, 0.365), pad=False),
-                Box((0.05, 0.05, 0.34), (0, 0.42, 0.17), pad=False), Box((0.05, 0.05, 0.34), (0, -0.46, 0.17), pad=False),
-                Box((0.46, 0.06, 0.04), (0, 0.42, 0.02), pad=False), Box((0.46, 0.06, 0.04), (0, -0.46, 0.02), pad=False),
-                Rod((-0.32, -0.42, 0.40), (0.32, -0.42, 0.40), 0.014), *shin_roller(0.13))),
-    'seated-calf-raise': Lift(
-        poses=(seated(lean=4, look_up=4, bar=(-0.01, 0.69), grip=0.12, elbows=(1, 0.6, -0.3), feet=(0, 0, 0.10), tiptoe=-16),
-               seated(lean=4, look_up=4, bar=(-0.01, 0.77), grip=0.12, elbows=(1, 0.6, -0.3), feet=(0, 0, 0.10), tiptoe=32)),
-        primary=('calves',), secondary=(),
-        camera=(72, 8), look_at=(0, 0.1, 0.65), width=1.9, held=None,
-        around=(*SEAT, Box((0.50, 0.20, 0.10), (0, -0.11, 0.05)),
-                Box((0.20, 0.15, 0.08), (0, 0.05, 0.11), follows='knees', both=True), Cable((0.10, -0.50, 0.62), 'each knee', 0.02),
-                Box((0.30, 0.06, 0.62), (0, -0.50, 0.31), pad=False))),
     'hack-squat': Lift(
         poses=(Pose(hips=(0.22, 0.50), lean=-30, bar=(-0.12, 1.34), on_torso=True, grip=0.25, elbows=(0.6, 0, -1), handle=(1, 0, 0),
                     look_up=-18, feet=(0.02, -0.04, 0.10), tiptoe=-20),
@@ -681,23 +634,6 @@ LIFTS = {
                 Box((0.06, 0.06, 1.46), (0.33, 1.04, 0.73), pad=False, both=True),
                 Box((0.72, 0.06, 0.05), (0, 1.04, 0.025), pad=False),
                 Box((0.72, 0.46, 0.04), (0, -0.04, 0.075), tilt=-20, pad=False))),
-    # The pad swings on arms from pivots in front, so it tips back on the way down.
-    'pendulum-squat': Lift(
-        poses=(Pose(hips=(-0.02, 0.50), lean=-27, bar=(-0.12, 1.34), on_torso=True, grip=0.25, elbows=(0.6, 0, -1),
-                    look_up=-18, feet=(0.02, -0.16, 0.06), tiptoe=-12),
-               Pose(hips=(0.08, 0.86), lean=-4, bar=(-0.12, 1.34), on_torso=True, grip=0.25, elbows=(0.6, 0, -1),
-                    look_up=-4, feet=(0.02, -0.16, 0.06), tiptoe=-12)),
-        primary=('quads',), secondary=('glutes', 'hamstrings'),
-        camera=(112, 10), look_at=(0, 0.0, 0.85), width=2.5, held=None,
-        around=(Box((0.38, 0.07, 0.80), (0, 0.19, 1.10), follows='torso'),
-                Box((0.10, 0.20, 0.07), (0.14, 0.05, 1.475), follows='torso', both=True),
-                Rod((0.16, -0.12, 1.34), (0.36, -0.12, 1.34), 0.014, follows='torso', both=True),
-                Rod((0.36, 0.20, 1.10), (0.36, -0.944, 0.915), 0.022, follows='torso', both=True),
-                Rod((0.36, -0.12, 1.34), (0.36, -0.30, 1.02), 0.014, follows='torso', both=True),
-                Rod((0.19, 0.20, 1.10), (0.36, 0.20, 1.10), 0.022, follows='torso', both=True),
-                Box((0.07, 0.09, 1.02), (0.36, -0.86, 0.51), pad=False, both=True),
-                Box((0.80, 0.12, 0.05), (0, -0.86, 0.025), pad=False),
-                Box((0.62, 0.50, 0.04), (0, -0.18, 0.035), tilt=-12, pad=False))),
     # The bar only goes straight up and down.
     'smith-machine-squat': Lift(
         poses=(Pose(hips=(0.215, 0.43), lean=28, bar=BAR_ON_BACK, on_torso=True, grip=0.36, elbows=(0.1, 0.35, -1), look_up=22,
@@ -709,12 +645,6 @@ LIFTS = {
         around=(Rod((0.56, 0.065, 0.04), (0.56, 0.065, 2.0), 0.016, both=True), Box((0.07, 0.07, 2.04), (0.56, -0.12, 1.02), pad=False, both=True),
                 Rod((0.56, -0.12, 2.0), (0.56, 0.065, 2.0), 0.02, both=True), Rod((-0.56, -0.12, 2.0), (0.56, -0.12, 2.0), 0.02),
                 Box((0.08, 0.90, 0.05), (0.56, 0.05, 0.025), pad=False, both=True))),
-    'hip-thrust-machine': Lift(
-        poses=HIP_THRUST, primary=('glutes',), secondary=('hamstrings', 'quads'),
-        camera=(70, -3), look_at=(0, 0.4, 0.45), width=2.0, held=None,
-        around=(Box((0.95, 0.30, 0.09), (0, 0.87, 0.345)), Box((0.05, 0.24, 0.30), (0.38, 0.87, 0.15), pad=False, both=True),
-                Rod((-0.26, -0.165, 0.90), (0.26, -0.165, 0.90), 0.065, pad=True, follows='torso'),
-                Rod((0.26, -0.165, 0.90), (0.42, -0.165, 0.90), 0.018, follows='torso', both=True))),
     'chest-supported-row': Lift(
         poses=(Pose(hips=(0.25, 0.72), lean=50, bar=(-0.20, 0.49), grip=0.24, elbows=(0.5, 1, 0.2), handle=(0.5, 0.8, 0),
                     feet=(0.05, 0.42, 0), tiptoe=25, shoulders_back=-8),
@@ -725,12 +655,6 @@ LIFTS = {
         around=(Box((0.27, 0.78, 0.075), (0, -0.09, 0.835), tilt=-40), Box((0.05, 0.05, 0.86), (0, -0.28, 0.45), pad=False),
                 Box((0.05, 0.05, 0.60), (0, 0.10, 0.30), pad=False), Box((0.06, 0.90, 0.05), (0, -0.09, 0.045), pad=False),
                 Box((0.42, 0.06, 0.04), (0, -0.52, 0.02), pad=False), Box((0.42, 0.06, 0.04), (0, 0.32, 0.02), pad=False))),
-    'machine-kickback': Lift(
-        poses=(kick(-0.02, 0.12, 6, 32, (-0.42, 0.98), 0.20), kick(0.44, 0.20, 42, 36, (-0.42, 0.98), 0.20)),
-        primary=('glutes',), secondary=('hamstrings',),
-        camera=(66, 12), look_at=(0, 0, 0.8), width=2.0, held=None,
-        around=(*SUPPORT, Box((0.30, 0.10, 0.34), (0, -0.26, 0.93), tilt=32), Rod((0, -0.42, 0.90), (0, -0.28, 0.92), 0.02),
-                Cable((0.27, 0.02, 0.88), 'right ankle', 0.02), Rod((0.27, -0.42, 0.88), (0.27, 0.02, 0.88), 0.022))),
 
     # ── Cables and bands ─────────────────────────────────────────────────────
     'band-pull-apart': Lift(
@@ -784,14 +708,16 @@ LIFTS = {
         primary=('sideDelts',), secondary=(),
         camera=(150, 30), look_at=(-0.1, 0, 0.85), width=2.7, held='one handle', around=side_tower(-0.85, -0.42, 0.14, 'right hand')),
     'cable-pallof-press': Lift(
-        poses=(standing(hips=(0.02, 0.84), feet=(0.08, 0, 0), bar=(-0.22, 1.15), grip=0.04, elbows=(1, 0.6, -0.5), handle=(0, 0, -1)),
-               standing(hips=(0.02, 0.84), feet=(0.08, 0, 0), bar=(-0.535, 1.18), grip=0.04, elbows=(1, 0.4, -0.6), handle=(0, 0, -1))),
+        poses=tuple(standing(hips=(0.02, 0.84), feet=(0.08, 0, 0), elbows=(1, 0.5, -0.5), handle=(0, 0, -1), bar=(y, 1.20 + 0.047), grip=0,
+                             left=standing(feet=(0.08, 0, 0), elbows=(1, 0.5, -0.5), handle=(0, 0, -1), bar=(y, 1.20 - 0.047), grip=0))
+                    for y in (-0.215, -0.525)),
         primary=('obliques', 'abs'), secondary=(),
-        camera=(142, 12), look_at=(-0.25, -0.1, 0.9), width=2.5, held='handles', around=side_tower(-0.95, -0.30, 1.16)),
+        camera=(142, 12), look_at=(-0.2, -0.1, 0.9), width=2.4, held='shared handle', around=side_tower(-0.85, -0.38, 1.20)),
+    # From beside the head, on the pulley's side, to past the far hip, arms long all the way.
     'half-kneeling-chop': Lift(
-        poses=(chop(8, 0.34, (-0.30, 1.14), 34), chop(4, 0.05, (-0.44, 0.98), 0), chop(0, -0.21, (-0.34, 0.74), -26)),
+        poses=(chop(0.34, (-0.26, 1.22), 40, 14), chop(0.08, (-0.46, 0.97), 4, 6), chop(-0.24, (-0.30, 0.60), -38, 0)),
         primary=('obliques',), secondary=('abs',),
-        camera=(142, 12), look_at=(0.2, 0, 0.85), width=2.6, held='handles', around=side_tower(0.95, -0.36, 1.90)),
+        camera=(208, 14), look_at=(0.1, 0, 0.75), width=2.5, held='shared handle', around=side_tower(0.90, -0.30, 1.62, 'right hand')),
     'cable-crunch': Lift(
         poses=(kneeling(bar=(-0.21, 1.58), on_torso=True, elbows=(0.6, -1, -0.8), handle=(0, 0, -1), look_up=2),
                kneeling(lean=26, curl=52, bar=(-0.21, 1.58), on_torso=True, elbows=(0.6, 0.2, -1), handle=(0, -0.95, -0.3), look_up=-8)),

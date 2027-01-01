@@ -8,6 +8,7 @@ hands, feet, knees, shins or torso is placed from there instead of from the floo
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import bpy
@@ -31,7 +32,7 @@ class Box:
     at: Point
     tilt: float = 0.0           # degrees about X; positive tips the back up
     pad: bool = True            # dark padding, or bare steel
-    follows: str | None = None  # 'hands', 'feet', 'knees', 'shins' or 'torso'
+    follows: str | None = None  # a key of `carriers`
     both: bool = False          # one each side
 
 
@@ -52,6 +53,8 @@ class Cable:
     to: str = 'middle'          # a key of `cable_paths`
     radius: float = 0.004
     past: tuple[Point, ...] = ()  # where it bends round the front of the body, as the body stands at rest
+    offset: Point = (0, 0, 0)     # ends this far from there
+    both: bool = False            # its mirror image too, where one line would do
 
 
 @dataclass(frozen=True)
@@ -222,6 +225,12 @@ def short_bar(shop: Workshop, at: Vector, half: float = 0.27) -> None:
         shop.rod(at + reach * side * 0.97, at + reach * side * 1.05, 0.020)
 
 
+def shared_handle(shop: Workshop, near: Vector, far: Vector) -> None:
+    """One handle with a hand above the other."""
+    past = (near - far).normalized() * 0.07
+    shop.rod(far - past, near + past, BAR_RADIUS)
+
+
 def hold_weight(shop: Workshop, held: str | None, hold: Contact, middle: Vector) -> None:
     """Whatever is in the hands."""
     {
@@ -231,8 +240,10 @@ def hold_weight(shop: Workshop, held: str | None, hold: Contact, middle: Vector)
         'trap bar': lambda: trap_bar(shop, hold.hand),
         'dumbbells': lambda: [dumbbell(shop, side.hand, side.handle) for side in (hold, hold.left)],
         'one dumbbell': lambda: dumbbell(shop, hold.hand, hold.handle),
-        # Hung from both palms by its top plate.
+        # Gripped by its top plate, in line with the arms; or hanging from there, whichever way they point.
         'shared dumbbell': lambda: dumbbell(shop, middle - hold.fingers * 0.115, hold.fingers, 1.35),
+        'hung dumbbell': lambda: dumbbell(shop, middle - Vector((0, 0, 0.115)), Vector((0, 0, 1)), 1.35),
+        'shared handle': lambda: shared_handle(shop, hold.hand, hold.left.hand),
         'kettlebell': lambda: kettlebell(shop, hold.hand, hold.handle, hold.bell),
         'kettlebells': lambda: [kettlebell(shop, side.hand, side.handle, side.bell) for side in (hold, hold.left)],
         'shared kettlebell': lambda: kettlebell(shop, middle, hold.handle, hold.bell, 0.10),
@@ -263,8 +274,12 @@ def cable_paths(part: Cable, hold: Contact, middle: Vector) -> list[list[Vector]
         'each pad': [hold.knee + under_pad, hold.left.knee + MIRROR @ under_pad],
         'right ankle': [hold.ankle],
         'right foot': [hold.foot],
+        'each foot': [hold.foot, hold.left.foot],
     }[part.to]
-    return [[start, *bends, end] for start, end in zip((pulley, MIRROR @ pulley), ends)]
+    if part.both:
+        ends = ends * 2
+    off = Vector(part.offset)
+    return [[start, *bends, end + away] for start, end, away in zip((pulley, MIRROR @ pulley), ends, (off, MIRROR @ off))]
 
 
 def run_cable(shop: Workshop, part: Cable, hold: Contact, middle: Vector) -> None:
@@ -273,27 +288,43 @@ def run_cable(shop: Workshop, part: Cable, hold: Contact, middle: Vector) -> Non
             shop.rod(start, end, part.radius)
 
 
+def carriers(near: Contact, hold: Contact, middle: Vector) -> dict[str | None, Callable[[Vector], tuple[Vector, Matrix]]]:
+    """What a part can move with: where each puts a point of it, and how far it has turned."""
+    still = Matrix.Identity(3)
+    shin, thigh = near.ankle - near.knee, near.knee - near.hip
+    swing = Matrix.Rotation(math.atan2(shin.y, -shin.z), 3, 'X')
+    spread = Matrix.Rotation(math.atan2(thigh.x, -thigh.y), 3, 'Z')
+    pivot = Vector((0, near.knee.y, near.knee.z))
+    return {
+        None: lambda p: (p, still),
+        'hands': lambda p: (middle + p, still),
+        'feet': lambda p: (Vector((0, near.foot.y, near.foot.z)) + p, still),
+        'each foot': lambda p: (near.foot + p, still),
+        'knees': lambda p: (near.knee + p, still),
+        'each hand': lambda p: (near.hand + p, still),
+        # From the line through both knees; the second swings with the shins, and is given as they hang.
+        'knee line': lambda p: (pivot + p, still),
+        'shin lever': lambda p: (pivot + swing @ p, swing),
+        # From the knee, turned out as far as the thigh is.
+        'thighs': lambda p: (near.knee + spread @ p, spread),
+        'torso': lambda p: (Vector((p.x, 0, 0)) + hold.on_torso(p.y, p.z), hold.torso),
+    }
+
+
 def fit(shop: Workshop, part: Box | Rod, hold: Contact, middle: Vector) -> None:
     """A pad or a post, on both sides if it has a twin, moving with whatever it follows."""
     for side in (1, -1) if part.both else (1,):
         flip = Vector((side, 1, 1))
         near = hold if side == 1 else hold.left
-        base = {None: Vector(), 'hands': middle, 'feet': Vector((0, near.foot.y, near.foot.z)), 'knees': near.knee,
-                'shins': Vector(), 'torso': Vector()}[part.follows]
+        carry = carriers(near, hold, middle)[part.follows]
 
         def at(point: Point) -> Vector:
-            moved = Vector(point) * flip
-            if part.follows == 'shins':
-                return near.on_shin(moved)
-            if part.follows == 'torso':
-                return Vector((moved.x, 0, 0)) + hold.on_torso(moved.y, moved.z)
-            return base + moved
+            return carry(Vector(point) * flip)[0]
         if isinstance(part, Rod):
             shop.rod(at(part.start), at(part.end), part.radius, part.pad)
         else:
             turned = Euler((math.radians(part.tilt), 0, 0)).to_matrix()
-            carried = {'torso': hold.torso, 'shins': near.shin}.get(part.follows, Matrix.Identity(3))
-            shop.box(part.size, at(part.at), carried @ turned, part.pad)
+            shop.box(part.size, at(part.at), carry(Vector())[1] @ turned, part.pad)
 
 
 def build(lift, hold: Contact, line: bpy.types.Material) -> None:

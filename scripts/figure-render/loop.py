@@ -17,10 +17,13 @@ from PIL import Image
 WIDTH, MARGIN = 560, 0.03  # WIDTH as FRAME_PX in src/data/exercise-figures.ts, which also says how each one plays
 QUALITY = 50
 # Lifts that need more pictures than most (figure.py --frames); the rest have 16.
-MANY = {'kettlebell-get-up': 49, 'kettlebell-clean-and-jerk': 41, 'kettlebell-leg-pass': 25,
-        **dict.fromkeys((
-    'bird-dog', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch', 'kettlebell-press',
-    'kettlebell-side-press', 'kettlebell-bent-press', 'kettlebell-jerk'), 31)}
+MANY = {
+    'walking-lunge': 40, 'suitcase-carry': 24, 'zottman-curl': 36,
+    'kettlebell-get-up': 49, 'kettlebell-clean-and-jerk': 41, 'kettlebell-leg-pass': 25,
+    **dict.fromkeys((
+        'bird-dog', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch', 'kettlebell-press',
+        'kettlebell-side-press', 'kettlebell-bent-press', 'kettlebell-jerk'), 31),
+}
 
 
 def cropped(frames: list[Image.Image]) -> list[Image.Image]:

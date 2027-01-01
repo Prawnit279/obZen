@@ -52,6 +52,7 @@ class Pose:
     wrist: float = 0.0                 # bent back, degrees
     feet: tuple[float, float, float] = (0, 0, 0)  # moved out, back and up from standing
     toes_out: float = 0.0              # turned out further than standing
+    knees: tuple[float, float, float] = (0, 0, 0)  # pushed this way from over the toes: a cramped, tipped foot leaves it open
     tiptoe: float = 0.0                # the sole's slope; -90 is flat against a wall in front
     sole_in: float = 0.0               # the foot tipped onto its outer edge; 90 faces the other sole
     open_hand: bool = False            # palm flat instead of closed round a bar
@@ -74,9 +75,8 @@ class Contact:
     bell: Vector      # from the handle to a kettlebell's middle
     foot: Vector
     knee: Vector
-    shin: Matrix      # how far it has turned from standing
+    hip: Vector
     ankle: Vector
-    ankle_rest: Vector
     torso: Matrix
     root: Vector      # what the ribcage turns about
     root_rest: Vector
@@ -84,9 +84,6 @@ class Contact:
 
     def on_torso(self, y: float, z: float) -> Vector:
         return self.root + self.torso @ (Vector((0, y, z)) - self.root_rest)
-
-    def on_shin(self, point: Vector) -> Vector:
-        return self.ankle + self.shin @ (point - self.ankle_rest)
 
 
 def turn(axis: tuple[float, float, float] | Vector, degrees: float) -> Matrix:
@@ -142,8 +139,7 @@ class Skeleton:
             turns = {bone: tipped @ way for bone, way in turns.items()}
             place = {bone: tipped @ at + up for bone, at in place.items()}
         self._write(turns, place)
-        flipped = {f: MIRROR @ getattr(left, f) for f in ('hand', 'handle', 'fingers', 'bell', 'foot', 'knee', 'ankle', 'ankle_rest')}
-        flipped['shin'] = MIRROR @ left.shin @ MIRROR
+        flipped = {f: MIRROR @ getattr(left, f) for f in ('hand', 'handle', 'fingers', 'bell', 'foot', 'knee', 'hip', 'ankle')}
         return replace(right, left=replace(left, **flipped))
 
     def _side(self, p: Pose) -> tuple[dict[str, Matrix], dict[str, Vector], Contact]:
@@ -178,8 +174,8 @@ class Skeleton:
         hand = self._arm(p, turns['chest'], bar, put, place, turns)
         hangs = self.fingers_dir * np.cos(radians(p.bell)) - self.palm * np.sin(radians(p.bell))
         return turns, place, Contact(
-            hand, Vector(p.handle).normalized(), turns['hand.R'] @ self.fingers_dir, turns['hand.R'] @ hangs, foot, knee,
-            turns['shin.R'], place['foot.R'], self.head['foot.R'], ribs, place['chest'], self.head['chest'])
+            hand, Vector(p.handle).normalized(), turns['hand.R'] @ self.fingers_dir, turns['hand.R'] @ hangs, foot, knee, place['thigh.R'],
+            place['foot.R'], ribs, place['chest'], self.head['chest'])
 
     def _leg(self, p: Pose, put, place: dict) -> tuple[Vector, Vector]:
         """Knees go over the toes, wherever the foot is. Returns the ball of the foot and the knee."""
@@ -193,7 +189,7 @@ class Skeleton:
         side = foot @ Vector((-rest_toes.y, rest_toes.x, 0)).normalized()
 
         # A tipped foot takes the knee out with it.
-        over = toes + foot @ Vector((0, 0, rest_toes.length * np.sin(radians(p.sole_in))))
+        over = toes + foot @ Vector((0, 0, rest_toes.length * np.sin(radians(p.sole_in)))) + Vector(p.knees)
 
         put('thigh.R', Matrix.Identity(3))
         start = place['thigh.R']

@@ -22,11 +22,12 @@ import gear  # noqa: E402
 from bodyweight import BODYWEIGHT  # noqa: E402
 from kettlebell import KETTLEBELL  # noqa: E402
 from lifts import LIFTS as WEIGHTS, Lift  # noqa: E402
+from machines import MACHINES  # noqa: E402
 from paint import body_material, outline, outline_material  # noqa: E402
 from skeleton import Pose, Skeleton  # noqa: E402
 
 
-LIFTS = WEIGHTS | BODYWEIGHT | KETTLEBELL
+LIFTS = WEIGHTS | MACHINES | BODYWEIGHT | KETTLEBELL
 EASE_ROUNDS = 200
 
 # Degrees round from directly behind, for a view the lift does not set itself.
@@ -52,18 +53,22 @@ def pace(poses: tuple[Pose, ...], share: float) -> float:
     return share if len(poses) > 3 else (1 - math.cos(math.pi * share)) / 2
 
 
-def flowing(values: list[float], done: float) -> float:
+def flowing(values: list[float], done: float, circles: bool = False) -> float:
     """On one unbroken curve through many values: it never halts on the way, nor swings past them."""
     steps = [b - a for a, b in zip(values, values[1:])]
-    slopes = [0, *(2 * a * b / (a + b) if a * b > 0 else 0 for a, b in zip(steps, steps[1:])), 0]
+    slopes = [2 * a * b / (a + b) if a * b > 0 else 0 for a, b in zip([steps[-1], *steps], [*steps, steps[0]])]
+    if not circles:
+        slopes[0] = slopes[-1] = 0
     k = min(int(done * len(steps)), len(steps) - 1)
     t = done * len(steps) - k
     return (values[k] + t * slopes[k] + t * t * (3 * steps[k] - 2 * slopes[k] - slopes[k + 1])
             + t ** 3 * (slopes[k] + slopes[k + 1] - 2 * steps[k]))
 
 
-def moment(poses: tuple[Pose, ...], done: float, stops: bool = False) -> Pose:
+def moment(poses: tuple[Pose, ...], done: float, stops: bool = False, circles: bool = False) -> Pose:
     """The pose part-way through, on a smooth curve through the given ones."""
+    if circles:
+        poses = (*poses, poses[0])
     if stops:
         poses, done = station(poses, done)
     at = [i / (len(poses) - 1) for i in range(len(poses))]
@@ -77,7 +82,7 @@ def moment(poses: tuple[Pose, ...], done: float, stops: bool = False) -> Pose:
         if isinstance(values[0], tuple):
             return tuple(map(blend, zip(*values)))
         if len(values) > 3:
-            return flowing(values, done)
+            return flowing(values, done, circles)
         return sum(w * v for w, v in zip(weights, values))
     return blend(poses)
 
@@ -123,7 +128,7 @@ def main() -> None:
     parser.add_argument('--maps', required=True, type=Path)
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--view', choices=sorted(VIEWS), help='from the front or back instead of the usual side')
-    parser.add_argument('--frames', type=int, default=16, help='frames from the low point of the rep to the high one')
+    parser.add_argument('--frames', type=int, default=16, help='frames from the low point of the rep to the high one, or all the way round')
     parser.add_argument('--frame', type=int, help='which one to draw; the high point if left out')
     parser.add_argument('--camera', type=float, nargs=2, help='look from elsewhere, to check a pose')
     parser.add_argument('--size', type=int, default=900)
@@ -150,13 +155,9 @@ def main() -> None:
 
     # One frame a run: on some Macs a second render in the same run is ten times slower.
     frame = args.frames - 1 if args.frame is None else args.frame
-    poses = lift.poses
-    if frame >= args.frames:  # past the high point, on a way down of its own
-        poses, frame_of = lift.way_down, frame - args.frames + 1
-    else:
-        frame_of = frame
-    done = pace(poses, frame_of / (args.frames - 1))
-    gear.build(lift, Skeleton(arm).pose(moment(poses, done, lift.stops)), line)
+    # Going round, the last frame leads into the first instead of being where it turns back.
+    done = frame / args.frames if lift.circles else pace(lift.poses, frame / (args.frames - 1))
+    gear.build(lift, Skeleton(arm).pose(moment(lift.poses, done, lift.stops, lift.circles)), line)
     bpy.context.scene.render.filepath = str(args.out / f'{name}-{frame:02d}.png')
     bpy.ops.render.render(write_still=True)
 
