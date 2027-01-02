@@ -21,7 +21,7 @@ MANY = {
     'walking-lunge': 40, 'suitcase-carry': 24, 'zottman-curl': 36,
     'kettlebell-get-up': 49, 'kettlebell-clean-and-jerk': 41, 'kettlebell-leg-pass': 25,
     **dict.fromkeys((
-        'bird-dog', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch', 'kettlebell-press',
+        'bird-dog', 'dead-bug', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch', 'kettlebell-press',
         'kettlebell-side-press', 'kettlebell-bent-press', 'kettlebell-jerk'), 31),
 }
 

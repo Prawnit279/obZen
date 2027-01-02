@@ -11,7 +11,7 @@ from math import cos, radians, sin
 
 ANKLE_FROM_BALL = (0.1125, 0.068)   # of the foot, flat on the floor
 BALL_Y = -0.0595
-SHIN, FOREARM = 0.380, 0.236
+THIGH, SHIN, FOREARM = 0.412, 0.380, 0.236
 BAR_ALONG, BAR_OFF_PALM = 0.085, 0.035  # from the wrist to what the hand holds
 SHOULDER_FROM_HIPS = (0.006, 0.480)
 
@@ -41,6 +41,12 @@ def foot(ankle: Spot, slope: float = 0.0, out: float = 0.0) -> dict:
 def shin(knee: Spot, swing: float, point: float = 0.0, out: float = 0.0) -> dict:
     """A shin on a fixed knee: 0 hangs, 90 is straight ahead, -90 straight back; `point` stretches the toes."""
     return foot(plus(knee, (-SHIN * sin(radians(swing)), -SHIN * cos(radians(swing)))), point - swing, out)
+
+
+def leg(hips: Spot, thigh: float, below: float | None = None, point: float = 0.0, out: float = 0.0) -> dict:
+    """A leg from the hips down, each part's swing as in `shin`; straight if only the thigh's is given."""
+    knee = plus(hips, (-THIGH * sin(radians(thigh)), -THIGH * cos(radians(thigh))))
+    return shin(knee, thigh if below is None else below, point, out)
 
 
 def shoulder(hips: Spot, lean: float) -> Spot:

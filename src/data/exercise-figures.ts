@@ -75,7 +75,7 @@ const MANY: Record<string, { frames: number, ms: number }> = {
   'kettlebell-clean-and-jerk': { frames: 41, ms: 30 },
   'kettlebell-leg-pass': { frames: 25, ms: 50 },
   ...Object.fromEntries([
-    'bird-dog', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch',
+    'bird-dog', 'dead-bug', 'kettlebell-swing', 'kettlebell-one-arm-swing', 'kettlebell-clean', 'kettlebell-snatch',
     'kettlebell-press', 'kettlebell-side-press', 'kettlebell-bent-press', 'kettlebell-jerk',
   ].map(id => [id, { frames: 31, ms: 30 }])),
 }
