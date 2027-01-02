@@ -455,8 +455,7 @@ LIFTS = {
         primary=('triceps',), secondary=(),
         camera=(72, 12), look_at=(0.05, -0.08, 0.72), width=1.7, held='dumbbells'),
     'dumbbell-rdl': Lift(
-        poses=(Pose(hips=(0.275, 0.80), lean=74, bar=(-0.045, 0.40), hanging=True, grip=0.20, elbows=(0.4, 1, 0), look_up=22),
-               standing(bar=(-0.13, 0.78), hanging=True, grip=0.20)),
+        poses=tuple(pull(*at, grip=0.20, look_up=at[1] * 0.3) for at in ((0.345, 74, -0.165), (0.460, 61, -0.150), (0.622, 37, -0.075), (0.738, 0, 0.062))),
         primary=('hamstrings', 'glutes'), secondary=('lowerBack', 'forearms'),
         camera=(52, 14), look_at=(0.05, 0.0, 0.82), width=2.0, held='dumbbells'),
     'dumbbell-shrug': Lift(

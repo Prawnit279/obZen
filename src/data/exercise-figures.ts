@@ -43,7 +43,7 @@ const DRAWN = new Set([
 
 /** Drawn from the front and back too, as `<name>-front` and `<name>-back`. */
 const ALL_ROUND = new Set([
-  'barbell-squat', 'front-squat', 'deadlift', 'sumo-deadlift', 'barbell-row',
+  'barbell-squat', 'front-squat', 'zercher-squat', 'deadlift', 'sumo-deadlift', 'barbell-row',
   'shoulder-press-bar', 'lat-pulldown', 'pull-ups', 'db-lateral-raises', 'face-pull',
 ])
 
