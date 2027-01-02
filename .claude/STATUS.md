@@ -279,6 +279,9 @@ progress photos, analytics (external tool).
   up to 10 cm forward). `pull` in `scripts/figure-render/lifts.py` holds the bar on one
   line for the deadlifts. Walking lunge, suitcase carry and Zottman curl go round instead
   of up and back: `circles` on the lift, `ROUND` in `exercise-figures.ts`.
+- **A limb that swings needs its angle, not just two end points** (2027-01-01). Halfway between two
+  hand or foot positions, a straight leg shortens and bends. The calisthenics in `bodyweight.py` are
+  built from joint angles instead: `leg` in `reach.py`, and `sweep` for poses close enough together.
 - A new theme needs three accent channels as well as its ramp. Ship the ramp
   alone and every tinted surface silently falls back to the violet in `:root`.
 - **Renaming a movement strands its history.** A session stores the slug of the
